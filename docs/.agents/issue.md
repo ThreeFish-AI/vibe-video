@@ -1688,7 +1688,7 @@
 
 **定性**：触碰不变量清单本体（只追加指针、判由不动）· T3 制度变更，仅 Draft PR。
 
-**处理方式**：PR：[#86](https://github.com/ThreeFish-AI/vibe-video/pull/86)（分支 `ThreeFish-AI/rsi-106-invariant5-pointer`，squash 前的分支 commit 依次 50038e4）。[RSI.md](../../RSI.md) 第九节第 5 条判由原句全文保留，句末追加执法括注，指向 [tests/test_timing_constants_scan.py](../../tests/test_timing_constants_scan.py) 的 test_no_inline_timing_constants_in_timeline_scripts（钉「不得内联」）与 test_timing_template_wiring_is_consistent（钉「双语共读」）；守已登记例外漂移的 test_tts_block_fallback_matches_template 不列进执法面。盲评回放 4 个场景、每臂每场景 3 份作答、3 个判定席：3/3 席同时得出 content 净胜且 structure 不退步，content 均值 3.00 对 4.92，客观端点（给出第 5 条执法测试名）旧版中位数 2、新版 4，无关场景持平。核验：Verifier G1 至 G4a 全过，machine_checks 1098 passed / 21 skipped。
+**处理方式**：PR：[#86](https://github.com/ThreeFish-AI/vibe-video/pull/86)（分支 `ThreeFish-AI/rsi-106-invariant5-pointer`，squash 前的分支 commit 依次 50038e4 → 08eeef2 → aea3ab3）。[RSI.md](../../RSI.md) 第九节第 5 条判由原句全文保留，句末追加执法括注，指向 [tests/test_timing_constants_scan.py](../../tests/test_timing_constants_scan.py) 的 test_no_inline_timing_constants_in_timeline_scripts（钉「不得内联」）与 test_timing_template_wiring_is_consistent（钉「双语共读」）；守已登记例外漂移的 test_tts_block_fallback_matches_template 不列进执法面。盲评回放 4 个场景、每臂每场景 3 份作答、3 个判定席：3/3 席同时得出 content 净胜且 structure 不退步，content 均值 3.00 对 4.92，客观端点（给出第 5 条执法测试名）旧版中位数 2、新版 4，无关场景持平。核验：Verifier G1 至 G4a 全过，machine_checks 1098 passed / 21 skipped。
 
 **后续防范**：补执法测试时同步回填第九节指针，指针只挂直接钉判由的测试；新挂的名字由 test_rsi_enforcement_pointers_resolve 守住。
 
