@@ -113,7 +113,7 @@
 | I-096 | 音画落点口径拆成三个量：「画面先行 0–0.5s」不再与 BT.1359 毫秒阈并写 | ✅ 已完成 | 2026-11-27 | [详情](#I-096) |
 | I-097 | RSI.md 不变量索引回填执法测试指针并补统一分级指针 | ✅ 已完成 | 2026-11-27 | [详情](#I-097) |
 | I-100 | 新增时序常数内联扫描测试，钉住第九节第 5 条 | ✅ 已完成 | 2026-11-28 | [详情](#I-100) |
-| I-105 | 时序常数扫描加扫等于模板 int 默认值的 int 字面量 | 🔄 进行中 | — | [详情](#I-105) |
+| I-105 | 时序常数扫描加扫等于模板 int 默认值的 int 字面量 | ✅ 已完成 | 2026-11-29 | [详情](#I-105) |
 
 ---
 
@@ -1652,8 +1652,10 @@
 
 **定性**：收严既有执法测试（只改测试文件）· T3 判据变更，仅 Draft PR。
 
-**处理方式**：PR：[#84](https://github.com/ThreeFish-AI/vibe-video/pull/84)（分支 `ThreeFish-AI/rsi-105-int-literal-scan`，squash 前的分支 commit 依次 e70cc22 → a522fe9 → 0c23cf5）。[tests/test_timing_constants_scan.py](../../tests/test_timing_constants_scan.py) 的字面量收集改收 int 与 float（bool 按类型精确排除）：float 字面量照旧对模板全部默认值判，int 字面量只对模板里类型是 int 的默认值判（现只有 fps 的 30，名单内 0 处）；三条测试的断言与容许清单不变。口径与规格字面不同：按数值对全部默认值判会让名单内 36 处 int 2 变红，按维护者裁决原话落成「int 只对 int 类型默认值判」。收益证明：第 1 轮盲评回放落死区（预登记软指标两臂都满分）；第 2 轮按 rsi 协议新增的变异检出率通道（ThreeFish-AI/rsi#62），预登记 29 个变异体两侧都与预期一致，int 形态违规分支检出 10/10、main 0/10，13 个应绿对照全绿；Verifier 自设 11 个变异体两侧 22/22 与其预期一致。核验：Verifier G1 至 G4a 全过，machine_checks 1097 passed / 21 skipped，ruff 0.14.5 通过。
+**处理方式**：PR：[#84](https://github.com/ThreeFish-AI/vibe-video/pull/84)（分支 `ThreeFish-AI/rsi-105-int-literal-scan`，squash 前的分支 commit 依次 e70cc22 → a522fe9 → 0c23cf5 → 0624215）。[tests/test_timing_constants_scan.py](../../tests/test_timing_constants_scan.py) 的字面量收集改收 int 与 float（bool 按类型精确排除）：float 字面量照旧对模板全部默认值判，int 字面量只对模板里类型是 int 的默认值判（现只有 fps 的 30，名单内 0 处）；三条测试的断言与容许清单不变。口径与规格字面不同：按数值对全部默认值判会让名单内 36 处 int 2 变红，按维护者裁决原话落成「int 只对 int 类型默认值判」。收益证明：第 1 轮盲评回放落死区（预登记软指标两臂都满分）；第 2 轮按 rsi 协议新增的变异检出率通道（ThreeFish-AI/rsi#62），预登记 29 个变异体两侧都与预期一致，int 形态违规分支检出 10/10、main 0/10，13 个应绿对照全绿；Verifier 自设 11 个变异体两侧 22/22 与其预期一致。核验：Verifier G1 至 G4a 全过，machine_checks 1097 passed / 21 skipped，ruff 0.14.5 通过。
 
 **后续防范**：模板新增 int 型默认值时，名单内等于它的 int 字面量会成为新命中；与时序无关的巧合（如 `range(30)`）核实后登记容许清单。
 
 **同类问题影响**：口径代价：模板把 fps 写成 float（如 30.0）后，int 字面量 30 不再被判；漏报面其余不变（注释与字符串、表达式、TS 侧与分集场景代码、扫描名单外的脚本）。第九节第 5 条的执法指针仍等 I-099 落地后再挂。
+
+补充（合并前，2026-11-29）：合并前上下文审阅「可合并」，追加 commit 0c23cf5（测试 ALLOWED 上方注释与扫描测试 docstring 两处自述对齐「int 只对 int 类型默认值判」的口径，断言与扫描逻辑未动）、0624215（本块补全 squash 前的 commit 列表）；修复只触碰 2 个文件，按协议不需要第 2 轮复审。修复后 machine_checks 1097 passed / 21 skipped，扫描测试单跑 3 passed，ruff 0.14.5 通过。变异检出率结果在 e70cc22 上测得，两处修复只改注释与 docstring。
