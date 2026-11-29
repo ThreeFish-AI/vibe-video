@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **时序常数扫描加扫 int 字面量**（I-105，PR [#84](https://github.com/ThreeFish-AI/vibe-video/pull/84)）：[tests/test_timing_constants_scan.py](tests/test_timing_constants_scan.py) 的扫描改收 int 与 float 两种数值字面量，int 字面量只对模板 timing.json 里类型是 int 的默认值判（现只有 fps 的 30），`FPS = 30`、`fps=30` 这类内联写法不再漏报；断言与容许清单不变。收益按变异检出率证明：int 形态违规分支检出 10/10、main 0/10，13 个应绿对照全绿。背景见 [台账](docs/.agents/issue.md)。
 - **时序常数内联扫描测试**（I-100，PR [#83](https://github.com/ThreeFish-AI/vibe-video/pull/83)）：新增 [tests/test_timing_constants_scan.py](tests/test_timing_constants_scan.py)，钉住 RSI.md 第九节第 5 条：8 个时间轴相关脚本里不得有等于模板默认值的 float 字面量（容许清单钉住现存 4 处），模板键集、REQUIRED_KEYS 与 timing.ts 消费的键三处一致，tts.py 的回退值与模板不漂移。盲评两轮，第二轮经维护者裁决复评后通过，以 Draft 提交。背景见 [台账](docs/.agents/issue.md)。
 - **核心目标重审与可评测改进调研存证入仓**（I-093，PR [#81](https://github.com/ThreeFish-AI/vibe-video/pull/81)）：新增[研究文档](docs/research/core-goal-and-evaluability.md)（十节，119 条引用）：核心目标重述与度量原则、理论与行业实践证据、现状盘点（门禁与执法分布、故障史、实测基线、阈值依据类型）、缺口映射、候选改进的分波计划与裁决记录、以客观端点为主的评测设计、不做与待信号清单；知识索引登记一行。只含聚合数，不含分集名与本机路径；不改任何规格、脚本与评测文件。背景见 [台账](docs/.agents/issue.md)。
 - **tts-store 键与集目录改名迁移指引成文**（I-092）：[references/07-tts-voice.md](references/07-tts-voice.md) 新增改名迁移段（mv 改键 / 软链过渡兼容未拉取改名的旧 checkout / 迁移后 `--plan` 零待合成对账 / 同叶名跨系共用属良性去重），[scripts/tts.py](scripts/tts.py) 库注释补键语义（`<slug>`=集目录叶名）与指针、原「库根整体搬迁零失效」句保留并限定；回归测试钉改名零命中失败形态与 mv/软链两条恢复路径。[PR #76](https://github.com/ThreeFish-AI/vibe-video/pull/76)。背景见 [台账](docs/.agents/issue.md)。
