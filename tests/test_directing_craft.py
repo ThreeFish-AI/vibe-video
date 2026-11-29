@@ -18,11 +18,15 @@ I-069 追加：§七反模式表节标题计数与表行数的机器一致性门
 I-096 追加：§5.1 音画落点口径三量拆分锚（「画面先行 0–0.5s」曾与 ITU-R BT.1359
 毫秒阈并写一处；现钉 DC 点名三个量、BT.1359 只作类比，DC、06 与研究文档
 docs/research/directing-craft.md 的落位映射表均不含混写串）。
+
+I-101 追加：§5.1「落定同步带」的达标带口径与「定锚」字数比例做法的行锚（I-096 拆出
+该量时只写「到位偏差以帧计」，没有可核对的口径；现钉达标带两端、「不是机器门」
+与定锚做法，研究文档侧钉「落定同步带基线」小节标题与样本量）。
 """
 
 from __future__ import annotations
 
-from helpers import line_count, read_ref, read_skill_md  # noqa: E402
+from helpers import line_count, lines_with, read_ref, read_skill_md  # noqa: E402
 from paths import skill_root  # noqa: E402
 
 CRAFT = skill_root() / "references" / "DIRECTING-CRAFT.md"
@@ -181,3 +185,54 @@ def test_av_landing_three_quantities_split():
             assert needle in text, (
                 f"{name} 判据数值「{needle}」丢失：I-096 只拆口径、不动数值"
             )
+
+
+def test_land_sync_band_measurable_and_char_ratio_anchor():
+    """I-101：§5.1「落定同步带」须带可核对的口径与达标带，「定锚」须写字数比例做法。
+
+    I-096 拆出「落定同步带」时只写「到位偏差以帧计」，§六 判据列的「帧上可核对」
+    对这一项无从核对。本门只钉判据要素、不钉整句措辞：落定同步带行须同时含口径
+    （到位偏差 = 元素到位帧 − 关键词起音帧）、达标带两端（起音前 3 帧、结束后
+    6 帧）与「不是机器门」；定锚行须含「字数比例」；研究文档须有「落定同步带基线」
+    小节并写明样本量（65 个声明落点、36 个进主统计）。
+    """
+    import re
+
+    craft = read_ref("DIRECTING-CRAFT.md")
+    band = "- **落定同步带**"
+    assert lines_with(craft, band), (
+        "DIRECTING-CRAFT §5.1 缺「落定同步带」行（I-096 三量拆分）"
+    )
+    for needle in ("到位偏差以帧计", "关键词起音前 3 帧", "结束后 6 帧", "不是机器门"):
+        assert lines_with(craft, band, needle), (
+            f"§5.1「落定同步带」行缺「{needle}」：判据须带可核对的口径、达标带，"
+            "并标明是抽帧加听感核对的判据、不是机器门（I-101）"
+        )
+    onset_diff = re.compile(r"到位偏差\s*=\s*(?:元素)?到位帧\s*[−-]\s*关键词起音帧")
+    assert any(onset_diff.search(ln) for ln in lines_with(craft, band)), (
+        "§5.1「落定同步带」行缺口径「到位偏差 = 元素到位帧 − 关键词起音帧」（I-101）"
+    )
+
+    assert lines_with(craft, "- **定锚**", "字数比例"), (
+        "§5.1「定锚」行缺「字数比例」：关键词时刻须按句内字数比例估，不凭感觉取（I-101）"
+    )
+
+    research = (
+        skill_root()
+        .joinpath("docs", "research", "directing-craft.md")
+        .read_text(encoding="utf-8")
+    )
+    head = re.search(r"^(#{2,3}) .*落定同步带基线", research, re.MULTILINE)
+    assert head is not None, (
+        "docs/research/directing-craft.md 缺「落定同步带基线」小节（I-101 实测基线）"
+    )
+    nxt = re.search(
+        rf"^#{{1,{len(head.group(1))}}} ", research[head.end() :], re.MULTILINE
+    )
+    end = head.end() + nxt.start() if nxt else len(research)
+    section = research[head.start() : end]
+    for needle in ("65 个", "36 个", "30 fps"):
+        assert needle in section, (
+            f"研究文档「落定同步带基线」节缺「{needle}」：基线须写明样本量"
+            "（三集成片 65 个声明落点、36 个进主统计）"
+        )
