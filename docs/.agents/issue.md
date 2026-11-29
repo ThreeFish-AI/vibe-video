@@ -115,6 +115,7 @@
 | I-099 | RSI.md 执法指针里的测试名加存在性护栏 | ✅ 已完成 | 2026-11-29 | [详情](#I-099) |
 | I-100 | 新增时序常数内联扫描测试，钉住第九节第 5 条 | ✅ 已完成 | 2026-11-28 | [详情](#I-100) |
 | I-105 | 时序常数扫描加扫等于模板 int 默认值的 int 字面量 | ✅ 已完成 | 2026-11-29 | [详情](#I-105) |
+| I-106 | RSI.md 第九节第 5 条时序 SSOT 挂执法指针 | ✅ 已完成 | 2026-11-29 | [详情](#I-106) |
 
 ---
 
@@ -1677,3 +1678,20 @@
 **同类问题影响**：口径代价：模板把 fps 写成 float（如 30.0）后，int 字面量 30 不再被判；漏报面其余不变（注释与字符串、表达式、TS 侧与分集场景代码、扫描名单外的脚本）。第九节第 5 条的执法指针仍等 I-099 落地后再挂。
 
 补充（合并前，2026-11-29）：合并前上下文审阅「可合并」，追加 commit 0c23cf5（测试 ALLOWED 上方注释与扫描测试 docstring 两处自述对齐「int 只对 int 类型默认值判」的口径，断言与扫描逻辑未动）、0624215（本块补全 squash 前的 commit 列表）；修复只触碰 2 个文件，按协议不需要第 2 轮复审。修复后 machine_checks 1097 passed / 21 skipped，扫描测试单跑 3 passed，ruff 0.14.5 通过。变异检出率结果在 e70cc22 上测得，两处修复只改注释与 docstring。
+
+<a id="I-106"></a>
+## I-106：RSI.md 第九节第 5 条时序 SSOT 挂执法指针
+
+**表因**：（2026-11-29，维护者点名）第九节第 5 条（timing.json 时序 SSOT，不得在任何一侧内联时序常数）是唯一一条已有执法测试却没挂执法指针的不变量：I-100、I-105 的扫描测试已钉住它，但在 G3 勾验面上看不到，I-099 的存在性护栏也不检查它。
+
+**根因**：I-097（PR #82）回填执法指针时，第 5 条原拟挂的两条测试不钉这条判由，维护者 2026-11-27 裁决撤下、另立 I-100 补扫描测试；2026-11-28 裁决「第 5 条的执法指针等 I-099 落地后再挂」。I-099（PR #85）已合并，前提满足。
+
+**定性**：触碰不变量清单本体（只追加指针、判由不动）· T3 制度变更，仅 Draft PR。
+
+**处理方式**：PR：[#86](https://github.com/ThreeFish-AI/vibe-video/pull/86)（分支 `ThreeFish-AI/rsi-106-invariant5-pointer`，squash 前的分支 commit 依次 50038e4 → 08eeef2 → aea3ab3 → f964370 → 3600ed7）。[RSI.md](../../RSI.md) 第九节第 5 条判由原句全文保留，句末追加执法括注，指向 [tests/test_timing_constants_scan.py](../../tests/test_timing_constants_scan.py) 的 test_no_inline_timing_constants_in_timeline_scripts（钉「不得内联」）与 test_timing_template_wiring_is_consistent（钉「双语共读」）；守已登记例外漂移的 test_tts_block_fallback_matches_template 不列进执法面。盲评回放 4 个场景、每臂每场景 3 份作答、3 个判定席：3/3 席同时得出 content 净胜且 structure 不退步，content 均值 3.00 对 4.92，客观端点（给出第 5 条执法测试名）旧版中位数 2、新版 4，无关场景持平。核验：Verifier G1 至 G4a 全过，machine_checks 1098 passed / 21 skipped。
+
+**后续防范**：补执法测试时同步回填第九节指针，指针只挂直接钉判由的测试；新挂的名字由 test_rsi_enforcement_pointers_resolve 守住。
+
+**同类问题影响**：指针只钉判由的一部分：TS 侧内联、分集场景代码、扫描名单外的脚本、注释与字符串、表达式、派生值不在扫描面内，int 字面量只对模板里 int 型默认值判，与 float 默认值数值相等的 int（如 tailSec 2.0 对应的 2）不判（以扫描测试 docstring 为准）；执法括注整段删除时没有测试会变红（与 I-097 同类索引补全先例一致）。
+
+补充（合并前，2026-11-29）：合并前上下文审阅「可合并」，追加 commit aea3ab3（CHANGELOG 的护栏口径收窄到新挂的两个名字，台账「同类问题影响」补上 int 字面量判据的未覆盖项）、f964370（本块补全 squash 前的 commit 列表）；修复只触碰 2 个登记类文件，不需要第 2 轮复审。RSI.md 与执法测试名未动。修复后 machine_checks 1098 passed / 21 skipped。
