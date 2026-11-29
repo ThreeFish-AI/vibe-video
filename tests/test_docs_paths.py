@@ -28,6 +28,8 @@ references/ 下的手册（VOICE-CLONING.md 等，非 NN- 阶段规格）与根 
 
 from __future__ import annotations
 
+import ast
+import functools
 import re
 from pathlib import Path
 
@@ -254,6 +256,72 @@ def test_machine_checks_pinned():
     assert " ".join(m.group(0).split()) in " ".join(comments.split()), (
         "RSI.md §四 pytest 命令与 pyproject.toml 顶部注释不一致——"
         "两处须同步增删 --with 依赖（折行差异可容忍，token 序列不可）"
+    )
+
+
+#: RSI.md 第九节的「执法：」段（以全角右括号收尾）与段内三类指名：反引号测试名、
+#: 反引号测试文件名、tests/ 文件链接。反引号须紧贴 test_，路径式指名不中。
+_ENFORCEMENT_RE = re.compile(r"执法：([^）\n]*)）")
+_ENFORCED_TEST_RE = re.compile(r"`(test_\w+)`")
+_ENFORCED_FILE_RE = re.compile(r"`(test_\w+\.py)`")
+_LINKED_TEST_FILE_RE = re.compile(r"\]\((tests/[^)#\s]+\.py)\)")
+
+
+@functools.cache
+def _test_defs(f: Path) -> frozenset[str]:
+    """模块级与类内的函数名；函数体内的嵌套 def 不是测试，不算。"""
+    if not f.is_file():
+        return frozenset()
+    names: set[str] = set()
+    stack = list(ast.parse(f.read_text(encoding="utf-8")).body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.ClassDef):
+            stack += node.body
+    return frozenset(names)
+
+
+def test_rsi_enforcement_pointers_resolve():
+    """判据 3d：RSI.md 第九节「执法：」段点名的测试须真实存在（I-099）。
+
+    test_relative_links_resolve 只验 `](tests/x.py)` 文件链接，反引号里的测试名
+    改名或删除后索引会静默失效。段内带 tests/ 文件链接时，名字须落在所链文件
+    之一（防同名测试住在别的文件里误判为绿）；不带链接时在 tests/ 下任一
+    test_*.py 里找。跳过面：反引号里不以 test_ 开头的名字（如 `__module__`）、
+    路径式他仓文件（住 vibe-tts 的 `tests/test_digest.py`）；反引号里的整个
+    测试文件名（如 `test_docs_paths.py`）只验文件存在。
+    """
+    lines = RSI_MD.read_text(encoding="utf-8").split("\n")
+    start = next((i for i, ln in enumerate(lines) if ln.startswith("## 九、")), None)
+    assert start is not None, "RSI.md 缺第九节标题（`## 九、`），本门不得空转"
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")),
+        len(lines),
+    )
+    root = skill_root()
+    test_files = [
+        p
+        for p in sorted((root / "tests").rglob("test_*.py"))
+        if "fixtures" not in p.parts
+    ]
+    checked, offenders = 0, []
+    for i in range(start + 1, end):
+        for seg in _ENFORCEMENT_RE.findall(lines[i]):
+            linked = [RSI_MD.parent / rel for rel in _LINKED_TEST_FILE_RE.findall(seg)]
+            scope = linked or test_files
+            where = "、".join(str(_rel(p)) for p in linked) or "tests/ 下任一 test_*.py"
+            for name in _ENFORCED_TEST_RE.findall(seg):
+                checked += 1
+                if not any(name in _test_defs(p) for p in scope):
+                    offenders.append(f"RSI.md:{i + 1}  `{name}` → 期望定义在 {where}")
+            for fname in _ENFORCED_FILE_RE.findall(seg):
+                if not any(p.name == fname for p in test_files):
+                    offenders.append(f"RSI.md:{i + 1}  `{fname}` → tests/ 下无此文件")
+    assert checked, "第九节未解析到任何执法测试名（正则失配？本门不得空转）"
+    assert not offenders, "RSI.md 执法指针点名的测试不存在：\n  " + "\n  ".join(
+        offenders
     )
 
 
