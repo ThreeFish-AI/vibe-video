@@ -53,7 +53,8 @@ SCANNED_SCRIPTS = (
 )
 
 #: 容许清单：(脚本名, 数值, 允许处数, 镜像的 timing.json 键, 理由)。数值可以是 int 或
-#: float，按数值相等匹配字面量（2 与 2.0 算同一个数值）；键为 None 表示与时序无关的
+#: float，按数值相等匹配命中（30 与 30.0 算同一个数值；字面量先按模块 docstring 的类型
+#: 口径判是否命中，int 2 不是命中，不计入 2.0 条目）；键为 None 表示与时序无关的
 #: 数值巧合。清单只收「与时序无关的巧合」与「已在案的现存回退值」，不得借清单放行新增
 #: 的镜像常量：新增时序常数一律经 `timeline.load_constants` 读取。坑位：模板默认值改成
 #: 某个脚本里已有的数值时（如一位小数的权重），那个字面量会成为新命中，核实确属巧合
@@ -102,7 +103,7 @@ def _numeric_literals(tree: ast.AST):
 
 
 def test_no_inline_timing_constants_in_timeline_scripts():
-    """时间轴相关脚本不得内联等于 timing.json 默认值的数值字面量（int 与 float）。
+    """时间轴相关脚本不得内联等于 timing.json 默认值的数值字面量（int 只对 int 类型默认值判）。
 
     默认值从模板现读（不写死），模板改值后扫描目标自动跟随。清单外的命中、
     清单内处数的增减都红。
