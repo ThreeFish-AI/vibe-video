@@ -2,8 +2,9 @@
 
 钉的判由：`timing.json` 时序 SSOT（TS/Python 双语共读），不得在任何一侧内联时序
 常数。Python 侧的合法入口是 `timeline.load_constants`；这里用 AST 扫时间轴相关脚本
-里的 float 字面量，数值等于模板 timing.json 任一键的默认值、又不在容许清单里的
-即红。
+里的数值字面量（int 与 float）：float 字面量按数值等于模板 timing.json 任一键的
+默认值判，int 字面量只对模板里类型是 int 的键判（缘由见下）；不在容许清单里
+的即红。
 
 现存例外 2 处，都登记在容许清单 ALLOWED 里、处数钉死：scripts/tts.py 的
 `discard_sec: float = 0.32`（函数默认参数，scripts/ 内唯一调用点显式传值，生产路径
@@ -11,8 +12,12 @@
 损坏时静默沿用的回退值）。两处由 PR #17（I-011）引入；tts.py 受 paths.py 导入边界约束
 不得 import timeline，回退行为是否改成大声退出属行为语义改动，不在本测试的改动面内。
 
-只扫 float 字面量，不扫 int：按衍生值（帧数四舍五入取整、毫秒数）扫会多出 10 处巧合命中
-（秒转分钟的 60、sha 截断的 12 等），噪声压过信号；fps 的 30 是模板唯一的 int 默认值。
+int 字面量只对模板里类型是 int 的默认值判，缘由是 float 默认值里是整数的只有
+tailSec 的 2.0，名单内 8 个脚本里 int 字面量 2 有 36 处（折半取中点、切片下标、
+正则分组号、小数位数这类），按数值相等判会全部变红，要放行得给 5 个脚本登记容许，
+噪声压过信号。帧数、毫秒数这类派生值仍不扫：帧数按四舍五入取整时会多出 10 处
+巧合命中（精确相等是 8 处），多为 sha 截断 12 位、秒转分钟除 60 这类。int 命中
+现况：模板 int 默认值只有 fps 的 30，名单内 8 个脚本里 int 字面量 30 出现 0 处。
 
 漏报面：注释、docstring 与字符串里的数值；以表达式给出的数值（如 `32 / 100`）；
 TS 侧；分集场景代码；扫描名单之外的脚本（新增的时间轴相关脚本须手动加进
@@ -47,11 +52,13 @@ SCANNED_SCRIPTS = (
     "tts.py",
 )
 
-#: 容许清单：(脚本名, 数值, 允许处数, 镜像的 timing.json 键, 理由)。键为 None 表示与时序
-#: 无关的数值巧合。清单只收「与时序无关的巧合」与「已在案的现存回退值」，不得借清单
-#: 放行新增的镜像常量：新增时序常数一律经 `timeline.load_constants` 读取。坑位：模板
-#: 默认值改成某个脚本里已有的数值时（如一位小数的权重），那个字面量会成为新命中，
-#: 核实确属巧合后登记进清单。
+#: 容许清单：(脚本名, 数值, 允许处数, 镜像的 timing.json 键, 理由)。数值可以是 int 或
+#: float，按数值相等匹配命中（30 与 30.0 算同一个数值；字面量先按模块 docstring 的类型
+#: 口径判是否命中，int 2 不是命中，不计入 2.0 条目）；键为 None 表示与时序无关的
+#: 数值巧合。清单只收「与时序无关的巧合」与「已在案的现存回退值」，不得借清单放行新增
+#: 的镜像常量：新增时序常数一律经 `timeline.load_constants` 读取。坑位：模板默认值改成
+#: 某个脚本里已有的数值时（如一位小数的权重），那个字面量会成为新命中，核实确属巧合
+#: 后登记进清单。
 ALLOWED = (
     (
         "tts.py",
@@ -80,30 +87,41 @@ def _keys_by_value(defaults: dict) -> dict[float, list[str]]:
     return by_value
 
 
-def _float_literals(tree: ast.AST):
-    """产出 (行号, 数值)：AST 里的 float 数值常量。bool 是 int 的子类，天然不在内。"""
+def _int_typed_defaults(defaults: dict) -> set[float]:
+    """模板里类型是 int 的默认值，按数值收集（int 字面量只对它们判）。"""
+    return {float(value) for value in defaults.values() if type(value) is int}
+
+
+def _numeric_literals(tree: ast.AST):
+    """产出 (行号, 数值)：AST 里的 int 与 float 数值常量。
+
+    bool 是 int 的子类，按 type 精确判定排除在外。
+    """
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and type(node.value) is float:
+        if isinstance(node, ast.Constant) and type(node.value) in (int, float):
             yield node.lineno, node.value
 
 
 def test_no_inline_timing_constants_in_timeline_scripts():
-    """时间轴相关脚本不得内联等于 timing.json 默认值的 float 字面量。
+    """时间轴相关脚本不得内联等于 timing.json 默认值的数值字面量（int 只对 int 类型默认值判）。
 
     默认值从模板现读（不写死），模板改值后扫描目标自动跟随。清单外的命中、
     清单内处数的增减都红。
     """
-    keys_by_value = _keys_by_value(_template_defaults())
+    defaults = _template_defaults()
+    keys_by_value = _keys_by_value(defaults)
+    int_defaults = _int_typed_defaults(defaults)
     expected = {(name, float(value)): count for name, value, count, _k, _r in ALLOWED}
-    hits: dict[tuple[str, float], list[int]] = {}
+    hits: dict[tuple[str, int | float], list[int]] = {}
     for name in SCANNED_SCRIPTS:
         path = SCRIPTS / name
         assert path.is_file(), (
             f"扫描名单里的脚本不存在：{name}（改名请同步 SCANNED_SCRIPTS）"
         )
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        for lineno, value in _float_literals(tree):
-            if value in keys_by_value:
+        for lineno, value in _numeric_literals(tree):
+            # float 字面量对全部默认值判；int 字面量只对模板里类型是 int 的默认值判。
+            if value in (keys_by_value if type(value) is float else int_defaults):
                 hits.setdefault((name, value), []).append(lineno)
 
     extra = [
