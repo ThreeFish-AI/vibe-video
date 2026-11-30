@@ -96,6 +96,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **旧编号扫描门在含 `.temp` 的克隆路径下空转**（I-107，PR [#89](https://github.com/ThreeFish-AI/vibe-video/pull/89)）：[tests/test_docs_paths.py](tests/test_docs_paths.py) 三处目录跳过判定改用相对 skill 根的路径分量。此前克隆落在 `.temp`、`node_modules` 等同名目录下时，扫旧编号的测试对每个文件都判跳过，零扫描而通过。test_no_legacy_ledger_ids 另加非空转自证，并新增回归测试；跳过集与后缀集不变。背景见 [台账](docs/.agents/issue.md)。
 - **研究文档 13 CPS 来源口径与规格统一**（I-102，PR [#87](https://github.com/ThreeFish-AI/vibe-video/pull/87)）：[研究文档](docs/research/directing-craft.md)「已知局限」里 13 CPS 由「来自文献」改记「来源未核实」，与 [导演手艺](references/DIRECTING-CRAFT.md) 的口径一致（没有能核对的一手出处；平台字幕规范按字符/秒给的是字幕阅读速度上限，与屏幕文字阅读速度不是同一个量），另两个常数与校准限定不变；新增行锚测试钉住这一口径。背景见 [台账](docs/.agents/issue.md)。
 - **音画落点口径拆成三个量**（I-096，PR [#80](https://github.com/ThreeFish-AI/vibe-video/pull/80)）：[导演手艺 §5.1](references/DIRECTING-CRAFT.md) 把「画面先行 0–0.5s 最稳」与 ITU-R BT.1359 的 +45 与 −125 ms 并写的一句拆成启动提前量、落定同步带、剧透带三条（毫秒阈出自唇动实验，只作类比，不是本仓数值门）；导演手艺的节奏行改为指向 §5.1 的指针，[06](references/06-storyboard.md) 删去混写串、保留判据数值与指针，[研究文档](docs/research/directing-craft.md) 的落位映射表同步。回归锚扩充。背景见 [台账](docs/.agents/issue.md)。
 - **成文规格的依据分层与事实表述订正**（I-095，PR [#79](https://github.com/ThreeFish-AI/vibe-video/pull/79)）：[05](references/05-prose-refinement.md) 新增「依据按来源性质分层」一段，句长 8–35 字标为经验值并指向字幕单行宽度门，「研究表明」一句收窄为该文实验条件下的结论，story 档表述随现行规格同步；[导演手艺](references/DIRECTING-CRAFT.md) 的 13 CPS 标为未校准的屏幕阅读速度估值；[研究文档](docs/research/prose-refinement.md) 的检查表计数改 Z1–Z14。新增回归锚。[PR #79](https://github.com/ThreeFish-AI/vibe-video/pull/79)。背景见 [台账](docs/.agents/issue.md)。

@@ -82,6 +82,14 @@ def scanned_docs() -> list[Path]:
     ]
 
 
+def relative_parts(p: Path, root: Path | None = None) -> tuple[str, ...]:
+    """p 相对 skill 根（或给定 root）的路径分量：目录跳过判定的唯一口径（I-107）。
+
+    绝对路径的分量里混着 clone 自己所在的位置：clone 落在 `.temp/` 下时，按
+    绝对分量判「在跳过目录里」对每个文件都成立，全仓扫描零文件而放绿。"""
+    return p.relative_to(skill_root() if root is None else root).parts
+
+
 def command_lines(text: str) -> list[tuple[int, str]]:
     """→ [(行号, 命令文本)]：围栏块内行（反斜杠续行并成一条）+ 行内命令跨。
 
@@ -304,7 +312,7 @@ def test_rsi_enforcement_pointers_resolve():
     test_files = [
         p
         for p in sorted((root / "tests").rglob("test_*.py"))
-        if "fixtures" not in p.parts
+        if "fixtures" not in relative_parts(p)
     ]
     checked, offenders = 0, []
     for i in range(start + 1, end):
@@ -371,7 +379,9 @@ def user_facing_files() -> list[Path]:
     templates = sorted(
         p
         for p in TEMPLATES.rglob("*")
-        if p.is_file() and p.suffix in _TEMPLATE_TEXT and "node_modules" not in p.parts
+        if p.is_file()
+        and p.suffix in _TEMPLATE_TEXT
+        and "node_modules" not in relative_parts(p)
     )
     return (
         sorted(SCRIPTS.glob("*.py"))
@@ -619,33 +629,75 @@ def test_issue_ledger_structure():
     assert not offenders, "\n  ".join(offenders)
 
 
+#: 全仓文本扫描（旧编号门）的跳过目录与文本后缀。跳过判定只看相对扫描根的分量
+#: （relative_parts），根内这些目录照旧跳过，语义不变（I-107）。
+SCAN_SKIP_DIRS = {".git", ".context", ".venv", "node_modules", ".temp"}
+SCAN_TEXT_SUFFIXES = {
+    ".md",
+    ".py",
+    ".toml",
+    ".txt",
+    ".json",
+    ".mmd",
+    ".yaml",
+    ".yml",
+    ".tmpl",
+    ".ts",
+    ".tsx",
+    ".sh",
+}
+#: 非空转自证用的已知文本文件：都不在任何跳过目录下，必须落在扫描面内。
+_ALWAYS_SCANNED = ("SKILL.md", "RSI.md", "tests/test_docs_paths.py")
+
+
+def scan_text_files(root: Path | None = None) -> list[Path]:
+    """root（缺省 skill 根）下后缀在 SCAN_TEXT_SUFFIXES 内、且不在 SCAN_SKIP_DIRS
+    目录里的文本文件，按路径排序。接收 root 是为了让回归测试能在临时目录树上跑
+    同一套扫描逻辑。"""
+    root = skill_root() if root is None else root
+    return [
+        f
+        for f in sorted(root.rglob("*"))
+        if not f.is_dir()
+        and SCAN_SKIP_DIRS.isdisjoint(relative_parts(f, root))
+        and f.suffix in SCAN_TEXT_SUFFIXES
+    ]
+
+
 def test_no_legacy_ledger_ids():
     """编号方案已由旧前缀整体更名 I-xxx（对齐 AGENTS.md）：全仓文本禁旧前缀
     `RSI-` + 三位数字 token——新条目/新文案回用旧编号即红灯。历史 commit/PR
-    标题与仓外不在执法面；小写分支名 slug（rsi-018-…）是历史实名不禁。"""
+    标题与仓外不在执法面；小写分支名 slug（rsi-018-…）是历史实名不禁。
+
+    非空转自证（I-107）：跳过判定曾按绝对路径分量做，clone 落在 `.temp/` 下时
+    每个文件都被跳过、本门零扫描而放绿；先断言扫描面非空且含已知文本文件。"""
     banned = re.compile(r"RSI-\d")
-    skip_dirs = {".git", ".context", ".venv", "node_modules", ".temp"}
-    text_suffixes = {
-        ".md",
-        ".py",
-        ".toml",
-        ".txt",
-        ".json",
-        ".mmd",
-        ".yaml",
-        ".yml",
-        ".tmpl",
-        ".ts",
-        ".tsx",
-        ".sh",
-    }
+    files = scan_text_files()
+    assert files, f"本门空转：扫描到 {len(files)} 个文本文件，扫描根 {skill_root()}"
+    scanned = {_rel(f) for f in files}
+    missing = [str(rel) for rel in map(Path, _ALWAYS_SCANNED) if rel not in scanned]
+    assert not missing, (
+        f"本门空转：只扫到 {len(files)} 个文本文件，已知文本文件不在扫描面内 → "
+        + "、".join(missing)
+        + "（跳过判定只看相对 skill 根的分量，见 relative_parts）"
+    )
     offenders = []
-    for f in sorted(skill_root().rglob("*")):
-        if f.is_dir() or skip_dirs & set(f.parts) or f.suffix not in text_suffixes:
-            continue
+    for f in files:
         for no, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
             if banned.search(line):
                 offenders.append(f"{_rel(f)}:{no} → {line.strip()[:80]}")
     assert not offenders, "残留旧编号 token（I-xxx 更名遗漏）：\n  " + "\n  ".join(
         offenders
     )
+
+
+@pytest.mark.parametrize("wrapper", [".temp", "node_modules"])
+def test_scan_skip_dirs_judged_relative_to_root(tmp_path, wrapper):
+    """回归锚（I-107）：跳过判定只看相对扫描根的分量。树放在
+    `tmp_path/<跳过集目录名>/clone` 下（绝对路径里带一个跳过集分量）时，根内的
+    a.md 仍须扫到；根内的 .temp/、node_modules/ 照旧跳过，非文本后缀照旧不收。"""
+    clone = tmp_path / wrapper / "clone"
+    for rel in ("a.md", ".temp/b.md", "node_modules/c.md", "d.css"):
+        (clone / rel).parent.mkdir(parents=True, exist_ok=True)
+        (clone / rel).write_text("x\n", encoding="utf-8")
+    assert [p.name for p in scan_text_files(clone)] == ["a.md"]
