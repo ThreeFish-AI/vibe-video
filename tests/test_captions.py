@@ -33,7 +33,8 @@ def test_constants_match_timing_fixture():
 
     与 test_timeline.py 的 C 同源同值，绑定写法相同：夹具与模板由
     test_timing_constants_scan 钉成逐字节相同，这里先红并点名漂移的键。
-    大幅改值时黄金输出测试也会红，这里补的是小于半帧的漂移与 C 自身的小误写。
+    大幅改值时黄金输出测试也会红，这里补的是小于取整余量（帧号取整后不变）
+    的漂移与 C 自身的小误写；漂移里只有 sceneGapSec 一类键此前全量漏报。
     """
     defaults = timing_constants()
     drifted = [
