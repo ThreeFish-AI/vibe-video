@@ -1672,7 +1672,7 @@
 
 **定性**：非阻断改进 · T1（事实订正，带回归锚）。
 
-**处理方式**：PR：[#87](https://github.com/ThreeFish-AI/vibe-video/pull/87)（分支 `ThreeFish-AI/rsi-102-cps-source-unify`，squash 前的分支 commit 依次 83215a2 → becda6f → ec2ce80）。[研究文档](../research/directing-craft.md) 第 96 行「已知局限」②：1.5s 基线与 0.8–1.2s/元素保留「来自文献」与 [3]，13 CPS 改记「来源未核实」并收窄为屏幕文字的通用阅读速度估值；「三者均未经本仓校准，仅作人工判据参考」不变；规格不动。出处核查没有找到能核对的一手出处：平台字幕规范的 13 字符/秒是儿童节目字幕上限，属字幕阅读速度，不采信；阅读速率综述给的是词每分钟。[tests/test_prose_refinement_spec.py](../../tests/test_prose_refinement_spec.py) 新增行锚 test_read_time_constants_cps_source_unverified。核验：Verifier G1 至 G4a 全过（首轮 G3 不过，补行锚后解决），machine_checks 1099 passed / 21 skipped。
+**处理方式**：PR：[#87](https://github.com/ThreeFish-AI/vibe-video/pull/87)（分支 `ThreeFish-AI/rsi-102-cps-source-unify`，squash 前的分支 commit 依次 83215a2 → becda6f → ec2ce80 → 19dd88a）。[研究文档](../research/directing-craft.md) 第 96 行「已知局限」②：1.5s 基线与 0.8–1.2s/元素保留「来自文献」与 [3]，13 CPS 改记「来源未核实」并收窄为屏幕文字的通用阅读速度估值；「三者均未经本仓校准，仅作人工判据参考」不变；规格不动。出处核查没有找到能核对的一手出处：平台字幕规范的 13 字符/秒是儿童节目字幕上限，属字幕阅读速度，不采信；阅读速率综述给的是词每分钟。[tests/test_prose_refinement_spec.py](../../tests/test_prose_refinement_spec.py) 新增行锚 test_read_time_constants_cps_source_unverified。核验：Verifier G1 至 G4a 全过（首轮 G3 不过，补行锚后解决），machine_checks 1099 passed / 21 skipped。
 
 **后续防范**：事实订正两侧都有复述时（规格与研究文档），一次订正要同步全部复述处；数值常数的出处标注不得与有出处的常数并列笼统写成「来自文献」。
 
