@@ -1742,8 +1742,10 @@
 
 **定性**：门禁自身缺陷（只改测试文件）· T2，收益走变异检出率通道。
 
-**处理方式**：PR：[#89](https://github.com/ThreeFish-AI/vibe-video/pull/89)（分支 `ThreeFish-AI/rsi-107-relative-skip-dirs`，squash 前的分支 commit 依次 85a589f → 82220b2 → c4065be）。[tests/test_docs_paths.py](../../tests/test_docs_paths.py) 新增 relative_parts 与 scan_text_files，三处站点的跳过判定改用相对 skill 根的分量；跳过集 5 项与后缀集 12 项逐项不变，skill 根内的同名目录照旧跳过。test_no_legacy_ledger_ids 加非空转自证：扫描面非空，且 SKILL.md、RSI.md 与本测试文件都在扫描面内。新增回归测试 test_scan_skip_dirs_judged_relative_to_root，把临时目录树分别放在含 .temp 与 node_modules 分量的路径下跑同一套扫描。收益按变异检出率证明（预登记后运行）：7 个应红变异体（旧编号写进 7 类文本文件）在含 .temp 的路径下 main 检出 0/7、分支 7/7，普通路径两侧都是 7/7；7 个应绿对照全绿；Verifier 独立复算一致，并自设 5 个变异体对拍一致。核验：Verifier G1 至 G4a 全过；分支合入 main（PR #87、#88 之后）后，machine_checks 在两种路径下都是 1103 passed / 21 skipped，ruff 0.14.5 通过。
+**处理方式**：PR：[#89](https://github.com/ThreeFish-AI/vibe-video/pull/89)（分支 `ThreeFish-AI/rsi-107-relative-skip-dirs`，squash 前的分支 commit 依次 85a589f → 82220b2 → c4065be → 519f77e → 7d96bf2）。[tests/test_docs_paths.py](../../tests/test_docs_paths.py) 新增 relative_parts 与 scan_text_files，三处站点的跳过判定改用相对 skill 根的分量；跳过集 5 项与后缀集 12 项逐项不变，skill 根内的同名目录照旧跳过。test_no_legacy_ledger_ids 加非空转自证：扫描面非空，且 SKILL.md、RSI.md 与本测试文件都在扫描面内。新增回归测试 test_scan_skip_dirs_judged_relative_to_root，把临时目录树分别放在含 .temp 与 node_modules 分量的路径下跑同一套扫描。收益按变异检出率证明（预登记后运行）：7 个应红变异体（旧编号写进 7 类文本文件）在含 .temp 的路径下 main 检出 0/7、分支 7/7，普通路径两侧都是 7/7；7 个应绿对照全绿；Verifier 独立复算一致，并自设 5 个变异体对拍一致。核验：Verifier G1 至 G4a 全过；分支合入 main（PR #87、#88 之后）后，machine_checks 在两种路径下都是 1103 passed / 21 skipped，ruff 0.14.5 通过。
 
 **后续防范**：全仓扫描类测试判定「跳过某目录」时取相对扫描根的路径分量，不取绝对路径分量；扫描类门加非空转自证（扫描面非空且含已知文件），环境导致零扫描时直接变红。
 
 **同类问题影响**：另两处站点没有各自的回归测试，只经共用的 relative_parts 间接钉住，日后单独把某一处改回绝对分量时没有测试会红；非空转自证的已知文件清单硬编码三个文件名，改名时要同步；.pytest_cache、__pycache__ 这类本地产物目录不在跳过集里，扫描数会随本地缓存浮动，目前无害。同一写法在 scripts/check_series.py 的 covered_files 里还有一处（node_modules 分量判定，路径来自绝对路径的 glob；工作区位于 node_modules 目录下时受检文件集为空），属运行脚本、不在本条范围，另行评估；同文件另有 3 处 set(f.parts) 是按集目录名判归属、不是跳过判定，本条未评估。此前在 .temp 路径下跑出的 machine_checks 对这条门是空转结果；本条分支合入 main 后在两种路径下全量通过，说明 main 上没有遗留旧编号。
+
+补充（合并前，2026-11-30）：合并前上下文审阅「可合并」，追加 commit 7d96bf2（本块「同类问题影响」补记 scripts/check_series.py 的 covered_files 里同写法的另一处，注明属运行脚本、不在本条范围，另行评估）；修复只触碰 1 个登记类文件，不需要第 2 轮复审。测试文件与 CHANGELOG 未动；上方 commit 列表补到 7d96bf2，补列表的本次提交不再入列。修复后 machine_checks 1103 passed / 21 skipped。
