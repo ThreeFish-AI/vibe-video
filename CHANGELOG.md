@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **研究文档新增本批实测效果一节**（I-109，PR [#90](https://github.com/ThreeFish-AI/vibe-video/pull/90)）：[研究文档](docs/research/core-goal-and-evaluability.md) 新增 7.13，按 7.7 的口径逐条目列出 PR #78 至 #89 共 12 条已合并条目的实测效果（盲评通道 5 条、变异检出通道 3 条、T1 订正 4 条），写明能说明什么、不能说明什么与尚未量化的部分；7.7 末尾加一句指针，说明示例表的三个端点属系统级运行、本批未测。背景见 [台账](docs/.agents/issue.md)。
 - **RSI.md 执法指针里的测试名加存在性护栏**（I-099，PR [#85](https://github.com/ThreeFish-AI/vibe-video/pull/85)）：[tests/test_docs_paths.py](tests/test_docs_paths.py) 新增一条测试，RSI.md 第九节「执法：」段点名的测试函数名须在 tests/ 下存在（带文件链接时须在所链文件里），点名的测试文件须存在，被点名的测试改名或删除不再静默失效。收益按变异检出率证明：测试名失效类新测试检出分支 8/8、main 0/8（其中测试文件改名 1 个在 main 上已由原有文件链接护栏抓到），6 个应绿对照全绿。背景见 [台账](docs/.agents/issue.md)。
 - **时序常数扫描加扫 int 字面量**（I-105，PR [#84](https://github.com/ThreeFish-AI/vibe-video/pull/84)）：[tests/test_timing_constants_scan.py](tests/test_timing_constants_scan.py) 的扫描改收 int 与 float 两种数值字面量，int 字面量只对模板 timing.json 里类型是 int 的默认值判（现只有 fps 的 30），`FPS = 30`、`fps=30` 这类内联写法不再漏报；断言与容许清单不变。收益按变异检出率证明：int 形态违规分支检出 10/10、main 0/10，13 个应绿对照全绿。背景见 [台账](docs/.agents/issue.md)。
 - **时序常数内联扫描测试**（I-100，PR [#83](https://github.com/ThreeFish-AI/vibe-video/pull/83)）：新增 [tests/test_timing_constants_scan.py](tests/test_timing_constants_scan.py)，钉住 RSI.md 第九节第 5 条：8 个时间轴相关脚本里不得有等于模板默认值的 float 字面量（容许清单钉住现存 4 处），模板键集、REQUIRED_KEYS 与 timing.ts 消费的键三处一致，tts.py 的回退值与模板不漂移。盲评两轮，第二轮经维护者裁决复评后通过，以 Draft 提交。背景见 [台账](docs/.agents/issue.md)。
