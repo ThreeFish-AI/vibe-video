@@ -1742,7 +1742,7 @@
 
 **定性**：门禁自身缺陷（只改测试文件）· T2，收益走变异检出率通道。
 
-**处理方式**：PR：[#89](https://github.com/ThreeFish-AI/vibe-video/pull/89)（分支 `ThreeFish-AI/rsi-107-relative-skip-dirs`，squash 前的分支 commit 依次 85a589f → 82220b2）。[tests/test_docs_paths.py](../../tests/test_docs_paths.py) 新增 relative_parts 与 scan_text_files，三处站点的跳过判定改用相对 skill 根的分量；跳过集 5 项与后缀集 12 项逐项不变，skill 根内的同名目录照旧跳过。test_no_legacy_ledger_ids 加非空转自证：扫描面非空，且 SKILL.md、RSI.md 与本测试文件都在扫描面内。新增回归测试 test_scan_skip_dirs_judged_relative_to_root，把临时目录树分别放在含 .temp 与 node_modules 分量的路径下跑同一套扫描。收益按变异检出率证明（预登记后运行）：7 个应红变异体（旧编号写进 7 类文本文件）在含 .temp 的路径下 main 检出 0/7、分支 7/7，普通路径两侧都是 7/7；7 个应绿对照全绿；Verifier 独立复算一致，并自设 5 个变异体对拍一致。核验：Verifier G1 至 G4a 全过；分支合入 main（PR #87、#88 之后）后，machine_checks 在两种路径下都是 1103 passed / 21 skipped，ruff 0.14.5 通过。
+**处理方式**：PR：[#89](https://github.com/ThreeFish-AI/vibe-video/pull/89)（分支 `ThreeFish-AI/rsi-107-relative-skip-dirs`，squash 前的分支 commit 依次 85a589f → 82220b2 → c4065be）。[tests/test_docs_paths.py](../../tests/test_docs_paths.py) 新增 relative_parts 与 scan_text_files，三处站点的跳过判定改用相对 skill 根的分量；跳过集 5 项与后缀集 12 项逐项不变，skill 根内的同名目录照旧跳过。test_no_legacy_ledger_ids 加非空转自证：扫描面非空，且 SKILL.md、RSI.md 与本测试文件都在扫描面内。新增回归测试 test_scan_skip_dirs_judged_relative_to_root，把临时目录树分别放在含 .temp 与 node_modules 分量的路径下跑同一套扫描。收益按变异检出率证明（预登记后运行）：7 个应红变异体（旧编号写进 7 类文本文件）在含 .temp 的路径下 main 检出 0/7、分支 7/7，普通路径两侧都是 7/7；7 个应绿对照全绿；Verifier 独立复算一致，并自设 5 个变异体对拍一致。核验：Verifier G1 至 G4a 全过；分支合入 main（PR #87、#88 之后）后，machine_checks 在两种路径下都是 1103 passed / 21 skipped，ruff 0.14.5 通过。
 
 **后续防范**：全仓扫描类测试判定「跳过某目录」时取相对扫描根的路径分量，不取绝对路径分量；扫描类门加非空转自证（扫描面非空且含已知文件），环境导致零扫描时直接变红。
 
