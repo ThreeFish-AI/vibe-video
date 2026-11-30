@@ -114,7 +114,7 @@
 | I-097 | RSI.md 不变量索引回填执法测试指针并补统一分级指针 | ✅ 已完成 | 2026-11-27 | [详情](#I-097) |
 | I-099 | RSI.md 执法指针里的测试名加存在性护栏 | ✅ 已完成 | 2026-11-29 | [详情](#I-099) |
 | I-100 | 新增时序常数内联扫描测试，钉住第九节第 5 条 | ✅ 已完成 | 2026-11-28 | [详情](#I-100) |
-| I-102 | 研究文档 13 CPS 来源口径与规格统一 | 🔄 进行中 | — | [详情](#I-102) |
+| I-102 | 研究文档 13 CPS 来源口径与规格统一 | ✅ 已完成 | 2026-11-30 | [详情](#I-102) |
 | I-105 | 时序常数扫描加扫等于模板 int 默认值的 int 字面量 | ✅ 已完成 | 2026-11-29 | [详情](#I-105) |
 | I-106 | RSI.md 第九节第 5 条时序 SSOT 挂执法指针 | ✅ 已完成 | 2026-11-29 | [详情](#I-106) |
 
@@ -1672,11 +1672,13 @@
 
 **定性**：非阻断改进 · T1（事实订正，带回归锚）。
 
-**处理方式**：PR：[#87](https://github.com/ThreeFish-AI/vibe-video/pull/87)（分支 `ThreeFish-AI/rsi-102-cps-source-unify`，squash 前的分支 commit 依次 83215a2 → becda6f → ec2ce80 → 19dd88a）。[研究文档](../research/directing-craft.md) 第 96 行「已知局限」②：1.5s 基线与 0.8–1.2s/元素保留「来自文献」与 [3]，13 CPS 改记「来源未核实」并收窄为屏幕文字的通用阅读速度估值；「三者均未经本仓校准，仅作人工判据参考」不变；规格不动。出处核查没有找到能核对的一手出处：平台字幕规范按字符/秒给的是字幕阅读速度上限，与屏幕文字阅读速度不是同一个量，不采信；阅读速率综述给的是词每分钟。[tests/test_prose_refinement_spec.py](../../tests/test_prose_refinement_spec.py) 新增行锚 test_read_time_constants_cps_source_unverified。核验：Verifier G1 至 G4a 全过（首轮 G3 不过，补行锚后解决），machine_checks 1099 passed / 21 skipped。
+**处理方式**：PR：[#87](https://github.com/ThreeFish-AI/vibe-video/pull/87)（分支 `ThreeFish-AI/rsi-102-cps-source-unify`，squash 前的分支 commit 依次 83215a2 → becda6f → ec2ce80 → 19dd88a → 0764379 → 639e507）。[研究文档](../research/directing-craft.md) 第 96 行「已知局限」②：1.5s 基线与 0.8–1.2s/元素保留「来自文献」与 [3]，13 CPS 改记「来源未核实」并收窄为屏幕文字的通用阅读速度估值；「三者均未经本仓校准，仅作人工判据参考」不变；规格不动。出处核查没有找到能核对的一手出处：平台字幕规范按字符/秒给的是字幕阅读速度上限，与屏幕文字阅读速度不是同一个量，不采信；阅读速率综述给的是词每分钟。[tests/test_prose_refinement_spec.py](../../tests/test_prose_refinement_spec.py) 新增行锚 test_read_time_constants_cps_source_unverified。核验：Verifier G1 至 G4a 全过（首轮 G3 不过，补行锚后解决），machine_checks 1099 passed / 21 skipped。
 
 **后续防范**：事实订正两侧都有复述时（规格与研究文档），一次订正要同步全部复述处；数值常数的出处标注不得与有出处的常数并列笼统写成「来自文献」。
 
 **同类问题影响**：测试的规格侧断言钉了「暂无核实来源」这个措辞，日后找到一手出处改写规格时需同步改测试；规格写「屏幕阅读速度的估值」、研究文档写「屏幕文字的通用阅读速度估值」，口径一致、措辞略异，本条未统一。
+
+补充（合并前，2026-11-30）：合并前上下文审阅「可合并」，追加 commit 639e507（CHANGELOG 与本块「处理方式」里平台字幕规范的数字口径：13 字符/秒只是 Netflix 部分语种指南的儿童节目上限，英文美国现行指南是成人 20、儿童 17，两处改成不带具体数值的口径）；修复只触碰 2 个登记类文件，不需要第 2 轮复审。研究文档与回归测试未动。修复后 machine_checks 1099 passed / 21 skipped。
 
 <a id="I-105"></a>
 ## I-105：时序常数扫描加扫等于模板 int 默认值的 int 字面量
