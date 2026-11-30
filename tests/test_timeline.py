@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 
+from helpers import timing_constants
 from timeline import (  # noqa: E402
     blend,
     compute,
@@ -11,6 +12,7 @@ from timeline import (  # noqa: E402
     total_duration_in_frames,
 )
 
+# 黄金帧号按这组字面量手推，故保留字面量；与 timing.json 的绑定见下一条用例。
 C = {
     "fps": 30,
     "sentenceGapSec": 0.32,
@@ -18,6 +20,27 @@ C = {
     "leadInSec": 0.6,
     "tailSec": 2.0,
 }
+
+
+def test_constants_match_timing_fixture():
+    """C 的每个键必须等于 tests/fixtures/timing.json 的同名值。
+
+    夹具与模板 timing.json 由 test_timing_constants_scan 钉成逐字节相同；模板
+    默认值改了而 C 没跟，黄金帧号测的就是旧值，这里先红并点名漂移的键。
+    大幅改值时黄金输出测试也会红，这里补的是小于取整余量（帧号取整后不变）
+    的漂移与 C 自身的小误写；漂移里只有 sceneGapSec 一类键此前全量漏报。
+    """
+    defaults = timing_constants()
+    drifted = [
+        f"{key}: C={value!r}，夹具={defaults.get(key, '<缺键>')!r}"
+        for key, value in C.items()
+        if key not in defaults or defaults[key] != value
+    ]
+    assert not drifted, (
+        "C 与 tests/fixtures/timing.json 漂移：\n  "
+        + "\n  ".join(drifted)
+        + "\n修法：C 改为新值，并按新值重推本文件的黄金帧号"
+    )
 
 
 def test_golden_frames():
