@@ -10,7 +10,11 @@ test_directing_craft / test_voice_tiers 的文档级锚定执法）：
      新集默认走终声、与 07 两档表矛盾，不得回退；
   3. DIRECTING-CRAFT 的 13 CPS 是屏幕阅读速度的估值、未校准，限定语须留在
      含该数值的同一行；
-  4. 研究文档检查表覆盖面计数记为 Z1–Z14，旧计数 Z1–Z13 不得回退。
+  4. 研究文档检查表覆盖面计数记为 Z1–Z14，旧计数 Z1–Z13 不得回退；
+  5. 研究文档 docs/research/directing-craft.md「已知局限」②（read-time 公式常数）
+     里 13 CPS 记「来源未核实」（I-102），不得回写成与有出处的常数并列的
+     「来自文献」；「未经本仓校准，仅作人工判据参考」仍覆盖三个常数，且与
+     DIRECTING-CRAFT 含 13 CPS 的行口径一致。
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ from helpers import lines_with, read_ref
 from paths import skill_root
 
 RESEARCH = skill_root() / "docs" / "research" / "prose-refinement.md"
+DIRECTING_RESEARCH = skill_root() / "docs" / "research" / "directing-craft.md"
 
 
 def test_evidence_tiering_and_fact_corrections():
@@ -49,4 +54,27 @@ def test_evidence_tiering_and_fact_corrections():
     )
     assert "Z1–Z14" in research, (
         "研究文档缺「Z1–Z14」：检查表覆盖面计数须与 05 检查表一致"
+    )
+
+
+def test_read_time_constants_cps_source_unverified():
+    """I-102：研究文档「已知局限」② 的 13 CPS 记「来源未核实」，三个常数的校准限定保留，且与 DIRECTING-CRAFT 含 13 CPS 的行口径一致。"""
+    research = DIRECTING_RESEARCH.read_text(encoding="utf-8")
+    limitation_line = ("已知局限", "read-time 公式常数")
+    assert lines_with(research, *limitation_line, "13 CPS", "来源未核实"), (
+        "研究文档「已知局限」② 的 read-time 公式常数行须对 13 CPS 写「来源未核实」："
+        "13 CPS 暂无核实来源，不得与有 [3] 出处的 1.5s 基线、0.8–1.2s/元素"
+        "并列写成「来自文献」（I-102）"
+    )
+    assert lines_with(
+        research, *limitation_line, "来自文献", "未经本仓校准", "仅作人工判据参考"
+    ), (
+        "研究文档「已知局限」② 须保留「来自文献」与「未经本仓校准」「仅作人工判据参考」："
+        "1.5s 基线与 0.8–1.2s/元素有文献出处 [3]，三者均未校准，"
+        "订正 13 CPS 不得连带改动（I-102）"
+    )
+    craft = read_ref("DIRECTING-CRAFT.md")
+    assert lines_with(craft, "13 CPS", "暂无核实来源", "未校准"), (
+        "DIRECTING-CRAFT 含「13 CPS」的行须含「暂无核实来源」与「未校准」："
+        "规格与研究文档「已知局限」② 的口径须一致（I-102）"
     )
