@@ -118,6 +118,7 @@
 | I-102 | 研究文档 13 CPS 来源口径与规格统一 | ✅ 已完成 | 2026-11-30 | [详情](#I-102) |
 | I-105 | 时序常数扫描加扫等于模板 int 默认值的 int 字面量 | ✅ 已完成 | 2026-11-29 | [详情](#I-105) |
 | I-106 | RSI.md 第九节第 5 条时序 SSOT 挂执法指针 | ✅ 已完成 | 2026-11-29 | [详情](#I-106) |
+| I-107 | 旧编号扫描门的目录跳过判定改用相对 skill 根的分量，加非空转自证 | 🔄 进行中 | — | [详情](#I-107) |
 
 ---
 
@@ -1731,3 +1732,18 @@
 **同类问题影响**：指针只钉判由的一部分：TS 侧内联、分集场景代码、扫描名单外的脚本、注释与字符串、表达式、派生值不在扫描面内，int 字面量只对模板里 int 型默认值判，与 float 默认值数值相等的 int（如 tailSec 2.0 对应的 2）不判（以扫描测试 docstring 为准）；执法括注整段删除时没有测试会变红（与 I-097 同类索引补全先例一致）。
 
 补充（合并前，2026-11-29）：合并前上下文审阅「可合并」，追加 commit aea3ab3（CHANGELOG 的护栏口径收窄到新挂的两个名字，台账「同类问题影响」补上 int 字面量判据的未覆盖项）、f964370（本块补全 squash 前的 commit 列表）；修复只触碰 2 个登记类文件，不需要第 2 轮复审。RSI.md 与执法测试名未动。修复后 machine_checks 1098 passed / 21 skipped。
+
+<a id="I-107"></a>
+## I-107：旧编号扫描门的目录跳过判定改用相对 skill 根的分量，加非空转自证
+
+**表因**：（2026-11-29，I-102 Verifier 第二轮回执的偏离披露；2026-11-30 维护者点名派发）[tests/test_docs_paths.py](../../tests/test_docs_paths.py) 的 test_no_legacy_ledger_ids 用绝对路径的分量判定要不要跳过某个文件。克隆落在名为 .temp、.git、.context、.venv、node_modules 的目录下时，每个文件都被判跳过，测试零扫描而通过；RSI 回路的隔离克隆一律在 .temp/ 下，所以这条门在本回路里恒为空转，在仓内写回旧格式编号不会变红。同文件另两处是同一类写法：执法指针测试名查找排除 fixtures（克隆路径含 fixtures 时误红），用户面文案清单排除 node_modules（克隆路径含 node_modules 时模板静默少扫）。
+
+**根因**：三处分别由 03575b6（PR #58）、53ec1a3（PR #85，I-099）、d6f8530（PR #14）引入，初衷都是排除 skill 根内的特定目录，写的时候取了绝对路径分量，克隆所在的位置混进了判定。仓内 tests/test_skill_spec.py 早有相对写法 p.relative_to(SKILL_ROOT).parts。不是回退。
+
+**定性**：门禁自身缺陷（只改测试文件）· T2，收益走变异检出率通道。
+
+**处理方式**：PR：[#89](https://github.com/ThreeFish-AI/vibe-video/pull/89)（分支 `ThreeFish-AI/rsi-107-relative-skip-dirs`，squash 前的分支 commit 依次 85a589f → 82220b2）。[tests/test_docs_paths.py](../../tests/test_docs_paths.py) 新增 relative_parts 与 scan_text_files，三处站点的跳过判定改用相对 skill 根的分量；跳过集 5 项与后缀集 12 项逐项不变，skill 根内的同名目录照旧跳过。test_no_legacy_ledger_ids 加非空转自证：扫描面非空，且 SKILL.md、RSI.md 与本测试文件都在扫描面内。新增回归测试 test_scan_skip_dirs_judged_relative_to_root，把临时目录树分别放在含 .temp 与 node_modules 分量的路径下跑同一套扫描。收益按变异检出率证明（预登记后运行）：7 个应红变异体（旧编号写进 7 类文本文件）在含 .temp 的路径下 main 检出 0/7、分支 7/7，普通路径两侧都是 7/7；7 个应绿对照全绿；Verifier 独立复算一致，并自设 5 个变异体对拍一致。核验：Verifier G1 至 G4a 全过；分支合入 main（PR #87、#88 之后）后，machine_checks 在两种路径下都是 1103 passed / 21 skipped，ruff 0.14.5 通过。
+
+**后续防范**：全仓扫描类测试判定「跳过某目录」时取相对扫描根的路径分量，不取绝对路径分量；扫描类门加非空转自证（扫描面非空且含已知文件），环境导致零扫描时直接变红。
+
+**同类问题影响**：另两处站点没有各自的回归测试，只经共用的 relative_parts 间接钉住，日后单独把某一处改回绝对分量时没有测试会红；非空转自证的已知文件清单硬编码三个文件名，改名时要同步；.pytest_cache、__pycache__ 这类本地产物目录不在跳过集里，扫描数会随本地缓存浮动，目前无害。此前在 .temp 路径下跑出的 machine_checks 对这条门是空转结果；本条分支合入 main 后在两种路径下全量通过，说明 main 上没有遗留旧编号。
