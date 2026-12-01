@@ -494,6 +494,8 @@ def test_spec_fact_corrections_stay_corrected():
     I-116 追加第五种：研究文档 opus5 §五 的 cue 路线输入把词级时间戳写成 TTS manifest
     的既有能力（manifest 现只有句级 durationSec）；现钉旧串不回退、新表述含
     「词级时间戳须先落地」（拦只删不标）。
+    I-116 另订正 10 规格一处：终渲中断残留的描述停在旧版渲染器直写终名的口径；现钉
+    旧句不回退、新表述含「终名要么不存在、要么仍是上一版完整成片」。
     """
     refs = SKILL_ROOT / "references"
     plan_text = (refs / "02-planning.md").read_text(encoding="utf-8")
@@ -538,4 +540,14 @@ def test_spec_fact_corrections_stay_corrected():
     assert "词级时间戳须先落地" in opus5_text, (
         "opus5-video-techniques.md 丢了「词级时间戳须先落地」的前置限定：cue 路线输入"
         "会被读成 manifest 已带词级时间（I-116）"
+    )
+
+    final_render_text = (refs / "10-final-render.md").read_text(encoding="utf-8")
+    assert "`out/*.mp4` 是不完整产物（体积远小于最终值）" not in final_render_text, (
+        "10-final-render.md 把终渲中断残留写回旧版渲染器直写终名的口径：骨架钉版 "
+        "Remotion 4.0.529 先写临时件、编码成功才改名到终名（I-116）"
+    )
+    assert "终名要么不存在、要么仍是上一版完整成片" in final_render_text, (
+        "10-final-render.md 丢了「终名要么不存在、要么仍是上一版完整成片」的现行口径："
+        "误拿上一版成片去抽帧 QA 会得到假结论（I-116）"
     )
