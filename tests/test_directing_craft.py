@@ -14,11 +14,23 @@ I-060 追加：§4.1 回看密度规则的回拉层级澄清锚（「最近一�
 
 I-069 追加：§七反模式表节标题计数与表行数的机器一致性门（A-29/A-30 落地时
 计数漂移靠评审人眼抓漏，本门使漂移即测试失败）。
+
+I-096 追加：§5.1 音画落点口径三量拆分锚（「画面先行 0–0.5s」曾与 ITU-R BT.1359
+毫秒阈并写一处；现钉 DC 点名三个量、BT.1359 只作类比，DC、06 与研究文档
+docs/research/directing-craft.md 的落位映射表均不含混写串）。
+
+I-101 追加：§5.1「落定同步带」的达标带口径与「定锚」字数比例做法的行锚（I-096 拆出
+该量时只写「到位偏差以帧计」，没有可核对的口径；现钉达标带两端、「不是机器门」
+与定锚做法，研究文档侧钉「落定同步带基线」小节标题与样本量）。修复回合 2 追加：
+06「动效落点对齐句内关键词」项与 §5.1「启动提前量」行钉同一个到位说法、两份文件
+都不含旧说法「词音落下时到位」；「定锚」行加钉「实测词窗」（适用条件）与
+「人声的起点」「人声时长」（句首与句长各取人声量；泛词「人声」在同一行
+「早到人声之前」还出现一次，删掉取人声的分句测试仍绿，故不钉）。
 """
 
 from __future__ import annotations
 
-from helpers import line_count, read_ref, read_skill_md  # noqa: E402
+from helpers import line_count, lines_with, read_ref, read_skill_md  # noqa: E402
 from paths import skill_root  # noqa: E402
 
 CRAFT = skill_root() / "references" / "DIRECTING-CRAFT.md"
@@ -132,3 +144,135 @@ def test_section_count_matches_table():
         f"§七标题计数「{declared} 条」≠ 表内反模式行数 {len(rows)}"
         "——条目增删后须同步节标题计数（I-069 机器执法门）"
     )
+
+
+def test_av_landing_three_quantities_split():
+    """I-096：§5.1 音画落点口径拆三个量，「画面先行 0–0.5s」不得与毫秒阈并写。
+
+    原文把秒级经验值「画面先行 0–0.5s 最稳」与 ITU-R BT.1359 的 45ms / 125ms
+    可察觉限写在一处，读者会把唇动实验的类比阈当成本仓数值门。本门钉四件事：
+    DC 点名三个量、BT.1359 标明只作类比、DC 与 06 均不含混写串、研究文档
+    docs/research/directing-craft.md 的落位映射表不含混写串；判据数值
+    （音前 4–6 帧、滞后 >300ms、抢跑 >1s）不动。
+    """
+    craft = read_ref("DIRECTING-CRAFT.md")
+    storyboard = read_ref("06-storyboard.md")
+    docs = (("DIRECTING-CRAFT.md", craft), ("06-storyboard.md", storyboard))
+
+    mixed = "画面先行 0–0.5s"
+    for name, text in docs:
+        assert mixed not in text, (
+            f"{name} 仍含「{mixed}」：秒级经验值与 BT.1359 毫秒阈并写（I-096）"
+        )
+
+    research = skill_root().joinpath("docs", "research", "directing-craft.md")
+    assert mixed not in research.read_text(encoding="utf-8"), (
+        "docs/research/directing-craft.md 落位映射表「旁白锚定时序」行仍含"
+        f"「{mixed}」：研究文档把秒级经验值归到 BT.1359 名下，"
+        "与 DIRECTING-CRAFT §5.1 三个量口径不一致（I-096）"
+    )
+
+    for quantity in ("启动提前量", "落定同步带", "剧透带"):
+        assert quantity in craft, (
+            f"DIRECTING-CRAFT §5.1 缺「{quantity}」：三量拆分不完整（I-096）"
+        )
+    assert "仅作类比，不是本仓数值门" in craft, (
+        "DIRECTING-CRAFT §5.1 未标明 BT.1359 只作类比：类比阈会被当成本仓数值门"
+    )
+
+    for needle in (
+        "关键词音前 4–6 帧启动",
+        "滞后 >300ms 观众察觉脱节",
+        "抢跑 >1s 剧透结论",
+    ):
+        for name, text in docs:
+            assert needle in text, (
+                f"{name} 判据数值「{needle}」丢失：I-096 只拆口径、不动数值"
+            )
+
+
+def test_land_sync_band_measurable_and_char_ratio_anchor():
+    """I-101：§5.1「落定同步带」须带可核对的口径与达标带，「定锚」须写字数比例做法。
+
+    I-096 拆出「落定同步带」时只写「到位偏差以帧计」，§六 判据列的「帧上可核对」
+    对这一项无从核对。本门只钉判据要素、不钉整句措辞：落定同步带行须同时含口径
+    （到位偏差 = 元素到位帧 − 关键词起音帧）、达标带两端（起音前 3 帧、结束后
+    6 帧）与「不是机器门」；定锚行须含「字数比例」、「实测词窗」（字数比例只是没有
+    实测词窗时的替代，有则以实测为准）与「人声的起点」「人声时长」（公式的句首与
+    句长各取人声量；泛词「人声」同行「早到人声之前」另有一处，不钉）；研究文档须有
+    「落定同步带基线」小节并写明样本量（65 个声明落点、36 个进主统计）。
+    """
+    import re
+
+    craft = read_ref("DIRECTING-CRAFT.md")
+    band = "- **落定同步带**"
+    assert lines_with(craft, band), (
+        "DIRECTING-CRAFT §5.1 缺「落定同步带」行（I-096 三量拆分）"
+    )
+    for needle in ("到位偏差以帧计", "关键词起音前 3 帧", "结束后 6 帧", "不是机器门"):
+        assert lines_with(craft, band, needle), (
+            f"§5.1「落定同步带」行缺「{needle}」：判据须带可核对的口径、达标带，"
+            "并标明是抽帧加听感核对的判据、不是机器门（I-101）"
+        )
+    onset_diff = re.compile(r"到位偏差\s*=\s*(?:元素)?到位帧\s*[−-]\s*关键词起音帧")
+    assert any(onset_diff.search(ln) for ln in lines_with(craft, band)), (
+        "§5.1「落定同步带」行缺口径「到位偏差 = 元素到位帧 − 关键词起音帧」（I-101）"
+    )
+
+    for needle, why in (
+        ("字数比例", "关键词时刻须按句内字数比例估，不凭感觉取"),
+        ("实测词窗", "字数比例只是没有实测词窗时的替代估法，有实测词窗以实测为准"),
+        ("人声的起点", "公式的句首取这句人声的起点，不取配音片段的起点"),
+        ("人声时长", "公式的句长取人声时长，不取配音片段的时长"),
+    ):
+        assert lines_with(craft, "- **定锚**", needle), (
+            f"§5.1「定锚」行缺「{needle}」：{why}（I-101）"
+        )
+
+    research = (
+        skill_root()
+        .joinpath("docs", "research", "directing-craft.md")
+        .read_text(encoding="utf-8")
+    )
+    head = re.search(r"^(#{2,3}) .*落定同步带基线", research, re.MULTILINE)
+    assert head is not None, (
+        "docs/research/directing-craft.md 缺「落定同步带基线」小节（I-101 实测基线）"
+    )
+    nxt = re.search(
+        rf"^#{{1,{len(head.group(1))}}} ", research[head.end() :], re.MULTILINE
+    )
+    end = head.end() + nxt.start() if nxt else len(research)
+    section = research[head.start() : end]
+    for needle in ("65 个", "36 个", "30 fps"):
+        assert needle in section, (
+            f"研究文档「落定同步带基线」节缺「{needle}」：基线须写明样本量"
+            "（三集成片 65 个声明落点、36 个进主统计）"
+        )
+
+
+def test_land_on_word_landing_rule_paired_in_06_and_craft():
+    """I-101：06 的「动效落点对齐句内关键词」项与导演手艺 §5.1 须写同一个到位说法。
+
+    §5.1「启动提前量」行按实测订正为「到位落在关键词说到一半前后」后，06 的同名项
+    仍写着旧说法「词音落下时到位」并以 §5.1 为依据，同一落点规则两处相反；I-096 的
+    回归锚又把两份文件成对钉同一组判据数值，只改一处即假绿。本门钉三件事：06 该项与
+    §5.1「启动提前量」行都含「说到一半前后」与「达标带」；两份文件都不含「词音落下
+    时到位」。「关键词音前 4–6 帧启动」仍由 test_av_landing_three_quantities_split 钉。
+    """
+    craft = read_ref("DIRECTING-CRAFT.md")
+    storyboard = read_ref("06-storyboard.md")
+
+    assert lines_with(storyboard, "动效落点对齐句内关键词", "说到一半前后", "达标带"), (
+        "06「动效落点对齐句内关键词」项缺项，或到位说法未与导演手艺 §5.1「启动提前量」"
+        "行对齐：须含「说到一半前后」并指向达标带（I-101）"
+    )
+    assert lines_with(craft, "- **启动提前量**", "说到一半前后", "达标带"), (
+        "导演手艺 §5.1「启动提前量」行缺「说到一半前后」或「达标带」：到位落在关键词"
+        "说到一半前后是按实测订正后的落点规则，06 以此行为依据（I-101）"
+    )
+    stale = "词音落下时到位"
+    for name, text in (("06-storyboard.md", storyboard), ("DIRECTING-CRAFT.md", craft)):
+        assert stale not in text, (
+            f"{name} 仍含「{stale}」：旧说法与实测不符，已按研究文档「落定同步带基线」"
+            "节订正，残留即与 §5.1 现行落点规则相反（I-101）"
+        )

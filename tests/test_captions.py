@@ -14,7 +14,9 @@ from captions import (  # noqa: E402
     render_vtt,
     strip_tail,
 )
+from helpers import timing_constants
 
+# 黄金时间戳按这组字面量手推，故保留字面量；与 timing.json 的绑定见下一条用例。
 C = {
     "fps": 30,
     "sentenceGapSec": 0.32,
@@ -24,6 +26,27 @@ C = {
 }
 
 CAPTIONS = Path(__file__).resolve().parents[1] / "scripts" / "captions.py"
+
+
+def test_constants_match_timing_fixture():
+    """C 的每个键必须等于 tests/fixtures/timing.json 的同名值。
+
+    与 test_timeline.py 的 C 同源同值，绑定写法相同：夹具与模板由
+    test_timing_constants_scan 钉成逐字节相同，这里先红并点名漂移的键。
+    大幅改值时黄金输出测试也会红，这里补的是小于取整余量（帧号取整后不变）
+    的漂移与 C 自身的小误写；漂移里只有 sceneGapSec 一类键此前全量漏报。
+    """
+    defaults = timing_constants()
+    drifted = [
+        f"{key}: C={value!r}，夹具={defaults.get(key, '<缺键>')!r}"
+        for key, value in C.items()
+        if key not in defaults or defaults[key] != value
+    ]
+    assert not drifted, (
+        "C 与 tests/fixtures/timing.json 漂移：\n  "
+        + "\n  ".join(drifted)
+        + "\n修法：C 改为新值，并按新值重推本文件的黄金时间戳"
+    )
 
 
 def test_timestamp_format():

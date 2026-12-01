@@ -41,11 +41,12 @@
 | [prose-refinement.md](../research/prose-refinement.md) | ⑤ 成文优化的语料取证、理论依据（IEEE 引用）与方案比选（落位 / 插入位置 / 执法力度） |
 | [dependency-policy-and-asset-tools.md](../research/dependency-policy-and-asset-tools.md) | 依赖版本策略比选、HyperFrames 复核（vs Remotion）与 text-to-cad 评估（I-016 循证） |
 | [motion-engineering.md](../research/motion-engineering.md) | Visual Lock、Morph Continuity、过渡/循环抽帧验收与 Motion Blur opt-in 的方案依据 |
-| [directing-craft.md](../research/directing-craft.md) | 导演手艺知识库的调研综合、方案比选（G2）、机械门族数据契约 roadmap（I-048）与回拉层级依据（I-060 补） |
+| [directing-craft.md](../research/directing-craft.md) | 导演手艺知识库的调研综合、方案比选（G2）、机械门族数据契约 roadmap（I-048）、回拉层级依据（I-060 补）与落定同步带实测基线（I-101） |
 | [understand-anything.md](../research/understand-anything.md) | Understand-Anything 工程能力融入评估：事实快照（钉版）、图谱字段 S0/S1/L 定级、引入形态八案比选与概念移植采纳清单（I-060） |
 | [opus5-video-techniques.md](../research/opus5-video-techniques.md) | Opus 5.5 视频生态五仓评估：onetake carry score / lemo-opuscar 风格骨架与原创配乐路线 / Remotion 官方 skill 对读 / 反模式交叉核对，引入形态七案比选与待信号清单（I-068） |
 | [anatomy-skill.md](../research/anatomy-skill.md) | Anatomy skill（等距机器图解）精读与通俗拆解：真实数字单一模型、几何审计归零、反糊弄与苛刻自验五组机制，含实测复跑与破坏性实验（I-071） |
 | [anatomy-skill-mapping.md](../research/anatomy-skill-mapping.md) | Anatomy ↔ vibe-video 机制映射报告：10 条映射判定（7 对齐 / 2 并入 / 1 落地），另 4 项暂缓住 ledger，净增量收敛于规模成本门控行为学（I-071） |
+| [core-goal-and-evaluability.md](../research/core-goal-and-evaluability.md) | 核心目标重审与可评测改进：核心目标重述与度量原则、理论与行业实践证据（IEEE 引用）、现状盘点与实测基线、缺口映射、候选改进方案比选与分阶段计划、以客观端点为主的评测设计、不做与待信号清单及撤销条件（I-093）、本批实测效果（I-109） |
 
 ## 资产
 
