@@ -994,6 +994,8 @@
 
 **处理方式**：排队待处理（[PR #42](https://github.com/ThreeFish-AI/vibe-video/pull/42) 登记，commit 88fd306）。候选方向：qa_frames `--check` 前置产物完整性预检（同文件取两个相距较远时间戳，解码帧 md5 必须不同——秒级成本拦住「整轮 QA 结论全是伪信号」这类最贵错误）；render 入口检测在跑的 remotion 实例并大声退出。
 
+**路线输入（2026-12，I-116 评估）**：MoneyPrinterTurbo（harry0703/MoneyPrinterTurbo@86f89116f，MIT）的底层规律 4「先写临时文件，验过再发布」：成片、拼接结果、字幕都先写同目录临时文件，编码或校验通过才 `os.replace` 成正式文件，中断留下的半个文件不会出现在正式路径上；这是本条表因（损坏的 draft.mp4 让整轮 QA 出伪信号）的独立外部实证，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R4。本仓已同形的四处：`deliver.py` 归档副本 `.part` 后 `os.replace`（[deliver.py](../../scripts/deliver.py)）；TTS 音频版本库的入库写入走 vibe-tts 的 `store_deposit`（先写临时文件再 `os.replace`；本仓 `tts.py` 只调用，不变量 16）；末帧 PNG 先写 `.tmp.png`、ffmpeg 成功才替换（[record_archify.py](../../scripts/record_archify.py)）；逐句 mp3 以 `.sha` 为提交标记、非零校验后才写（[tts.py](../../scripts/tts.py)）。原候选方向没覆盖的残差：`out/final.mp4` 是直写终名的渲槽位（[10-final-render.md](../../references/10-final-render.md)），两个直接消费者只查存在与时间戳：`deliver.py` 落盘前只 `is_file()`，status ⑩ 行只比 mtime（[pipeline.py](../../scripts/pipeline.py)），被杀终渲留下的截断 mp4 会被 `deliver` 归档成 vN 并因「绝不覆写」永久占号。追加候选方向：③ `deliver` 落盘前按 `total_duration_in_frames`（timeline.py 纯函数）对实测时长复算，偏差超一帧即拒；④ `render` 改写临时槽位、进程成功退出后再改名（后者须同步 10 规格与 PIPELINE 的命令与幂等表）。触发条件沿用本条，只登记不实施。
+
 **后续防范**：抽帧 QA 之前先验产物本身；起渲染前确认无并发实例（macOS 无 `setsid`，长跑用 nohup 或前台）；WARN 突增且集中未改动幕 ⇒ 先怀疑产物再怀疑代码。
 
 **同类问题影响**：所有 `out/*.mp4` 产物；A/B 对拍尤险（两个损坏文件对拍得出「差异为 0」假结论）。
@@ -1100,6 +1102,8 @@
 **定性**：非阻断改进 · T2（排队待议；损坏仅致门以裸 traceback 失败退出，不产生误放行；但裸栈形态违反门脚本输出纪律，且 rc=1 会被上层编排误读为「图不合规」而非「产物损坏」）。
 
 **处理方式**：已复现（锚点 `scripts/check_archify.py:131` 的裸 `json.loads(sc.read_text(...))`，对照 `scripts/record_archify_all.py:174-177` 同场景 `except (json.JSONDecodeError, OSError): return {}` 优雅降级），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：按 record_archify_all 同款降级——损坏 sidecar 输出一行点名 WARN 并跳过该图的帧率判分，让失败形态可读、可归因（原措辞「并入既有 skip 三分」指向有误——「skip 三分」是 check_archify_coverage.py 文件头的 skip 语义，check_archify.py 并无此物；同文件 rate 预演门的「跳过 rate 预演门」点名 WARN 是既有先例）。
+
+**路线输入（2026-12，I-116 评估）**：MoneyPrinterTurbo（harry0703/MoneyPrinterTurbo@86f89116f，MIT）对打不开的素材记一行 warning 后直接跳过、不中断流水线，缺的时长由后续候选补足；映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) 5-6。本仓录制器已是「单图失败隔离继续、批末点名并非零退出」（[record_archify_all.py](../../scripts/record_archify_all.py)），archify 图每句独占、没有候选池冗余，所以修复方向仍是本条既有的「点名 WARN 并跳过该图」，并必须带「点名，绝不静默」的限定（[check_archify_coverage.py](../../scripts/check_archify_coverage.py) 文件头的 skip 语义）：跳过项在输出里点名，退出码语义不变。只登记路线输入，触发条件沿用本条。
 
 **后续防范**：门脚本读外部落盘产物一律容错降级，裸 traceback 视为门自身缺陷；「写路径构造性保证」不得外推为读路径豁免——读面按不可信输入对待。
 
@@ -1255,10 +1259,10 @@
 | W3 | 编排器分阶段耗时打点与超时上报机器面 | 出现一次生产阶段耗时失控 | [PIPELINE.md](../../references/PIPELINE.md) §三 + `scripts/pipeline.py`（行为学条款已在 [02](../../references/02-planning.md) 成本档位节） | I-071（Anatomy M2） |
 | W4 | Anatomy 产页作视觉信源 | 用户点名制作等距机器图解类集子 | [01-source-extraction.md](../../references/01-source-extraction.md) B 型取证 | I-071（映射报告暂缓④） |
 | W5 | carry score 类语义连续性判据 | 出现「转场交换 vs 物体位移」人工误判 | [09-render-qa.md](../../references/09-render-qa.md) 导演级四维 · 连续性 + `qa_frames --check` | I-068（[opus5 §四](../research/opus5-video-techniques.md)） |
-| W6 | 渲染断点续跑 | 片长增长或中断重跑成本显现 | [10-final-render.md](../../references/10-final-render.md) + render 分块 | I-068 |
+| W6 | 渲染断点续跑（路线输入 I-116：分块须断在帧采集层或区间渲帧层，终编码只做一次，不分段各出 mp4 再拼接转码；完成行信号契约不变） | 片长增长或中断重跑成本显现 | [10-final-render.md](../../references/10-final-render.md) + render 分块 | I-068、I-116（[moneyprinterturbo-mapping](../research/moneyprinterturbo-mapping.md)） |
 | W7 | 成片旁 breakdown 档案（节拍表/验收分/被否记录） | 交付复盘人工档案成本显现，或相邻集复用节拍结构 | [PIPELINE.md](../../references/PIPELINE.md) 交付归档节 | I-068 |
 | W8 | 表外反模式候选（镜头抖动 / 背景噪声等，清单见 [opus5 §四](../research/opus5-video-techniques.md)） | 成片出现反模式表外病灶 | [DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) §七 | I-068 |
-| W9 | cue 系统（配乐/音效技术路线：CC0 音源/事件驱动音效/画面推导音效与空间属性） | 用户点名制作含 cue 的集子 | [02-planning.md](../../references/02-planning.md)「边界与不做的事」节（BGM 留空轨）+ 新 cue 规格文件 | I-068（[opus5 §五](../research/opus5-video-techniques.md)） |
+| W9 | cue 系统（配乐/音效技术路线：CC0 音源/事件驱动音效/画面推导音效与空间属性）（路线输入 I-116：词级驱动的前置是词级时间戳，TTS manifest 现只有句级时长；外部先例 MoneyPrinterTurbo 整段合成后消费配音服务词时间拼字幕，对不上则一条不写，不自动回退本地听写） | 用户点名制作含 cue 的集子 | [02-planning.md](../../references/02-planning.md)「边界与不做的事」节（BGM 留空轨）+ 新 cue 规格文件 | I-068（[opus5 §五](../research/opus5-video-techniques.md)）、I-116（[moneyprinterturbo-mapping](../research/moneyprinterturbo-mapping.md)） |
 | W10 | 风格库（11 节骨架形态） | 首个真实风格化分集需求 | 独立 bounded 手册（对齐 MODELING-PLAYBOOK 治理） | I-068（opus5 §四） |
 | W11 | 循环判据升级为末帧 = 首帧逐像素 | loop 型内容出现指纹误放行 | `qa_frames --loop` 口径 | I-068（opus5 §四） |
 | W12 | contact sheet 逐拍预检（每拍一帧拼图，全量渲染前抽查） | beat 级预检需求（分幕复检粒度不足） | `qa_frames` 抽帧模式扩展 | I-068（opus5 §四） |

@@ -491,6 +491,9 @@ def test_spec_fact_corrections_stay_corrected():
     外推起步语速（与写稿预算的含停顿口径不是同一个量）。
     03 的句均秒数死值「句均 ~1.9s」另设负锚（现留公式与指针，不写排他说法）。
     01 的启用条件「至少 2 集校准」另设负锚（无出处，归属语现由验收抽查确认）。
+    I-116 追加第五种：研究文档 opus5 §五 的 cue 路线输入把词级时间戳写成 TTS manifest
+    的既有能力（manifest 现只有句级 durationSec）；现钉旧串不回退、新表述含
+    「词级时间戳须先落地」（拦只删不标）。
     """
     refs = SKILL_ROOT / "references"
     plan_text = (refs / "02-planning.md").read_text(encoding="utf-8")
@@ -524,4 +527,15 @@ def test_spec_fact_corrections_stay_corrected():
     assert "300 字/分 ÷ 60" not in qa_text, (
         "09-render-qa.md 把起步语速写回「300 字/分 ÷ 60」外推：外推速率是纯语音速率，"
         "须引语言注册表起步值，与写稿预算的含停顿等效口径不是同一个量（I-094）"
+    )
+    opus5_text = (SKILL_ROOT / "docs/research/opus5-video-techniques.md").read_text(
+        encoding="utf-8"
+    )
+    assert "可复用 TTS manifest 词级时间戳" not in opus5_text, (
+        "opus5-video-techniques.md 把词级时间戳写回 TTS manifest 的既有能力：manifest "
+        "现只有句级 durationSec，词级时间戳须先落地（I-116）"
+    )
+    assert "词级时间戳须先落地" in opus5_text, (
+        "opus5-video-techniques.md 丢了「词级时间戳须先落地」的前置限定：cue 路线输入"
+        "会被读成 manifest 已带词级时间（I-116）"
     )
