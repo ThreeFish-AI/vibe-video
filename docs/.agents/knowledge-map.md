@@ -31,12 +31,13 @@
 |---|---|
 | [RSI.md](../../RSI.md) | 自改进回路（通用协议已上收统一仓库 [ThreeFish-AI/rsi](https://github.com/ThreeFish-AI/rsi)）：仓内触发分流、ledger 纪律、子代理附加纪律、统一 G0–G4 门禁指针与 machine_checks、不变量保护清单、建模经验分支 |
 | [issue.md](./issue.md) | RSI ledger（`I-xxx`，头部索引表 + 主体详情双层） |
-| [evals/README.md](../../evals/README.md) | 输出质量评测与触发评测的用法（`evals.json` / `trigger-evals.json`） |
-| [evals/PROTOCOL.md](../../evals/PROTOCOL.md) | 评测协议：评测三层、端点字典 E1 至 E7、对照与运行、Fixture 族与隐私边界、植入缺陷集、盲评规则、统计与判定、记分卡（I-098） |
+| [evals/README.md](../../evals/README.md) | 输出质量评测、触发评测与植入缺陷评测（④⑤ 量具）的跑法与记分口径（`evals.json` / `trigger-evals.json`） |
+| [evals/PROTOCOL.md](../../evals/PROTOCOL.md) | 评测协议：研究文档第七节的执行细则，只写怎么做（设计与规则指针、对照与运行、Fixture 族位置与现状、植入缺陷集撰写规则与缺陷类型词表、记分卡与量具自检）（I-098） |
 | [evals/schemas/](../../evals/schemas/) | 机读格式（JSON Schema）：④ 校验报告、⑤ 改动表、评测结果记录（I-098） |
 | [fixtures/verification/](../../evals/fixtures/verification/)（[PROVENANCE](../../evals/fixtures/verification/PROVENANCE.md)）· [fixtures/prose/](../../evals/fixtures/prose/)（[PROVENANCE](../../evals/fixtures/prose/PROVENANCE.md)） | ④⑤ 量具：合成植入缺陷稿 V1/V2 与答案键；带病灶成文初稿 D1/D2、干净对照稿 C1 与病灶 ledger；出处声明与使用说明（I-098） |
 | [blind-pairwise-judge.md](../../evals/rubrics/blind-pairwise-judge.md) · [checklist-content.md](../../evals/rubrics/checklist-content.md) · [checklist-structure.md](../../evals/rubrics/checklist-structure.md) · [rubrics/README.md](../../evals/rubrics/README.md) | 成对盲评判定提示词、带行为锚点的评分维度、去标识与打乱标签的人工步骤（I-098） |
-| [PREREG-TEMPLATE.md](../../evals/prereg/PREREG-TEMPLATE.md) · [S0-FREEZE.md](../../evals/prereg/S0-FREEZE.md) | 预登记模板；参照臂 S0（a7debf9）冻结记录与试点旧值（I-098） |
+| [PREREG-TEMPLATE.md](../../evals/prereg/PREREG-TEMPLATE.md) · [S0-FREEZE.md](../../evals/prereg/S0-FREEZE.md) | 预登记模板；参照臂 S0（a7debf9）冻结记录、用途与取用方式（I-098） |
+| [MANUAL-COST-LOG.md](../../evals/MANUAL-COST-LOG.md) | 人工成本记录模板：评测运行取不到的人工介入次数与评审分钟数，从真实制片会话按表记录，口径与汇总规则（I-098） |
 | [modeling-experience-distillation.md](../research/modeling-experience-distillation.md) | 建模经验有界沉淀的理论、证据（IEEE 引用）与方案比选 |
 | [prose-refinement.md](../research/prose-refinement.md) | ⑤ 成文优化的语料取证、理论依据（IEEE 引用）与方案比选（落位 / 插入位置 / 执法力度） |
 | [dependency-policy-and-asset-tools.md](../research/dependency-policy-and-asset-tools.md) | 依赖版本策略比选、HyperFrames 复核（vs Remotion）与 text-to-cad 评估（I-016 循证） |

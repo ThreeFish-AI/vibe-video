@@ -6,14 +6,15 @@ vibe-video Skill 的评测资产（格式遵循 agentskills.io 官方规范）�
 |---|---|
 | [evals.json](./evals.json) | output eval：3 个真实 prompt + expected_output + assertions，衡量 Skill 带来的产出质量增益 |
 | [trigger-evals.json](./trigger-evals.json) | trigger eval：正负各半的 query 集（正例 / 近邻负例，计数以文件为准），衡量 description 的触发准确率 |
-| [PROTOCOL.md](./PROTOCOL.md) | 评测协议：评测三层、端点字典 E1 至 E7、对照与运行、Fixture 族与隐私边界、植入缺陷集、盲评规则、统计与判定、记分卡格式 |
+| [PROTOCOL.md](./PROTOCOL.md) | 评测协议：研究文档第七节的执行细则，只写怎么做（设计与规则指针、对照与运行、Fixture 族位置与现状、植入缺陷集撰写规则与缺陷类型词表、记分卡与量具自检）；设计与判定规则见[研究文档第七节](../docs/research/core-goal-and-evaluability.md#七评测设计) |
 | [schemas/](./schemas/) | 机读格式（JSON Schema draft 2020-12）：④ 校验报告、⑤ 改动表、评测结果记录 |
 | [fixtures/verification/](./fixtures/verification/) | ④ 量具：合成植入缺陷稿 V1（容易档）与 V2（困难档），各含信源、逐字稿与答案键 |
 | [fixtures/prose/](./fixtures/prose/) | ⑤ 量具：带病灶的成文初稿 D1（逐字稿）、D2（策划案）与干净对照稿 C1，附病灶 ledger |
 | [rubrics/](./rubrics/) | 成对盲评的判定提示词、带行为锚点的评分维度与人工操作步骤 |
 | [prereg/](./prereg/) | 预登记模板与参照臂 S0 冻结记录 |
+| [MANUAL-COST-LOG.md](./MANUAL-COST-LOG.md) | 人工成本记录模板：评测运行取不到的人工介入次数与评审分钟数，从真实制片会话按表记录，只出聚合数 |
 
-**评测三层**：这些资产分三层使用。门禁级沿用 RSI 的盲评回放，只做防退步筛，全胜也证明不了提升幅度；系统级做带预登记、功效与区间的旧对新比较，负责量化，判定分证实改进、未证实、证伪退步三态；人工校准级用维护者盲投与可选的外行听解研究，把 LLM 评判锚到人。端点、对照、统计与判定规则见 [PROTOCOL.md](./PROTOCOL.md)。
+**评测三层**：这些资产分三层使用（门禁级、系统级、人工校准级），各层量什么、何时跑、判什么见[研究文档 7.1](../docs/research/core-goal-and-evaluability.md#71-度量对象与总则)与 [7.10](../docs/research/core-goal-and-evaluability.md#710-成本档)；门禁级规则见 [RSI 统一协议 §5](https://github.com/ThreeFish-AI/rsi/blob/main/references/protocol.md#5-核验门禁)，本仓不自定门禁级参数。端点、对照、统计与判定规则见研究文档第七节，跑法与文件落位见 [PROTOCOL.md](./PROTOCOL.md)（执行细则）。
 
 ## Output eval
 
@@ -26,14 +27,14 @@ vibe-video Skill 的评测资产（格式遵循 agentskills.io 官方规范）�
 ## Trigger eval
 
 1. 每条 query 跑 3 次算 trigger rate：正例 > 0.5、负例 < 0.5 为通过。
-2. 固定 60/40 切分：下标 `i % 5 ∈ {0,1,2}` 入 train（条数随文件规模推数，如 24 条时 15/9），其余入 validation；文件正负交替排列，两集正负各半，跨迭代不改。
+2. 固定 60/40 切分：下标 `i % 5 ∈ {0,1,2}` 入 train（条数随文件规模推数，如 30 条时 18/12），其余入 validation；文件正负交替排列，两集正负各半，跨迭代不改。
 3. 只用 train 失败项指导改写，按 validation pass rate 选最佳 description（未必是最后一版）；不得把失败 query 的关键词抄进 description（过拟合），应提炼其所属类别；改后复核 ≤1024 字符。
 4. ⚠️ **同名遮蔽**：个人级 `~/.claude/skills/vibe-video` 会遮蔽同名的项目级 / worktree 副本——候选 description 须合入并更新已安装 clone 后再测（或临时把安装指向候选版本），否则测到的仍是旧 description。
-5. **判决级比较**（改 description 的新旧对拍）：每条 query 跑 5 次，结果文件记每条 rate，并记 model、skill_sha、host 与 date；validation 不少于 40 条且正负各半（60/40 切分下 validation 占四成，文件至少要 100 条；不够时先扩文件或另建只读留出集）；正例召回与负例特异度分列，各报 Wilson 区间；新旧 description 按 query 配对做 McNemar 检验。常规回归仍按上面 3 次口径。
+5. **判决级比较**（改 description 的新旧对拍）：跑几次、validation 规模、报什么区间与检验，按[研究文档 7.2](../docs/research/core-goal-and-evaluability.md#72-端点)末段的 E7 口径；本仓只补操作：validation 不够该门槛时先扩文件（60/40 切分下 validation 占四成）或另建只读留出集，每条 query 的结果记 rate，结果文件记 model、skill_sha、host 与 date。常规回归仍按上面 3 次口径。
 
 ## 植入缺陷评测（④⑤ 量具）
 
-量具在 [fixtures/verification/](./fixtures/verification/)（④ 校验）与 [fixtures/prose/](./fixtures/prose/)（⑤ 成文）；设计依据与缺陷类型词表见 [PROTOCOL.md](./PROTOCOL.md) 第六节。
+量具在 [fixtures/verification/](./fixtures/verification/)（④ 校验）与 [fixtures/prose/](./fixtures/prose/)（⑤ 成文）；设计依据见[研究文档 7.2](../docs/research/core-goal-and-evaluability.md#72-端点)与 [7.4](../docs/research/core-goal-and-evaluability.md#74-fixture-族)，缺陷类型词表与撰写规则见 [PROTOCOL.md](./PROTOCOL.md) 的「植入缺陷集」节。
 
 **怎么跑**
 

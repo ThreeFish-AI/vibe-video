@@ -24,4 +24,4 @@
 - 条件：制作对照臂快照。做法：剔除 `evals/` 与 `tests/`。坑位：ledger 泄进被测上下文。
 - 条件：修改 05 或撰写新稿。做法：规格与新稿不抄本目录的病灶原句。坑位：病灶句进了规格，模型照着规格就能认出这一句。
 
-跑法与记分见 [README](../../README.md) 的「植入缺陷评测」节；端点定义见 [PROTOCOL.md](../../PROTOCOL.md) 第三、六节。
+跑法与记分见 [README](../../README.md) 的「植入缺陷评测」节；端点定义见[研究文档 7.2](../../../docs/research/core-goal-and-evaluability.md#72-端点)。

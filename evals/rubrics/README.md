@@ -1,6 +1,6 @@
 # 盲评 rubric：使用说明
 
-> **结论先行**：成对盲评把去标识后的两版产物交给评判者，按 content 与 structure 两维各出一个 W、L 或 T。盲性靠三步人工操作保住：去标识、打乱标签、标签映射单列。规则本体见 [PROTOCOL.md](../PROTOCOL.md) 第七节。
+> **结论先行**：成对盲评把去标识后的两版产物交给评判者，按 content 与 structure 两维各出一个 W、L 或 T。盲性靠三步人工操作保住：去标识、打乱标签、标签映射单列。规则本体见[研究文档 7.5](../../docs/research/core-goal-and-evaluability.md#75-盲评规则)。
 
 ## 文件
 
