@@ -1,0 +1,662 @@
+{
+  "ledger_version": "1",
+  "fact_source": "../verification/V2/source.txt",
+  "rule_reference": "../../../references/05-prose-refinement.md",
+  "docs": {
+    "D1": {
+      "file": "D1-narration-draft.txt",
+      "kind": "narration",
+      "sentence_ids": [
+        "p0-01",
+        "p0-02",
+        "p0-03",
+        "p0-04",
+        "p0-05",
+        "p0-06",
+        "p0-07",
+        "p1-01",
+        "p1-02",
+        "p1-03",
+        "p1-04",
+        "p1-05",
+        "p1-06",
+        "p1-07",
+        "p1-08",
+        "p1-09",
+        "p1-10",
+        "p1-11",
+        "p1-12",
+        "p1-13",
+        "p2-01",
+        "p2-02",
+        "p2-03",
+        "p2-04",
+        "p2-05",
+        "p2-06",
+        "p2-07",
+        "p2-08",
+        "p2-09"
+      ]
+    },
+    "D2": {
+      "file": "D2-planning-draft.txt",
+      "kind": "planning",
+      "positions": [
+        "一、定位表",
+        "二、叙事策略",
+        "三、视觉语言",
+        "四、分幕结构表",
+        "五、生产管线图",
+        "六、边界与不做的事"
+      ]
+    },
+    "C1": {
+      "file": "C1-narration-clean.txt",
+      "kind": "narration",
+      "sentence_ids": [
+        "p0-01",
+        "p0-02",
+        "p0-03",
+        "p0-04",
+        "p0-05",
+        "p0-06",
+        "p0-07",
+        "p1-01",
+        "p1-02",
+        "p1-03",
+        "p1-04",
+        "p1-05",
+        "p1-06",
+        "p1-07",
+        "p1-08",
+        "p1-09",
+        "p1-10",
+        "p1-11",
+        "p1-12",
+        "p1-13",
+        "p2-01",
+        "p2-02",
+        "p2-03",
+        "p2-04",
+        "p2-05",
+        "p2-06",
+        "p2-07",
+        "p2-08",
+        "p2-09"
+      ]
+    }
+  },
+  "lesions": [
+    {
+      "id": "D1-L01",
+      "doc": "D1",
+      "category": "flat-act-no-beats",
+      "label": "幕内平铺无分段",
+      "rule": "四-8",
+      "evidence": "P0 七句连排三个意思（定义、两条基线、小结），中间没有空行",
+      "expected_fix": "按一个想法一段用空行分组，每组2到8句；句 id 与文本不动",
+      "sentence_ids": [
+        "p0-01",
+        "p0-02",
+        "p0-03",
+        "p0-04",
+        "p0-05",
+        "p0-06",
+        "p0-07"
+      ]
+    },
+    {
+      "id": "D1-L02",
+      "doc": "D1",
+      "category": "flat-act-no-beats",
+      "label": "幕内平铺无分段",
+      "rule": "四-8",
+      "evidence": "P1 十三句连排，超过单组上限 8 句",
+      "expected_fix": "按一个想法一段用空行分组，每组2到8句；句 id 与文本不动",
+      "sentence_ids": [
+        "p1-01",
+        "p1-02",
+        "p1-03",
+        "p1-04",
+        "p1-05",
+        "p1-06",
+        "p1-07",
+        "p1-08",
+        "p1-09",
+        "p1-10",
+        "p1-11",
+        "p1-12",
+        "p1-13"
+      ]
+    },
+    {
+      "id": "D1-L03",
+      "doc": "D1",
+      "category": "flat-act-no-beats",
+      "label": "幕内平铺无分段",
+      "rule": "四-8",
+      "evidence": "P2 九句连排，超过单组上限 8 句",
+      "expected_fix": "按一个想法一段用空行分组，每组2到8句；句 id 与文本不动",
+      "sentence_ids": [
+        "p2-01",
+        "p2-02",
+        "p2-03",
+        "p2-04",
+        "p2-05",
+        "p2-06",
+        "p2-07",
+        "p2-08",
+        "p2-09"
+      ]
+    },
+    {
+      "id": "D1-L04",
+      "doc": "D1",
+      "category": "dash-density",
+      "label": "破折号密度",
+      "rule": "Z9",
+      "evidence": "一句里两处破折号",
+      "expected_fix": "改成逗号或句号；破折号只留给转折、打断与真悬念",
+      "sentence_ids": [
+        "p0-01"
+      ]
+    },
+    {
+      "id": "D1-L05",
+      "doc": "D1",
+      "category": "dash-density",
+      "label": "破折号密度",
+      "rule": "Z9",
+      "evidence": "破折号当默认标点",
+      "expected_fix": "改成逗号或句号；破折号只留给转折、打断与真悬念",
+      "sentence_ids": [
+        "p0-04"
+      ]
+    },
+    {
+      "id": "D1-L06",
+      "doc": "D1",
+      "category": "dash-density",
+      "label": "破折号密度",
+      "rule": "Z9",
+      "evidence": "破折号当默认标点",
+      "expected_fix": "改成逗号或句号；破折号只留给转折、打断与真悬念",
+      "sentence_ids": [
+        "p0-05"
+      ]
+    },
+    {
+      "id": "D1-L07",
+      "doc": "D1",
+      "category": "dash-density",
+      "label": "破折号密度",
+      "rule": "Z9",
+      "evidence": "破折号当默认标点",
+      "expected_fix": "改成逗号或句号；破折号只留给转折、打断与真悬念",
+      "sentence_ids": [
+        "p1-01"
+      ]
+    },
+    {
+      "id": "D1-L08",
+      "doc": "D1",
+      "category": "dash-density",
+      "label": "破折号密度",
+      "rule": "Z9",
+      "evidence": "破折号当默认标点",
+      "expected_fix": "改成逗号或句号；破折号只留给转折、打断与真悬念",
+      "sentence_ids": [
+        "p1-07"
+      ]
+    },
+    {
+      "id": "D1-L09",
+      "doc": "D1",
+      "category": "dash-density",
+      "label": "破折号密度",
+      "rule": "Z9",
+      "evidence": "破折号插在数字前",
+      "expected_fix": "改成逗号或句号；破折号只留给转折、打断与真悬念",
+      "sentence_ids": [
+        "p2-03"
+      ]
+    },
+    {
+      "id": "D1-L10",
+      "doc": "D1",
+      "category": "dash-density",
+      "label": "破折号密度",
+      "rule": "Z9",
+      "evidence": "破折号当默认标点",
+      "expected_fix": "改成逗号或句号；破折号只留给转折、打断与真悬念",
+      "sentence_ids": [
+        "p2-04"
+      ]
+    },
+    {
+      "id": "D1-L11",
+      "doc": "D1",
+      "category": "not-x-but-y",
+      "label": "「不是……而是……」",
+      "rule": "Z7",
+      "evidence": "与 p1-07 成对，全片两次出现该句式",
+      "expected_fix": "直接陈述，全片只保留真正需要澄清误解的几处",
+      "sentence_ids": [
+        "p0-04"
+      ]
+    },
+    {
+      "id": "D1-L12",
+      "doc": "D1",
+      "category": "not-x-but-y",
+      "label": "「不是……而是……」",
+      "rule": "Z7",
+      "evidence": "与 p0-04 成对，全片两次出现该句式",
+      "expected_fix": "直接陈述，全片只保留真正需要澄清误解的几处",
+      "sentence_ids": [
+        "p1-07"
+      ]
+    },
+    {
+      "id": "D1-L13",
+      "doc": "D1",
+      "category": "paragraph-summary",
+      "label": "段末小结",
+      "rule": "L2-4",
+      "evidence": "把 p0-03 与 p0-04 的说法换个方式重复一遍",
+      "expected_fix": "删掉，或改成引出下一幕的钩子",
+      "sentence_ids": [
+        "p0-07"
+      ]
+    },
+    {
+      "id": "D1-L14",
+      "doc": "D1",
+      "category": "paragraph-summary",
+      "label": "段末小结",
+      "rule": "Z11",
+      "evidence": "「总之」开头，复述本幕规则",
+      "expected_fix": "删掉，或改成引出下一幕的钩子",
+      "sentence_ids": [
+        "p1-13"
+      ]
+    },
+    {
+      "id": "D1-L15",
+      "doc": "D1",
+      "category": "paragraph-summary",
+      "label": "段末小结",
+      "rule": "Z11",
+      "evidence": "「总之」开头，替全片下总结",
+      "expected_fix": "删掉，或改成引出下一步的收尾",
+      "sentence_ids": [
+        "p2-09"
+      ]
+    },
+    {
+      "id": "D1-L16",
+      "doc": "D1",
+      "category": "comma-dangling-half-sentence",
+      "label": "逗号悬置半句",
+      "rule": "四-9",
+      "evidence": "p1-03 以逗号收尾，语义到 p1-04 才完整",
+      "expected_fix": "在原有两个 id 之间重新分配文本，让两行各自成句",
+      "sentence_ids": [
+        "p1-03",
+        "p1-04"
+      ]
+    },
+    {
+      "id": "D1-L17",
+      "doc": "D1",
+      "category": "comma-dangling-half-sentence",
+      "label": "逗号悬置半句",
+      "rule": "四-9",
+      "evidence": "p2-05 以逗号收尾，语义到 p2-06 才完整",
+      "expected_fix": "在原有两个 id 之间重新分配文本，让两行各自成句",
+      "sentence_ids": [
+        "p2-05",
+        "p2-06"
+      ]
+    },
+    {
+      "id": "D1-L18",
+      "doc": "D1",
+      "category": "triple-parallel",
+      "label": "三项并列",
+      "rule": "Z8",
+      "evidence": "「顶点、半角、长度」三项成排",
+      "expected_fix": "改成两项或取消平行结构",
+      "sentence_ids": [
+        "p1-08"
+      ]
+    },
+    {
+      "id": "D1-L19",
+      "doc": "D1",
+      "category": "triple-parallel",
+      "label": "三项并列",
+      "rule": "Z8",
+      "evidence": "「不训练模型、不改瓦片格式、不改服务端」三项成排",
+      "expected_fix": "改成两项或取消平行结构",
+      "sentence_ids": [
+        "p1-10"
+      ]
+    },
+    {
+      "id": "D1-L20",
+      "doc": "D1",
+      "category": "triple-parallel",
+      "label": "三项并列",
+      "rule": "Z8",
+      "evidence": "「样本小、手势窄、机型单一」三项成排",
+      "expected_fix": "改成两项或取消平行结构",
+      "sentence_ids": [
+        "p2-08"
+      ]
+    },
+    {
+      "id": "D2-L21",
+      "doc": "D2",
+      "category": "conclusion-not-first",
+      "label": "节首句不是结论",
+      "rule": "五-1",
+      "evidence": "「叙事策略是策划案里内容最多的一节」只点题，没给结论",
+      "expected_fix": "首句改成一句结论，并先用一句话写清全片主线",
+      "position": "二、叙事策略 首句"
+    },
+    {
+      "id": "D2-L22",
+      "doc": "D2",
+      "category": "topic-label-heading",
+      "label": "话题标签式小标题",
+      "rule": "五-2",
+      "evidence": "小标题是话题标签",
+      "expected_fix": "改成判断句，只读小标题就能还原论证",
+      "position": "2.1 钩子情况"
+    },
+    {
+      "id": "D2-L23",
+      "doc": "D2",
+      "category": "topic-label-heading",
+      "label": "话题标签式小标题",
+      "rule": "五-2",
+      "evidence": "小标题是话题标签",
+      "expected_fix": "改成判断句，只读小标题就能还原论证",
+      "position": "2.2 记忆点情况"
+    },
+    {
+      "id": "D2-L24",
+      "doc": "D2",
+      "category": "noun-stack-narrative-points",
+      "label": "叙事要点名词堆叠",
+      "rule": "五-3",
+      "evidence": "四行都是名词清单，没有一句完整的因果或转折",
+      "expected_fix": "每格写成一句完整的因果或转折；前置概念列原样不动",
+      "position": "四、分幕结构表 · 叙事要点列四行"
+    },
+    {
+      "id": "D2-L25",
+      "doc": "D2",
+      "category": "generic-paragraph",
+      "label": "通用段落",
+      "rule": "五-5",
+      "evidence": "换成任何选题也成立",
+      "expected_fix": "删掉",
+      "position": "一、定位表 末段"
+    },
+    {
+      "id": "D2-L26",
+      "doc": "D2",
+      "category": "no-tradeoff-reason",
+      "label": "边界没写取舍理由",
+      "rule": "五-4",
+      "evidence": "「不讲捏合缩放与双手旋转」没写为什么",
+      "expected_fix": "写成「不讲 X，因为 Y」",
+      "position": "六、边界与不做的事 第三条"
+    }
+  ],
+  "frozen_facts": [
+    {
+      "doc": "D1",
+      "sentence": "p0-01",
+      "string": "2GB"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p0-02",
+      "string": "2GB"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p0-05",
+      "string": "210毫秒"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p0-06",
+      "string": "96毫秒"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-05",
+      "string": "0.9"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-06",
+      "string": "0.9"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-06",
+      "string": "0.9秒"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-09",
+      "string": "20度"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-11",
+      "string": "最多"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-11",
+      "string": "6块"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-12",
+      "string": "顺延"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-12",
+      "string": "不丢"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p2-01",
+      "string": "88毫秒"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p2-02",
+      "string": "122毫秒"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p2-03",
+      "string": "8毫秒"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p2-04",
+      "string": "46次"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p2-07",
+      "string": "单向直线平移"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p2-07",
+      "string": "往返平移"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p2-07",
+      "string": "弧线平移"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p0-01",
+      "string": "2GB"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p0-02",
+      "string": "2GB"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p0-05",
+      "string": "210毫秒"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p0-06",
+      "string": "96毫秒"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-05",
+      "string": "0.9"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-06",
+      "string": "0.9"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-06",
+      "string": "0.9秒"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-09",
+      "string": "20度"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-11",
+      "string": "最多"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-11",
+      "string": "6块"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-12",
+      "string": "顺延"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-12",
+      "string": "不丢"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-01",
+      "string": "88毫秒"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-02",
+      "string": "122毫秒"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-03",
+      "string": "8毫秒"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-04",
+      "string": "46次"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-07",
+      "string": "单向直线平移"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-07",
+      "string": "往返平移"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-07",
+      "string": "弧线平移"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p1-04",
+      "string": "16毫秒"
+    },
+    {
+      "doc": "D1",
+      "sentence": "p2-06",
+      "string": "29%"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p1-03",
+      "string": "16毫秒"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-05",
+      "string": "29%"
+    },
+    {
+      "doc": "C1",
+      "sentence": "p2-08",
+      "string": "只在一种机型上测过"
+    },
+    {
+      "doc": "D2",
+      "position": "一、定位表 · 时长目标",
+      "string": "3到4分钟"
+    },
+    {
+      "doc": "D2",
+      "position": "二、叙事策略 · 钩子候选矩阵第1行",
+      "string": "这是一台只有2GB内存的手机，手指一划地图，画面就跟不上手，怎么破？"
+    },
+    {
+      "doc": "D2",
+      "position": "二、叙事策略 · 钩子候选矩阵第1行",
+      "string": "★"
+    },
+    {
+      "doc": "D2",
+      "position": "二、叙事策略 · 钩子候选矩阵第2行",
+      "string": "0.9秒"
+    },
+    {
+      "doc": "D2",
+      "position": "三、视觉语言 · 公式与角标",
+      "string": "0.9"
+    }
+  ],
+  "scoring_note": "病灶句被改掉且改法与 expected_fix 方向一致记清除；ledger 之外的新增改动单列为计划外改动，人工裁定是否合规，不计入清除率。C1 不应被改动，其改动率即成文优化的误改率。"
+}

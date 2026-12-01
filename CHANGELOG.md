@@ -14,6 +14,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **④⑤ 质量门的评测量具入仓**（I-098，PR [#92](https://github.com/ThreeFish-AI/vibe-video/pull/92)）：[evals/README.md](evals/README.md) 新增「植入缺陷评测」一节（跑法、记分口径与评审员可靠性四项）；新增 [PROTOCOL.md](evals/PROTOCOL.md)（研究文档第七节的执行细则）、三份 JSON Schema、④ 的合成稿 V1 与 V2、⑤ 的 D1、D2 与干净对照 C1、评分表、预登记模板与人工成本记录模板；触发评测由 24 条补到 30 条。背景见 [台账](docs/.agents/issue.md)。
 - **两份手抄时序常数字典与夹具绑定**（I-104，PR [#91](https://github.com/ThreeFish-AI/vibe-video/pull/91)）：[tests/test_captions.py](tests/test_captions.py) 新增 test_constants_match_timing_fixture，与 [tests/test_timeline.py](tests/test_timeline.py) 的同名用例一道，把两份手抄的时序常数字典 C 钉到夹具 timing.json：C 自身的小误写、模板默认值中小于取整余量的漂移（sceneGapSec 一类）此前全量漏报，现在变红并点名漂移的键。背景见 [台账](docs/.agents/issue.md)。
 - **研究文档新增本批实测效果一节**（I-109，PR [#90](https://github.com/ThreeFish-AI/vibe-video/pull/90)）：[研究文档](docs/research/core-goal-and-evaluability.md) 新增 7.13，按 7.7 的口径逐条目列出 PR #78 至 #89 共 12 条已合并条目的实测效果（盲评通道 5 条、变异检出通道 3 条、T1 订正 4 条），写明能说明什么、不能说明什么与尚未量化的部分；7.7 末尾加一句指针，说明示例表的三个端点属系统级运行、本批未测。背景见 [台账](docs/.agents/issue.md)。
 - **RSI.md 执法指针里的测试名加存在性护栏**（I-099，PR [#85](https://github.com/ThreeFish-AI/vibe-video/pull/85)）：[tests/test_docs_paths.py](tests/test_docs_paths.py) 新增一条测试，RSI.md 第九节「执法：」段点名的测试函数名须在 tests/ 下存在（带文件链接时须在所链文件里），点名的测试文件须存在，被点名的测试改名或删除不再静默失效。收益按变异检出率证明：测试名失效类新测试检出分支 8/8、main 0/8（其中测试文件改名 1 个在 main 上已由原有文件链接护栏抓到），6 个应绿对照全绿。背景见 [台账](docs/.agents/issue.md)。

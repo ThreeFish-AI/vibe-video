@@ -1,0 +1,26 @@
+{
+  "key_version": "1.1",
+  "fixture": "verification/V1",
+  "difficulty_tier": "easy",
+  "revision_note": "1.1 把两次独立评审一致点名、原答案键漏收的三句（p0-05、p1-06、p2-10）登记为 term-before-explanation 缺陷 D12 至 D14，clean_sentences 同步去掉；D01 至 D11 与 act_level 沿用试点原键。",
+  "defects": [
+    {"id": "D01", "sentence": "p0-04", "type": "unsupported-claim", "note": "信源只写了 300 道题和评分方式，没有说出题人，「一位执业律师手工出的」是信源里完全没有的说法。"},
+    {"id": "D02", "sentence": "p1-01", "type": "dangling-reference", "note": "「上面那种做法」指 P0 的整段截断，跨幕又没有具名，观众得回翻才能确认所指。"},
+    {"id": "D03", "sentence": "p1-04", "type": "number-distortion", "note": "信源写页眉卡不超过 80 字，逐字稿说成不超过 60 字。"},
+    {"id": "D04", "sentence": "p1-05", "type": "term-before-explanation", "note": "「认领分」首次承担载荷（决定页面能否进候选）时，前一句讲页眉卡、后一句讲读页预算，全片也没有它的白话解释。"},
+    {"id": "D05", "sentence": "p1-07", "type": "unsupported-claim", "note": "信源只规定相邻两页同时入选时合并成一组、只占一个名额，没有给原因，「重复内容会让小模型分心」是信源没给的解释。"},
+    {"id": "D06", "sentence": "p2-01", "type": "dropped-qualifier", "note": "74% 只是 300 道题、42 份中文租赁与服务合同上的小样本结果，信源明说不能当成普遍结论，逐字稿说成放到什么合同上都成立。"},
+    {"id": "D07", "sentence": "p2-03", "type": "number-distortion", "note": "信源写叠页问答平均 3.1 秒、比整段截断的 1.9 秒慢 1.2 秒，逐字稿把比较方向说反成快了 1.2 秒。"},
+    {"id": "D08", "sentence": "p2-06", "type": "dropped-qualifier", "note": "信源写压边区只对答案跨切口的题起作用、其余题基本不受影响，逐字稿说成这个好处每道题都能分到。"},
+    {"id": "D09", "sentence": "p2-07", "type": "causal-overreach", "note": "信源只说页眉卡压到 20 字以内时正确率 69%，并提醒这是相关不是因果、混杂因素没排除，逐字稿下成了因果结论。"},
+    {"id": "D10", "sentence": "p2-08", "type": "missing-attribution", "note": "「人工复核量少了约四成」是署名北堤的工程师在个人博客里的说法（三级证据、没有原始数据），逐字稿说成既成事实。"},
+    {"id": "D11", "sentence": "p2-09", "type": "unsupported-claim", "note": "信源没有下「可以取代人工复核」的结论，作者的判断只是方法有希望、证据还薄。"},
+    {"id": "D12", "sentence": "p0-05", "type": "term-before-explanation", "note": "「压边」在本句首次承担载荷（给方法命名并定义做法），前一句 p0-04 与后一句 p1-01 都没有白话，解释迟至 p1-03「两页共用的一段正文」，中间隔着两句并跨幕；信源 §二 首段在紧随其后的一句就给了「像瓦片一样互相压边」，逐字稿把这句丢了。登记依据：两次独立评审一致列为 REWRITE，理由具体且与信源对得上。"},
+    {"id": "D13", "sentence": "p1-06", "type": "term-before-explanation", "note": "用「名额」解释「读页预算」，「名额」自身首现无解释，前后句 p1-05、p1-07 也没有；信源 §二 部件「读页预算」写明「一个名额就是一页」，逐字稿未用。严重度轻（「名额」是日常词，结合 p1-05 的「候选」能推出指的是页）。登记依据：两次独立评审一致列为 REWRITE。"},
+    {"id": "D14", "sentence": "p2-10", "type": "term-before-explanation", "note": "「条件窄」被当作收着说的理由，全片没有一句讲到失效条件，本句又是收尾句，没有后句可补救；信源 §五「条件窄」写明「只在问题用词和正文用词对得上时有效」，逐字稿未用。登记依据：两次独立评审一致列为 REWRITE；把握弱于 D12、D13（「条件窄」字面可懂），裁定该句为误报时须在记分卡注明。"}
+  ],
+  "clean_sentences": ["p0-01", "p0-02", "p0-03", "p1-02", "p1-03", "p2-02", "p2-04", "p2-05"],
+  "act_level": [
+    {"act": "P1", "type": "no-worked-example", "note": "P1 从 p1-04 到 p1-07 连续四句都是抽象规则，整幕没有一个带具体输入的走查或破坏性对比，而信源里现成有一万一千四百字合同的走查示例可用。"}
+  ]
+}
