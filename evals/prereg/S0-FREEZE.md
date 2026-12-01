@@ -9,7 +9,7 @@
 | commit | `a7debf9bb51f61d2b8fd749e346f0877d1b33a98`（短 sha `a7debf9`） |
 | 提交时间 | 2026-11-14 |
 | 分支 | main |
-| 含义 | 量具落地前的最后一个 main 提交：`evals/` 只有 README、evals.json 与 trigger-evals.json（24 条），没有报告 schema、Fixture 与预登记 |
+| 含义 | 量具动工前（2026-11-25）的最后一个 main 提交：`evals/` 只有 README、evals.json 与 trigger-evals.json（24 条），没有报告 schema、Fixture 与预登记 |
 | trigger-evals.json | 24 条，正负各 12；仓内没有留档的触发评测结果 |
 
 ## 用途
