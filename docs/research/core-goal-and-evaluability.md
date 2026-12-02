@@ -414,7 +414,7 @@ README 给出的定位是「由 AI Agent 执行、人做评审决策的十阶段
 | G5、G7 | 抽帧体检空跑仍打绿；多个扫描器缺「未扫到即失败」守卫；机器门输出无规则 id | 假绿与误报占故障史 17.8% | [scripts/qa_frames.py](../../scripts/qa_frames.py) 第 937 至 996 行 |
 | G6 | 全流程无效率信号：阶段耗时、返工轮数、人工介入次数无采集、无汇总 | 调研完整性批评 | pipeline.py 墙钟只打屏 |
 | G8 | SKILL.md 余量 12 字符；长参考文件无节级指引；规格正文含 116 行台账指涉与勘误块；同一事实多处口径并存 | 长上下文退化适用边界窄，但少而准的方向成立 | [SKILL.md](../../SKILL.md)、[references/PIPELINE.md](../../references/PIPELINE.md) |
-| G8、G9 | 合规只有一句「按平台当期规则标注」，而中国《标识办法》与 YouTube 政策都有可执行条文 | 两辖区披露口径不同 | [references/10-final-render.md](../../references/10-final-render.md) 第 71 行 |
+| G8、G9 | 合规只有一句「按平台当期规则标注」，而中国《标识办法》与 YouTube 政策都有可执行条文 | 两辖区披露口径不同 | [references/10-final-render.md](../../references/10-final-render.md) 第 68 行 |
 | G9 | 评测资产只量流程合规，无 runner，无历史结果；覆盖率口径失真；21 个跳过无归因；仓内无 CI | 相对基线的配对增量是通行度量 | [evals/README.md](../../evals/README.md) |
 | G9 | 同级规则冲突没有优先级；16 条不变量只有 6 条标了执法；待信号、撤销条件无计量且事实源分裂 | 矛盾指令多数被静默裁决 | [RSI.md](../../RSI.md) 第三节、第九节 |
 
