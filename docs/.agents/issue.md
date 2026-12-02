@@ -123,6 +123,13 @@
 | I-107 | 旧编号扫描门的目录跳过判定改用相对 skill 根的分量，加非空转自证 | ✅ 已完成 | 2026-11-30 | [详情](#I-107) |
 | I-109 | 研究文档新增本批实测效果一节 | ✅ 已完成 | 2026-11-30 | [详情](#I-109) |
 | I-115 | 评测量具记分节写死四项计数口径与植入查全率的分母，PROTOCOL 的参数复述改成指针 | ✅ 已完成 | 2026-12-02 | [详情](#I-115) |
+| I-116 | MoneyPrinterTurbo 精读机制映射评估：需引入的机制为零，净增量收敛于六处仓内执法残差的登记与两处事实订正 | ✅ 已完成 | 2026-12-02 | [详情](#I-116) |
+| I-118 | 逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0 | ⏸ 暂不处理 | — | [详情](#I-118) |
+| I-119 | check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报 | ⏸ 暂不处理 | — | [详情](#I-119) |
+| I-120 | edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成 | ⏸ 暂不处理 | — | [详情](#I-120) |
+| I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ⏸ 暂不处理 | — | [详情](#I-121) |
+| I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ⏸ 暂不处理 | — | [详情](#I-122) |
+| I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
 
 ---
 
@@ -638,7 +645,7 @@
 <a id="I-031"></a>
 ## I-031：录制器异常路径泄漏整套系统 Chrome：browser.close 是顺序语句非结构保证，全仓无浏览器纪律成文
 
-**表因**：用户提出（2026-09-29）——要求「能用 Headless Chrome 就用 Headless、用完的孤儿浏览器进程及时清理、能复用则复用」。核查：record_archify.py 是全仓唯一程序化驱动浏览器的脚本（Playwright channel="chrome" headless=True，:616-621，跨章复用单 browser——headless 与复用已达标），但 `browser.close()`（:628）只在正常返回路径执行：pump_until 超时 sys.exit（:684）、encode_frames 三处 sys.exit（:226/:230/:292）、wait_for_selector/wait_for_function 15s 超时抛 TimeoutError（:646/:705）、激活失败（:716 仅此一处先关再退）等路径全部跳过——每章 context（new_ctx :643/:698）异常路径同样泄漏；长批次（record_archify_all 逐图独立子进程 ~45 分钟）一次超时即残留整套 headless 系统 Chrome 常驻内存。文档层全仓无「headless 优先/用后清理/复用」任何表述，且 record_archify_all.py:17-19 与 10-final-render.md:88-90 的串行理由「多实例互抢前台焦点会掉帧」与 headless=True 矛盾（真实机理是 CPU/GPU 资源争抢，错误归因会诱导未来错误优化）。
+**表因**：用户提出（2026-09-29）——要求「能用 Headless Chrome 就用 Headless、用完的孤儿浏览器进程及时清理、能复用则复用」。核查：record_archify.py 是全仓唯一程序化驱动浏览器的脚本（Playwright channel="chrome" headless=True，:616-621，跨章复用单 browser——headless 与复用已达标），但 `browser.close()`（:628）只在正常返回路径执行：pump_until 超时 sys.exit（:684）、encode_frames 三处 sys.exit（:226/:230/:292）、wait_for_selector/wait_for_function 15s 超时抛 TimeoutError（:646/:705）、激活失败（:716 仅此一处先关再退）等路径全部跳过——每章 context（new_ctx :643/:698）异常路径同样泄漏；长批次（record_archify_all 逐图独立子进程 ~45 分钟）一次超时即残留整套 headless 系统 Chrome 常驻内存。文档层全仓无「headless 优先/用后清理/复用」任何表述，且 record_archify_all.py:17-19 与 10-final-render.md:94-96 的串行理由「多实例互抢前台焦点会掉帧」与 headless=True 矛盾（真实机理是 CPU/GPU 资源争抢，错误归因会诱导未来错误优化）。
 
 **根因**：浏览器生命周期关闭是顺序语句而非 try/finally 结构不变量；无异常路径兜底；进程生命周期纪律只存在于 TTS 域（07:55-64 按端口 kill + 防误杀）未泛化到浏览器域；PIPELINE.md §三 脚本表漏登 record_archify*.py、README 依赖表漏 playwright/系统 Chrome，浏览器使用面无 SSOT 登记。
 
@@ -1247,7 +1254,7 @@
 
 **后续防范**：外部 skill 借鉴一律先过四步协议；「已有等价物」判定须 grep -n 实测锚点——本次 M7/M8 两个印象式候选增量即被 [evals/evals.json](../../evals/evals.json) 的过程证据断言与 [test_qa_checks.py](../../tests/test_qa_checks.py) 的合成坏帧负例测试实锚否决（印象式评估会高估净增量）。
 
-**同类问题影响**：暂缓项的唯一跟踪处是下表（Skill 工程文件不留指针；触发条件成立时按 RSI 立项、落规格、在本表标「已立项 I-xxx」）。表中 W5–W8 为 I-068 评估遗留、原以指针形式散落在 09/10/DIRECTING-CRAFT/PIPELINE，本条一并迁回；W9 为同批撤出的 DIRECTING-CRAFT cue 路线图指针；W10–W12 为 I-068 待信号清单中从未铺指针的三项，随本条全量入表（清单原文见 [opus5 §四](../research/opus5-video-techniques.md)）：
+**同类问题影响**：暂缓项的唯一跟踪处是下表（Skill 工程文件不留指针；触发条件成立时按 RSI 立项、落规格、在本表标「已立项 I-xxx」）。表中 W5–W8 为 I-068 评估遗留、原以指针形式散落在 09/10/DIRECTING-CRAFT/PIPELINE，本条一并迁回；W9 为同批撤出的 DIRECTING-CRAFT cue 路线图指针；W10–W12 为 I-068 待信号清单中从未铺指针的三项，随本条全量入表（清单原文见 [opus5 §四](../research/opus5-video-techniques.md)）；W13 为 I-116 评估自 MoneyPrinterTurbo 争议 2 带回的条款判断项：
 
 | # | 暂缓项 | 触发条件 | 预期落位 | 来源 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1256,13 +1263,14 @@
 | W3 | 编排器分阶段耗时打点与超时上报机器面 | 出现一次生产阶段耗时失控 | [PIPELINE.md](../../references/PIPELINE.md) §三 + `scripts/pipeline.py`（行为学条款已在 [02](../../references/02-planning.md) 成本档位节） | I-071（Anatomy M2） |
 | W4 | Anatomy 产页作视觉信源 | 用户点名制作等距机器图解类集子 | [01-source-extraction.md](../../references/01-source-extraction.md) B 型取证 | I-071（映射报告暂缓④） |
 | W5 | carry score 类语义连续性判据 | 出现「转场交换 vs 物体位移」人工误判 | [09-render-qa.md](../../references/09-render-qa.md) 导演级四维 · 连续性 + `qa_frames --check` | I-068（[opus5 §四](../research/opus5-video-techniques.md)） |
-| W6 | 渲染断点续跑 | 片长增长或中断重跑成本显现 | [10-final-render.md](../../references/10-final-render.md) + render 分块 | I-068 |
+| W6 | 渲染断点续跑 | 片长增长或中断重跑成本显现 | [10-final-render.md](../../references/10-final-render.md) + render 分块 | I-068（[opus5 §四](../research/opus5-video-techniques.md)）、I-116（[moneyprinterturbo-mapping](../research/moneyprinterturbo-mapping.md) 5-4：分块不得引入二次编码） |
 | W7 | 成片旁 breakdown 档案（节拍表/验收分/被否记录） | 交付复盘人工档案成本显现，或相邻集复用节拍结构 | [PIPELINE.md](../../references/PIPELINE.md) 交付归档节 | I-068 |
 | W8 | 表外反模式候选（镜头抖动 / 背景噪声等，清单见 [opus5 §四](../research/opus5-video-techniques.md)） | 成片出现反模式表外病灶 | [DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) §七 | I-068 |
 | W9 | cue 系统（配乐/音效技术路线：CC0 音源/事件驱动音效/画面推导音效与空间属性） | 用户点名制作含 cue 的集子 | [02-planning.md](../../references/02-planning.md)「边界与不做的事」节（BGM 留空轨）+ 新 cue 规格文件 | I-068（[opus5 §五](../research/opus5-video-techniques.md)） |
 | W10 | 风格库（11 节骨架形态） | 首个真实风格化分集需求 | 独立 bounded 手册（对齐 MODELING-PLAYBOOK 治理） | I-068（opus5 §四） |
 | W11 | 循环判据升级为末帧 = 首帧逐像素 | loop 型内容出现指纹误放行 | `qa_frames --loop` 口径 | I-068（opus5 §四） |
 | W12 | contact sheet 逐拍预检（每拍一帧拼图，全量渲染前抽查） | beat 级预检需求（分幕复检粒度不足） | `qa_frames` 抽帧模式扩展 | I-068（opus5 §四） |
+| W13 | edge-tts 调用方式的条款判断（本仓写作「免费接口」「微软在线语音」，机制 SSOT vibe-tts 写作「非官方客户端」；缺一手微软条款文本，未取证） | edge 出现限流类故障，或上游出现批量访问被封禁的记录 | [VOICE-CLONING.md](../../references/VOICE-CLONING.md) edge 义务条与 [PIPELINE.md](../../references/PIPELINE.md) 许可段的措辞对齐 | I-116（[moneyprinterturbo-mapping](../research/moneyprinterturbo-mapping.md) C2） |
 
 <a id="I-072"></a>
 ## I-072：类比条款三型对齐：零类比出口升三型通用 + A-14 悬空指针改指实存节 + 硬律计数副本漂移
@@ -1827,3 +1835,110 @@
 补充（合并前，2026-12-02）：合并前上下文审阅「可合并」（八镜头全查；追加 commit 402dddf，CHANGELOG 条目补写「盲评主端点成立、护栏场景按预登记规则不过，经维护者人工接受后提交」，对齐 I-097 条目披露盲评结果的式样；另 4 项仅提示留痕，见 PR 评论回执）；修复只触碰 2 个登记类文件，不需要第 2 轮复审。量具两份文件自盲评取文的提交 b805d72 起未改；追加 commit 的机械门与 machine_checks 读数记在 PR 评论回执。
 
 补充（合并前，2026-12-02，第二次）：Verifier 的 G1、G3、G4a 通过，G2 记 ❌：无关场景的护栏按两轮预登记规则不过，其余收益面成立；归因诊断同批四臂在原护栏题上都是 2/9，没有检出文本带来的差别，但每臂 9 份的检出功效只有 39%，结论只到「未检出」。维护者在 Verifier 回执之后以合并决策者身份人工接受护栏不过并确认推送，条目不记 ready。合并前干净副本 machine_checks 1105 passed / 21 skipped。上下文审阅的 4 项仅提示：PR 正文的文件数是量具改动的口径；PROTOCOL.md 难度分层一行的指针写「研究文档 7.12 末条」，容易档的条件在相邻的上一条，README 每百句误报一行没有带坑位，两处并入 RSI-I-125；研究文档 7.4 的 F4 行写 2 个用例而 evals.json 有 3 个，并入 RSI-I-114。
+
+<a id="I-116"></a>
+## I-116：MoneyPrinterTurbo 精读机制映射评估：需引入的机制为零，净增量收敛于六处仓内执法残差的登记与两处事实订正
+
+**表因**：用户点名评估开源短视频工具 MoneyPrinterTurbo（harry0703/MoneyPrinterTurbo，commit 86f89116，MIT）精读笔记里的机制五与底层规律、核心争议能否被本仓借鉴，若可经 RSI 沉淀进本仓。
+
+**根因**：外部工具的机制层与本仓「SSOT + 机器门 + 失败沉淀」的范式大面积同构，印象式借鉴会重复引入已有等价物（[I-068](#I-068)、[I-071](#I-071) 两次实证）；更需要的是把它的规则当量尺，逐条去量本仓的执法路径。
+
+**定性**：非阻断改进 · T2（评估类）。
+
+**处理方式**：PR [#93](https://github.com/ThreeFish-AI/vibe-video/pull/93)（分支 `ThreeFish-AI/rsi-116-moneyprinterturbo-mapping`，squash 前的分支 commit 依次 ab1b94a → d1439e3 → e67dd98 → ec48a19 → db184b1 → 7e46d21 → 05ebd46 → 34efa5c → 77822c1 → b46e5ce → 5edd42d → 72818e7）。[moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) 新建：13 个机制点的映射总表与逐条说明，7 条已对齐、3 条只差本仓自身的执法残差、3 条不可迁移，需要引入的机制为零。净增量三类：① 六处仓内残差各立一条待修条目 [I-118](#I-118) 至 [I-123](#I-123)，均实跑复现，状态 ⏸，修复另行派发；② 两处事实订正并钉回归锚（`tests/test_skill_spec.py`）：opus5 §五 cue 路线输入的词级时间戳表述、[10-final-render.md](../../references/10-final-render.md) 的终渲中断残留描述；③ [I-071](#I-071) 暂缓跟踪表 W6 补来源指针、新增 W13。I-054 与 I-061 不追加：成片的原子落位已由钉版依赖承接，MoneyPrinterTurbo 对 I-061 的修复方向零新增。评估流程：映射员逐条查锚，两名核验员分别从「已有覆盖」与「可迁移性」反驳，分歧交终裁；首版映射稿据此修订，撤回了往 I-054、I-061 追加的路线输入。盲评（T2）：7 个场景 × 2 臂 × 3 份作答，3 个判定席；三席 content 各 6 胜 0 负、structure 均无负场，护栏场景 content 持平（第三席 structure 新版低 1，记提示）；客观端点 12 项预登记读数 11 项符合，S1 旧臂 3 高于预登记上限 2；软指标旧 16.0、新 63.0（满分 63）。前两轮 b1、b2 作废（b1 基于首版稿，b2 的工作区因所持文档文件名只差大小写而互相覆盖、缺规格正文），产出不采用；第三轮把所持文件按仓库相对路径落位后重建。
+
+补充（合并前，2026-12-02）：合并前上下文审阅「可合并」（八镜头全查；追加 commit 7e46d21，CHANGELOG 条目补映射报告与两处订正文件的链接、补 W6；05ebd46，I-031 块指向 10 规格的行号锚点随本条压行上移 3 行；34efa5c，回归锚 docstring 的形态计数与正文对齐。三处修复都不在盲评取文面内，映射文档、opus5 第 94 行、10 规格订正段、知识索引行与 I-118 至 I-123、W6、W13 未动；修复横跨 3 个文件，命中升级条件，第 2 轮复审或合并前人工复核这三个 commit 由主 Agent 决定，见 PR 评论回执）。上方 commit 列表补到 34efa5c，补列表的本次提交不再入列。修复后 machine_checks 1105 passed / 21 skipped。第 2 轮增量审阅（2026-12-02）复核了上述三个 commit：05ebd46 的上移 3 行落在「TTS 恢复」两条上（该段落在 I-031 写成后已被 I-040 等改动下移，基线位于 97-99 行），追加 b46e5ce 把 I-031 块的锚点改指现行段落 94-96；docs/research/core-goal-and-evaluability.md 第 417 行的「10-final-render.md 第 71 行」随本条压行失准（现为 68 行），该文件在修复白名单外，由主 Agent 按 protocol §4 授权例外纳入白名单，追加 72818e7 订正为 68 行。本轮追加修复未经独立复审，仅过机械门禁；上方 commit 列表补到 72818e7（补上前两次漏列的 77822c1、5edd42d），补列表的本次提交不再入列。
+
+**后续防范**：外部工具借鉴的评估一律设对抗核验，专门去推翻「已有等价物、净增量为零」这类全称判断；判定定稿前不落台账、不起盲评（本次基于首版稿的盲评在产出阶段停止，不作数）。「已有等价物」的锚点要量到执法路径上（失败路径、新放行的合法拼写、规格与工具的取数源），不能只找到同名机制就算对齐。
+
+**同类问题影响**：六条新登记条目共用一个教训：规则本身早已采纳，缺口都在执法没覆盖到的路径；修复任一条时按这个形态复查同族路径。
+
+<a id="I-118"></a>
+## I-118：逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 2「规定输出格式并逐项校验」为量尺复核逐字稿边界，发现 narration.md → narration.json 这条 SSOT 边界对行级写法偏差零校验。合成 Fixture（预先构造的固定输入集）实跑：`script/narration.md` 写 `- [p0-02]第二句。`（`]` 后无空格），`build_narration.py --project <工程>` rc=0、无 FAIL 无 WARN，narration.json 只剩 p0-01 与 p0-03；星号项目符号 `* [p0-02] 第二句。`、大写 id `- [P0-02] 第二句。` 同形；长句折行、续行不带前缀时只丢后半句。四种形态对一组全部合规的对照（三句都在）。按改稿流（[SKILL.md](../../SKILL.md) 速查表「改稿迭代」行：`narration.md` → `build` → `check` → `tts` → `render`），这些写法一路零 FAIL：pre-TTS 各门只读已被筛过的句集，被丢的句不进配音、不出字幕，覆盖门只对分镜写到的端点 id 查存在性。
+
+**根因**：`parse_md` 的循环（[build_narration.py:110-156](../../scripts/build_narration.py)）只有幕标题、空行、句行三条分支，没有 else；`LINE_RE`（同文件 64 行）只认列 0 的半角 `- `、全小写 id 与 `]` 后空白，其余非空行直接落空且没有返回通道。硬失败只覆盖 struct_errors 与 mark_errors（同文件 499-514 行），③ 的通过门只看 build 退出码；全仓没有一处把 md 的句行数与 items 数对账，下游对账都是派生物对派生物（[check_script.py:267](../../scripts/check_script.py)）。规格侧 [03-narration.md:30](../../references/03-narration.md) 与 [05-prose-refinement.md:91-92](../../references/05-prose-refinement.md) 只写了空行与 `>` 备注的跳过语义，其余非句行如何处置没有落笔。
+
+**定性**：非阻断改进 · T2（排队待处理；失败形态是静默丢句，事后只能靠听发现；台账与 CHANGELOG 暂无丢句事故记录）。
+
+**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R2）。候选方向：近失行（列表符开头或含 `[p<n>-` 形态却不匹配 `LINE_RE`）记 struct_error 硬失败，或加「md 句行数等于 items 数」计数断言；`tests/test_build_narration.py` 补四种近失形态的负例与合规对照；03 与 05 各补一句处置说明。修法停在行级识别，不碰句内内容（以逗号收尾的硬切句归 05 第 9 条管）。
+
+**后续防范**：SSOT → 派生物的解析边界，未识别行不得静默落空（[PIPELINE.md:92](../../references/PIPELINE.md) 已把「静默跳过」列为被禁止的问题形态）；行文法只保留一份。
+
+**同类问题影响**：句行文法有第二份副本（[check_series.py:177](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE`），修复时评估是否一并归一（[storyboard.py:3-7](../../scripts/storyboard.py) 已为分镜行立下「不得写第二行文法」的纪律），否则规则 1 的口播扫描对畸形句行同样漏扫；分镜行解析对句区间失配的行同样直接跳过（[storyboard.py:40-42](../../scripts/storyboard.py)），修复本条时一并评估。
+
+<a id="I-119"></a>
+## I-119：check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 机制五「切片与速度」的规则（读长按真实窗口与速度反推）复核 rate 预演门，发现它对覆盖门认可的求和扩窗拼写 `dur('a') + dur('b')` 只取首段句长当窗长。合成 Fixture 实跑（照 [test_check_archify.py](../../tests/test_check_archify.py) 的 `build()` 铺最小工程，补 `tests/fixtures/manifest.json` 与 `timing.json`；p0-01 为 103 帧、p0-02 为 98 帧，求和窗 6.700 秒）：章 storySec 3.0、不写 fit，门报「变速铺满 1 · 冻结补足 0」，按求和窗算倍率是 0.45，低于下限 0.7，按 fit 三档规格组件会走 hold，门的冻结清单却不列这条；章 storySec 6.7、显式 `fit: 'stretch'`，门 FAIL「playbackRate 1.95 越界 [0.7, 1.35]；该句需落在 5.0–9.6s」，按求和窗算倍率是 1.00、在带内。单句窗对照两例与手算一致。
+
+**根因**：[I-023](#I-023) 放行求和拼写时只改了覆盖门的文案与首段对账：`CUE_DUR_RE` 只捕获 `durationInFrames:` 后的第一段（[check_archify_coverage.py:76](../../scripts/check_archify_coverage.py)），`extract_cues` 只返回锚句 id；兄弟门 check_archify 的 rate 预演以锚句时长为窗（[check_archify.py:184](../../scripts/check_archify.py)），FAIL 建议文案（同文件 191 行）与 `--stills` 的 K4 退场帧（同文件 72 行）是同根因的另两处消费者。I-023 登记的已知留白只覆盖第二段句 id 的存在性与重叠审计，rate 维度未登记；rate 预演分支在仓内没有直接测试。
+
+**定性**：非阻断改进 · T2（排队待处理；门误报与漏报，不影响成片；自动档的漏报只少一条提示，显式 `stretch` 的误拦会把合法 cue 判 FAIL）。
+
+**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) 5-1）。候选方向：`extract_cues` 返回 cue 的全部 dur 段，rate 预演、FAIL 建议文案与 K4 帧按各段帧数之和取窗；`tests/test_check_archify.py` 补求和窗正控与单句窗对照；与 [I-061](#I-061)（同文件读路径容错）同批对账。
+
+**后续防范**：放行一种新的合法拼写时，逐个核对消费同一数据的兄弟门与派生输出，不只在放行的那道门里自洽。
+
+**同类问题影响**：`check_archify.py` 的 `--stills` 边界帧建议（K4 按锚句窗取帧，求和扩窗 cue 的退场点落在窗中段）。
+
+<a id="I-120"></a>
+## I-120：edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 3「返回空结果不写缓存」与规律 4「中断留下的半个文件会被当成品」复核缓存提交协议，发现默认引擎 edge 的失败路径缺一道守卫。合成 Fixture 实跑（`edge_tts` 换成假模块，全程无网络；音频用 soundfile 现生成 4 秒正弦波）：首次合成成功落 7056 字节与 `.sha`；同参数 `force=True` 重写、假模块写入前一半（3528 字节）后抛错、重试耗尽，`synth_edge` 抛 RuntimeError，mp3 为 3528 字节，`.sha` 不变；随后不带 force 重跑，`synth_edge` 正常返回且没有调用合成。重写任务在写入中途被取消同形。两个场景。
+
+**根因**：`synth_edge` 把 edge-tts 的流式输出直写终名 mp3（[tts.py:391](../../scripts/tts.py)），只在写完后拦 0 字节（同文件 392-393 行），重写前不删旧 `.sha`，重试耗尽直接抛错不清残留（399-400 行）；缓存命中判据只看 mp3 非空与 `.sha` 等于摘要（375-381 行），`.sha` 只证明「这一句用这组参数合成过」，不证明文件完整。机制 SSOT vibe-tts 的 `synth_text` 早有守卫（先写 `.part`、成功后 `replace`、失败 `unlink`，文件头点名「save() 失败残留半文件」），但合成本体在本仓仍是内联的一份，没有委托它。
+
+**定性**：非阻断改进 · T2（排队待处理；触发面窄，要同参数 `--force` 重录或删 mp3 留 `.sha` 后恰好流式中断；一旦触发是静默的，半截音频的时长会进 manifest）。
+
+**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R3）。候选方向：`synth_edge` 的重试循环改为委托 vibe-tts 的 `synth_text`（输出字节不变，失败包回带句 id 的 RuntimeError），并进 [test_vibe_tts_delegation.py](../../tests/test_vibe_tts_delegation.py) 的 `MOVED_CALLABLES`；用假 `edge_tts` 模块补「重写中断不留半截、不被当成命中」的合成 Fixture 测试。不动第九节不变量第 16 条。
+
+**后续防范**：「先写临时文件、成功才落终名」是缓存提交类写路径的默认形态，新写路径一律复用既有机制原语，不内联第二份。
+
+**同类问题影响**：indextts 逐句与 story 块两条路径用 `write_bytes` 整段写入（[tts.py:522-528](../../scripts/tts.py)、[782-786](../../scripts/tts.py)），没有流式中途残留的形态；[I-054](#I-054) 的「产物完整性预检」是成片侧的同族项，各自跟踪。
+
+<a id="I-121"></a>
+## I-121：分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 1「先量真实长度」复核分幕复检，发现规格步骤 1 与它的机械化实现取数源不一致。合成 Fixture 实跑（`tests/fixtures` 的 storyboard.md、narration.json 与 timing.json；四句 mp3 均为 6.0 秒，冒充克隆声；manifest.json 仍是上一版 3.10、2.05、4.77、1.02）：`qa_frames.py --stills-plan` 打印「实测 4/4 句」，两镜帧号 69 与 295；manifest 与 mp3 一致（均 6.0 秒）时帧号为 113 与 520。manifest 缺失而 mp3 已落盘时打印「实测 0/4 句」，帧号 44 与 175。
+
+**根因**：[09-render-qa.md:151](../../references/09-render-qa.md) 的步骤 1 写的是「已合成句用 mutagen 读实测时长，未合成句外推」，并称「步骤 1–3 已机械化」（同文件 159 行）；机械化工具的实测口径却只读 `manifest.json`（[qa_frames.py:130-133](../../scripts/qa_frames.py)），而 `tts.py` 只在整集收尾写一次 manifest（[tts.py:1714-1717](../../scripts/tts.py)），mp3 是逐句覆盖的。克隆长跑中途 manifest 要么是上一版、要么不存在，「实测 N/N 句」的声明因此不成立。
+
+**定性**：非阻断改进 · T2（排队待处理；终渲前的全片复检按末次 TTS 之后的 manifest 另做一遍，残差只影响克隆长跑中途的分幕复检）。
+
+**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R1）。候选方向：`--stills-plan` 的实测口径改为逐句读音频目录下的 mp3（与规格步骤 1 一致），manifest 只作兜底；补「mp3 比 manifest 新」的合成 Fixture 测试（现有 blend 测试的部分 manifest 字典由测试手工构造）。
+
+**后续防范**：规格声称「已机械化」的步骤，实现须与规格步骤取同一个数据源；改规格时点名机械化工具。
+
+**同类问题影响**：`remotion still` 的 `calculateMetadata` 同样只认 manifest（[Root.tsx:22-34](../../assets/video-skeleton/video/src/Root.tsx)），manifest 缺失即拒渲；本条候选方向只动排期器，渲染侧取数不变。
+
+<a id="I-122"></a>
+## I-122：pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 5「失败要早、要具体」复核入口预检，发现 `tts` 的前置门会拦住它本该放行的再生路径。合成 Fixture 实跑（`tests/fixtures` 的 narration.md 与 manifest.json，同为四句，加 timing.json；`run` 被替换，`check_script.py` 真跑，`tts.py` 只记录不执行）：对照（稿与 manifest 同为四句）pre-TTS 门通过，下达 `tts.py` 命令；改稿在末尾新增一句并重跑 build 后，pre-TTS 门报「FAIL manifest 与 narration.json 的句 id 集不一致——改稿后未重跑 tts」，`cmd_tts` rc=1，没有下达 `tts.py` 命令；编排层提示「pre-TTS 前置门未过——预算超窗/读法陷阱/非法标注任一命中都会在此拦截…修复 narration.md 后重跑 build，或确认无误后加 --skip-pre-tts」。加 `--skip-pre-tts` 后下达 `tts.py` 命令。
+
+**根因**：句 id 集一致是「合成之后」才该成立的事实，`check_budget` 把它带进了 pre-TTS 门集（[check_script.py:265-267](../../scripts/check_script.py) 的校验，经同文件 1204 行进入 `_collect_gates_pre_tts`）；`cmd_tts` 先跑这道门、非零即返回（[pipeline.py:673-693](../../scripts/pipeline.py)），而重跑 `tts` 正是让两者重新一致的动作。编排层失败文案是手抄的成因清单（同文件 690-691 行），漏了这一条，处方「修复 narration.md 后重跑 build」对这种失败无效；`--skip-pre-tts` 能绕过，但会把预算、读法陷阱、标注合法性一并跳过。规格写的再生路径是「build → tts → render」（[PIPELINE.md:214](../../references/PIPELINE.md)），没有提这道门。
+
+**定性**：非阻断改进 · T2（排队待处理；有绕行，但绕行要么跳过全部 pre-TTS 门，要么直调 `tts.py`，两条都不在规格里；门红路径在 pipeline 级没有测试）。
+
+**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R5）。候选方向：句 id 集校验只留在合成后的全量 `check`，pre-TTS 门集不带它；编排层失败文案改为读 `check_script` 的实际失败项，不再手抄成因；`tests/test_stages.py` 补「改稿增删句后 `tts` 可重跑」的门红路径测试（现有十处 `cmd_tts` 调用全部带 `skip_pre_tts=True`）。
+
+**后续防范**：前置门的每一项校验都要回答「它失败时，规定的下一步是什么」；失败文案从门的输出派生，不手抄。
+
+**同类问题影响**：`all` 一键链同样经这道门；`tts_resume.py` 与薄包装直调 `tts.py` 不经这道门，属导入边界设计，门的覆盖范围以 `pipeline.py tts` 与 `all` 为限。
+
+<a id="I-123"></a>
+## I-123：信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 3「返回空结果不写缓存」复核信源台账，发现它的幂等跳过没有空体守卫。合成 Fixture 实跑（一章系列地图展开 readme、code、site 三条；`http_get` 被替换为恒返回空字节，全程无网络）：第一次 `cmd_sync` 三条都打印「✅ … 已登记 · 0 bytes / 0 lines」，汇总「新登记 3 / 3」，rc=0，台账三条 bytes=0；第二次 `cmd_sync` 零次抓取，三条都是「⏭️ 已登记且 URL 一致，跳过（幂等）」，汇总「无待登记条目（台账已齐）」，rc=0。
+
+**根因**：`cmd_sync` 与 `cmd_fetch` 把「HTTP 请求成功」当成「取到了内容」，抓取成功即无条件登记，不看字节数（[source_ledger.py:314-330](../../scripts/source_ledger.py)、同文件 128-149 行）；幂等判据只看 URL 相同（同文件 295-297 行），空条目于是被永久跳过。
+
+**定性**：非阻断改进 · T2（排队待处理；台账只存指纹不供内容，repo 类条目的事后 `verify` 仍会报指纹失配，site 类只 WARN；直接的后果是 `sync` 的 ✅ 与「台账已齐」是假绿）。
+
+**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R3）。候选方向：空体不登记并逐条点名，参照本仓 edge 路径「空音频拒收」的先例；audit 与 verify 对 bytes 为 0 的既有条目点名；`tests/test_source_ledger.py` 的 `fake_http` 补空体负例。
+
+**后续防范**：把外部取回的结果登记为「已拿到」之前先验非空；幂等跳过的前提是上一次真的取到了内容。
+
+**同类问题影响**：`cmd_fetch` 同形；HTTP 200 的空壳页比空体更难判，修复时一并评估判据。
