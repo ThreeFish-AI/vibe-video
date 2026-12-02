@@ -79,7 +79,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- **评测量具记分节写死计数口径**（I-115，PR [#94](https://github.com/ThreeFish-AI/vibe-video/pull/94)）：[evals/README.md](evals/README.md) 给改动表合规、计划外改动、每百句误报、人判抽样写死计数单位与缺项怎么计，植入查全率的分母写明含幕级缺陷；[PROTOCOL.md](evals/PROTOCOL.md) 把复述研究文档的参数改成指针，Fixture 表删去「端点」列。背景见 [台账](docs/.agents/issue.md)。
+- **评测量具记分节写死计数口径**（I-115，PR [#94](https://github.com/ThreeFish-AI/vibe-video/pull/94)）：[evals/README.md](evals/README.md) 给改动表合规、计划外改动、每百句误报、人判抽样写死计数单位与缺项怎么计，植入查全率的分母写明含幕级缺陷；[PROTOCOL.md](evals/PROTOCOL.md) 把复述研究文档的参数改成指针，Fixture 表删去「端点」列。盲评主端点成立、护栏场景按预登记规则不过，经维护者人工接受后提交。背景见 [台账](docs/.agents/issue.md)。
 - **「落定同步带」补可核对的达标带与定锚做法**（I-101，PR [#88](https://github.com/ThreeFish-AI/vibe-video/pull/88)）：[导演手艺 §5.1](references/DIRECTING-CRAFT.md) 给「落定同步带」补口径与达标带（到位帧落在关键词起音前 3 帧到结束后 6 帧之间，30 fps；抽帧加听感核对，不是机器门），「启动提前量」改成与达标带一致的说法，新增「定锚」（拿不到实测词窗时按句内字数比例估关键词时刻），[06](references/06-storyboard.md) 的复述同步；[研究文档](docs/research/directing-craft.md) 新增实测基线一节。背景见 [台账](docs/.agents/issue.md)。
 - **RSI.md 第九节第 5 条挂执法指针**（I-106，PR [#86](https://github.com/ThreeFish-AI/vibe-video/pull/86)）：[RSI.md](RSI.md) 第九节第 5 条（timing.json 时序 SSOT）句末追加执法括注，指向 [tests/test_timing_constants_scan.py](tests/test_timing_constants_scan.py) 的扫描测试与接线测试，判由原句不动；至此第九节已有执法测试的不变量都挂上了指针，新挂的两个测试名由 I-099 的存在性护栏守住。盲评回放 3/3 席通过。背景见 [台账](docs/.agents/issue.md)。
 - **RSI.md 不变量索引回填执法测试指针**（I-097，PR [#82](https://github.com/ThreeFish-AI/vibe-video/pull/82)）：[RSI.md](RSI.md) 第九节第 3、4、6、7、9、12、14 条句末追加能解析到在位测试的「执法：」指针（判由不动，第 2、5、13 条保持原样）；第二节补统一协议分级表与 G2 盲评回放定义的指针。盲评落死区，按预登记软指标申报豁免，经维护者裁决后以 Draft 提交。背景见 [台账](docs/.agents/issue.md)。
