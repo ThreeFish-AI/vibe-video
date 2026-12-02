@@ -482,7 +482,7 @@ def test_opening_hook_discipline_cross_docs_consistency():
 
 
 def test_spec_fact_corrections_stay_corrected():
-    """规格事实订正的回归锚（I-094）：四种失败形态不得回退。
+    """规格事实订正的回归锚（I-094、I-116）：六种失败形态不得回退。
 
     I-094 订正的是把经验规则、未实现的能力或混排口径写成事实的表述，此处钉住其中四种
     失败形态：02 把开篇秒数写成实证（「决定完播率」，现按经验规则表述，另设正锚
@@ -494,7 +494,7 @@ def test_spec_fact_corrections_stay_corrected():
     I-116 追加第五种：研究文档 opus5 §五 的 cue 路线输入把词级时间戳写成 TTS manifest
     的既有能力（manifest 现只有句级 durationSec）；现钉旧串不回退、新表述含
     「词级时间戳须先落地」（拦只删不标）。
-    I-116 另订正 10 规格一处：终渲中断残留的描述停在旧版渲染器直写终名的口径；现钉
+    I-116 追加第六种：10 规格把终渲中断残留写成旧版渲染器直写终名的口径；现钉
     旧句不回退、新表述含「终名要么不存在、要么仍是上一版完整成片」。
     """
     refs = SKILL_ROOT / "references"
