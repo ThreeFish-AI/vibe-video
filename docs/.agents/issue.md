@@ -1953,8 +1953,8 @@
 
 **定性**：非阻断改进 · T2（规格增补；量取工具进骨架属新增可执行代码并触碰 frozen skeleton，留作后续条目）。
 
-**处理方式**：PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)（Draft，分支 `ThreeFish-AI/rsi-128-voiced-span-landing-source`，squash 前的分支 commit 依次 5079085 → f82c4eb）。§5.1「定锚」后新增两条：「定锚取值」（逐句 mp3 上句级 silencedetect、只取贴首尾的两段静音、量不出按 mp3 端点取、噪声句以抽帧加听感核对）与「定锚取值的存放与重测」（数落本集 `video/src/design/` 数据文件，不写回 manifest、不进骨架；换 mp3 或音频后处理之后必须重测）；[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针。阈值数值不写进手册（ISSUE-179：方法论入册、实测数字不入册），沿用 SERIES-INTRO「三阈值一致口径」。
+**处理方式**：PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)（分支 `ThreeFish-AI/rsi-128-voiced-span-landing-source`，squash 前的分支 commit 依次 5079085 → f82c4eb → 6f976ee → b33b708，其后的审阅追加 commit 见 PR 页回执）。§5.1「定锚」后新增两条：「定锚取值」（逐句 mp3 上句级 silencedetect、只取贴首尾的两段静音、量不出按 mp3 端点取、噪声句以抽帧加听感核对）与「定锚取值的存放与重测」（数落本集 `video/src/design/` 数据文件，不写回 manifest、不进骨架；换 mp3 或音频后处理之后必须重测）；[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针。阈值数值不写进手册（ISSUE-179：方法论入册、实测数字不入册），沿用 SERIES-INTRO「三阈值一致口径」。
 
 **后续防范**：给判据补口径时（I-101 形态），同批检查口径依赖的量有没有取值来源；「方法入册、数字不入册」同样适用于量取方法引用的阈值。
 
-**同类问题影响**：06 第 87 行与 SERIES-INTRO 词级锚的读者同样受益；06 不必改（已链接 §5.1）。盲评未完成，收益证明记「未跑」，Draft PR 待补跑后转正。
+**同类问题影响**：06 第 87 行与 SERIES-INTRO 词级锚的读者同样受益；06 不必改（已链接 §5.1）。盲评已补跑，G2 记 ✅（带披露），回执与披露项见 PR #101 的核验回执表，披露项交人工 merge 裁决。
