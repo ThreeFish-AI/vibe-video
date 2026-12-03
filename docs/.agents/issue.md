@@ -136,6 +136,7 @@
 | I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
 
 | I-130 | deliver 归档带出 captions 字幕三件套 | ✅ 已完成 | 2026-12-03 | [详情](#I-130) |
+| I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | 🔄 进行中 | — | [详情](#I-144) |
 
 ---
 
@@ -2023,3 +2024,18 @@
 **后续防范**：给「交付/导出」类机制位扩交付物清单时，检查全部上游生产者（此处 captions.py）的产物是否都有承接；新增生产者时反向检查消费者清单，两侧都核对才不再漏。
 
 **同类问题影响**：整集音轨归档（backlog 同主题候选「deliver vN_audio + audio-restore」）是相邻缺面，机制位不同（音轨目录 vs 外挂字幕文件），本条修复不覆盖也不冲突；[PIPELINE.md 交付归档节](../../references/PIPELINE.md)与 [10-final-render.md 交付件清单](../../references/10-final-render.md)的 deliver 形态描述仍写 mp4 单件，references/PIPELINE.md（4 处）与 10-final-render.md（3 处）的交付形态描述已随本分支同步（授权例外 commit f713f1b）
+
+<a id="I-144"></a>
+## I-144：后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示
+
+**表因**：（2026-12-03，制片交付的运行时证据，已脱敏）`tts` 复跑或换 worktree 后，tts-store 的 1.0× raw take 被 store_restore 恢复进 `video/public/audio`，整集配音节奏回退到未提速状态；`tts` 与 `--plan` 对此零告警（缓存回收是 tts 语义内的正常路径），skill 侧无任何提速后处理能力（`git grep narrationTempo origin/main` 与全历史 `git log -S narrationTempo` 双零命中）。
+
+**根因**：整集提速（narrationTempo）在内容工作区一直以本地脚本承载，从未收编进 skill 仓：速率字段读取、变速工具、恢复现场提示三面都缺位。
+
+**定性**：能力缺位（全新能力面，非回退）· T3（新增可执行脚本，按统一协议 G4a 显式标注；timing.json 新增可选键 `narrationTempo` 不改既有消费面——RSI.md 第九节不变量 5 的读取面扩展，TS/Python 双语共读语义不变）。
+
+**处理方式**：分支 `ThreeFish-AI/rsi-144-tempo-uplift-chain`（PR 待建，Draft）。① 新增 [tempo_audio.py](../../scripts/tempo_audio.py)：速率 SSOT＝timing.json 的 `narrationTempo`（缺省 1.0）、源恒为 tts-store 的 raw take（store 原语与时长读数经 [tts.py](../../scripts/tts.py) 的 vibe-tts 再导出复用，不另拷副本——不变量 16 口径）、atempo 保音高、回写 manifest `durationSec`、`--check` 可作渲染前门；② [tts.py](../../scripts/tts.py) 两处 store 恢复分支（逐句/块）加 stderr 提示（不改行为——工作区实践中守门由 `--check` 承担，不引入 narrationTempo 守门硬失败）；③ [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程节加整集提速段（避开并行批触碰的完成门清单段）；④ [tests/test_tempo_audio.py](../../tests/test_tempo_audio.py) 新增 18 例：stretch/duration 接缝注入 + 占位字节 fixture（同 test_tts_store 先例，不依赖真 mp3/ffmpeg/tts-store），恢复提示用源码扫描钉在场（基线 tts.py 上即红）。
+
+**后续防范**：给「缓存恢复」类机制扩产物的衍生属性（如变速）时，恢复路径必须在运行现场提示衍生属性会回退，并配一个独立的渲染前核验门承接守门；工作区工具收编入仓时，先核对它依赖的机制原语是否已有 SSOT，收编版一律改经既有再导出面复用。
+
+**同类问题影响**：edge 引擎产物在合成时已带 `--rate` 加速、不经本脚本，不受影响；en 独立 manifest（`audio/en/`）暂未接提速脚本，双语集 en 轨提速需求出现时另立条目；[PIPELINE.md](../../references/PIPELINE.md) §三 脚本表未登记 tempo_audio，属本条扩圈外登记，待主 Agent 裁量是否补登记。
