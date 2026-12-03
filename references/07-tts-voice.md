@@ -47,7 +47,7 @@
 3. 该集 pipeline.toml `[tts]`：`engine = "indextts"` + 填 `ref` / `ref_sha1`（模板已注释预置，style 锚点已在）；首次上 story 且无 `script/narration.cues.toml` → 按 [references/03](./03-narration.md) 台本规约补写并 `build`；**全片时长实测偏离硬窗时加 `duration_factor` 语速校准**（0.5–2.0，编排入口自动透传；显式值进缓存摘要——改值＝整集重配，故首配即定值，勿事后单独调整；字段表见 [PIPELINE.md](PIPELINE.md)）；
 4. `pipeline.py tts --plan` 对账 → `pipeline.py tts --allow-voice-switch --final-voice`（幂等长跑，断点续跑/自愈见「调用形态」）；
 5. 下游全量重推：`render` → `qa`（全场景 + 尾幕——时间轴位移必须重抽帧）→ `check`（实测门自动恢复执法）→（archify 集加 `check_archify.py`）→ `captions` → `render --final`；`deliver` 仍显式执行；
-6. 完成后按 [VOICE-CLONING §5.4](VOICE-CLONING.md) 跑句尾英文词 take 验收；不合格句在台本写 `[take] <句id> = 1`（再不合格递增）重跑（命令照带 `--final-voice`），`--plan` 应只显示该块待合成。story 档另按 [VOICE-CLONING §4.5](VOICE-CLONING.md) 跑块切分完整性验收：切出句数对不等于句界对，`--plan` 与 `blockSplit` 都不报串句；串句块先换 take，反复切错的句在台本改作单句块（写法与代价见该节）。
+6. 完成后按 [VOICE-CLONING §5.4](VOICE-CLONING.md) 跑句尾英文词 take 验收；不合格句在台本写 `[take] <句id> = 1`（再不合格递增）重跑（命令照带 `--final-voice`），`--plan` 应只显示该块待合成。story 档另按 [VOICE-CLONING §4.5](VOICE-CLONING.md) 跑块切分完整性验收：切出句数对不等于句界对，`--plan` 与 `blockSplit` 都不报串句；串句块先换 take，反复切错的句在台本改作单句块（写法与代价见该节）。 改台本或改稿后**先 `build` 再重跑 `tts`**：`tts` 入口（含 `--plan`）发现 narration.json 比逐字稿或台本旧会直接拒绝、点名已更新的输入，不会拿旧台本排期或合成（判据与 `status` 的 ③ 行同源）；新 clone 或新 worktree 的检出顺序会让 narration.md 略新于 narration.json，同样先 `build` 一次（本地秒级）。
 
 **延续条款（I-040）**：同一次显式要求任务内的延续操作——take 验收补块、断点续跑（`tts_resume`）、改稿后增量重配（store 按 digest 兜底、只重录变更块）、幂等 no-op 重跑——命令照带 `--final-voice`（审计留痕），**无需新的显式要求**。跨会话恢复（换 worktree / 换机重建）以 `tts --plan` 对账划界：**零待合成**（tts-store 完好、纯缓存回收）属恢复操作，照带 `--final-voice` 即可；**有待合成**（store 丢失即整集重合成）与一切整集重配 / 换风格 / 换样本＝**新的一次**人工显式要求（灾备流程见 [references/10](./10-final-render.md)）。
 
