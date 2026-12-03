@@ -273,7 +273,7 @@ uv run --no-project $T/scripts/source_ledger.py --project $P fetch --name ua-gra
 
 ## 八、验收
 
-- 抽 10 条断言回溯 gl-notes 命中；数字断言穿透原始信源全中；活源台账 `verify` FAIL 0；核心机制的具体走查实例与破坏性反例已在 `gl-notes.md` 完整保留供下游切镜。
+- 抽 10 条断言回溯 gl-notes 命中；数字断言穿透原始信源全中；活源台账 `verify` FAIL 0（只覆盖 `research/sources.toml` 清单内的条目，本集用了需登录的信源时验收单按「需登录的信源」一节另列一条人工复核，登记行落 `gl-notes.md` 头部、不另开 source-notes）；核心机制的具体走查实例与破坏性反例已在 `gl-notes.md` 完整保留供下游切镜。
 
 ---
 
@@ -310,4 +310,4 @@ uv run --no-project $T/scripts/source_ledger.py --project $P fetch --name ua-gra
    记明「原文不可归档」的理由。
 5. 验收追加：`audit` 离线零报警 + `verify` FAIL 0 之外，地图本身的形状由
    `tests/test_source_map.py` 执法（pin 覆盖、slug 唯一、派生名全局不撞等）；
-   建了归档的集另核 `source-archive/{LICENSE,README.md}` 二者齐备。
+   建了归档的集另核 `source-archive/{LICENSE,README.md}` 二者齐备。`verify` FAIL 0 只覆盖 `research/sources.toml` 清单内的条目，本集用了需登录的信源时验收单按「需登录的信源」一节另列一条人工复核。
