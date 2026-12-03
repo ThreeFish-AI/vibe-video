@@ -2018,7 +2018,7 @@
 
 **定性**：模板缺位——deliver 归档契约缺字幕面 · T1（错误修正，SKILL.md 零改动）。
 
-**处理方式**：PR [#103](https://github.com/ThreeFish-AI/vibe-video/pull/103)（分支 `ThreeFish-AI/rsi-130-deliver-captions-archive`）。[deliver.py](../../scripts/deliver.py) 在成片落位后按同一版本号同名带出字幕（`<集标题> vN[.en].srt/.vtt`）：源路径派生自 langs.captions（`out/captions[.en].srt/.vtt` 命名 SSOT，不造第二套实现）、原子落位抽成 `atomic_copy` 与成片同机制；字幕缺失打印带修复路径的提示不阻塞成片交付；升号后的字幕目的地占名拒绝覆写（dry-run 即拦，与成片守卫同一原则）；同字节跳过分支补带缺失字幕（首投时字幕尚未产出、后补 captions 的集重投即补齐、成片不升号），已在档视为同版本快照不重写——字幕更新随成片下一版本进档。[tests/test_deliver_captions.py](../../tests/test_deliver_captions.py) 新增 13 条回归测试。
+**处理方式**：PR [#103](https://github.com/ThreeFish-AI/vibe-video/pull/103)（分支 `ThreeFish-AI/rsi-130-deliver-captions-archive`）。[deliver.py](../../scripts/deliver.py) 在成片落位后按同一版本号同名带出字幕（`<集标题> vN[.en].srt/.vtt`）：源路径派生自 langs.captions（`out/captions[.en].srt/.vtt` 命名 SSOT，不造第二套实现）、原子落位抽成 `atomic_copy` 与成片同机制；字幕缺失打印带修复路径的提示不阻塞成片交付；升号后的字幕目的地占名拒绝覆写（dry-run 即拦，与成片守卫同一原则）；同字节跳过分支补带缺失字幕（首投时字幕尚未产出、后补 captions 的集重投即补齐、成片不升号），已在档视为同版本快照不重写——字幕更新随成片下一版本进档。[tests/test_deliver_captions.py](../../tests/test_deliver_captions.py) 新增 14 条回归测试。
 
 **后续防范**：给「交付/导出」类机制位扩交付物清单时，检查全部上游生产者（此处 captions.py）的产物是否都有承接；新增生产者时反向检查消费者清单，两侧都核对才不再漏。
 
