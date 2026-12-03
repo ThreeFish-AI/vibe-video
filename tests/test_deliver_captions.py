@@ -259,6 +259,24 @@ def test_identical_rerun_with_captions_in_archive_no_rewrite(tmp_path: Path):
     assert arc_srt.stat().st_mtime_ns == st.st_mtime_ns  # 未重写
 
 
+def test_dry_run_identical_rerun_plans_backfill_writes_nothing(tmp_path: Path):
+    """dry-run + 同字节重投 + 后补字幕：只打补档计划行、归档零写入——
+    --dry-run「不写入」契约不因跳过分支豁免（变异锚点：删 dry-run 分支本测试必红）。"""
+    ws = build_ws(tmp_path, captions=False)
+    root = tmp_path / "dv"
+    assert run_deliver(ws, "--root", str(root)).returncode == 0
+    out = ws / "episodes" / SLUG / "out"
+    (out / "captions.srt").write_bytes(b"srt-late")
+    (out / "captions.vtt").write_bytes(b"vtt-late")
+    before = {str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*")}
+    r = run_deliver(ws, "--root", str(root), "--dry-run")
+    assert r.returncode == 0, out_text(r)
+    assert "跳过" in r.stdout  # 成片同字节不升号
+    assert f"字幕 → {TITLE} v1.srt" in r.stdout  # 补档只打计划
+    assert f"字幕 → {TITLE} v1.vtt" in r.stdout
+    assert {str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*")} == before
+
+
 # ---------------- 字幕写入失败的涟漪面 ----------------
 
 
