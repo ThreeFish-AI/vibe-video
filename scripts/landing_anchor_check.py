@@ -10,7 +10,8 @@
         --workspace <集目录> --anchors <对照.json> [--model medium] [--language zh] [--json out.json]
 
 对照文件是非空 JSON 数组，每项 {"id": "p0-01", "kw": "答对", "r": 0.54}；r 值须与场景代码
-word(id, r) 同步手抄（script/storyboard.md §6「句级落点」）。发声区间读
+word(id, r) 同步手抄（r 为句内落定时点比例，口径见 references/DIRECTING-CRAFT.md §5.1
+「词级落点核对」）。发声区间读
 <集目录>/video/src/design/voiced.json（{"<句id>": {"voiceStart": s, "voiceEnd": e}}，§5.1
 「定锚取值」量出），逐句 mp3 在 <集目录>/video/public/audio/<句id>.mp3。
 
