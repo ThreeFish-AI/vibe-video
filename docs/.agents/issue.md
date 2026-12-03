@@ -2034,7 +2034,7 @@
 
 **定性**：模板缺位——词级落点核对无工具与口径承载 · T3（新增可执行脚本，G4a 显式标注，Draft 提交）。
 
-**处理方式**：分支 `ThreeFish-AI/rsi-143-landing-anchor-check-tool`（PR 待建，编号回填）。收编工作区实测可用脚本为 [scripts/landing_anchor_check.py](../../scripts/landing_anchor_check.py)：锚点表改 `--anchors` 对照文件传入（r 值与场景代码 word(id, r) 同步手抄）、去对具体工程的硬编码、whisper/librosa/torch/pypinyin 依赖写模块 docstring 的 uv `--with` 用法（不进 pyproject，[RSI 不变量 14](../../RSI.md)）；§5.1「定锚取值的存放与重测」后追加「词级落点核对」新条（whisper 词级时间戳、拼音匹配、0.25s 阈值、重配音后必跑，触发条件引用既有条不复制），[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针；新增 [tests/test_landing_anchor_check.py](../../tests/test_landing_anchor_check.py)（拼音单位化、全词与首两单位匹配容错、偏差表输出，合成转写与拼音映射注入，不加载真实模型，machine_checks 的 `--with` 清单零变化）。
+**处理方式**：分支 `ThreeFish-AI/rsi-143-landing-anchor-check-tool`（PR [#104](https://github.com/ThreeFish-AI/vibe-video/pull/104)）。收编工作区实测可用脚本为 [scripts/landing_anchor_check.py](../../scripts/landing_anchor_check.py)：锚点表改 `--anchors` 对照文件传入（r 值与场景代码 word(id, r) 同步手抄）、去对具体工程的硬编码、whisper/librosa/torch/pypinyin 依赖写模块 docstring 的 uv `--with` 用法（不进 pyproject，[RSI 不变量 14](../../RSI.md)）；§5.1「定锚取值的存放与重测」后追加「词级落点核对」新条（whisper 词级时间戳、拼音匹配、0.25s 阈值、重配音后必跑，触发条件引用既有条不复制），[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针；新增 [tests/test_landing_anchor_check.py](../../tests/test_landing_anchor_check.py)（拼音单位化、全词与首两单位匹配容错、偏差表输出，合成转写与拼音映射注入，不加载真实模型，machine_checks 的 `--with` 清单零变化）。
 
 **后续防范**：会话中验证有效的临时核对脚本随条目收编入仓，不留「只在工作区」的实践资产；量取工具与核对工具成对考虑（I-128 量、本条核对，重测触发条件同源）。
 
