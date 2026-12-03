@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""交付归档（deliver）——把 out/final.mp4 复制进「系列子目录 + 标题 vN」的统一归档根。
+"""交付归档（deliver）——把 out/final.mp4 连同 out/captions*.srt/.vtt 复制进「系列子目录 + 标题 vN」的统一归档根。
 
 ## 为什么需要它
 
@@ -8,7 +8,10 @@
 
     <root>/<系列 id>/<集标题> v<N>.mp4
 
-归档：系列 id 与集标题的唯一事实源是 $W/series.json（发布顺序 SSOT，此处
+归档；out/ 下 captions.py 已产出的外挂字幕（out/captions[.en].srt/.vtt）按
+同名带出——归档目录成片与字幕三件套同版本号并存（同名不同扩展名），B 站/
+YouTube 上传不必回 out/ 补捞；字幕缺失只提示修复路径，不阻塞成片交付。
+系列 id 与集标题的唯一事实源是 $W/series.json（发布顺序 SSOT，此处
 不新增任何配置副本）；版本号 N 实时扫描目标目录取既有最大号 +1——与
 cmd_status 同哲学：零状态文件，目录内容即事实源。文件名是 series.json
 title 的确定性派生：改题后新题另起 v1、旧版本文件原样保留，不做反向映射。
@@ -32,7 +35,10 @@ tests/test_config.py::test_machine_property_never_in_toml）——~/Documents/vi
     Python 目录扫描大小写敏感——标题仅大小写变化会误判首投，在 OS 层静默
     覆写已交付版本。命中即大声退出点名既有文件。
   - 原子落位：copy2 → <dest>.part → os.replace；异常清理 .part，不残留
-    「看似合法版本」的半写文件。
+    「看似合法版本」的半写文件（成片与字幕同一机制）。
+  - 字幕随版带出：out/captions[.en].srt/.vtt 存在才拷、目的地已存在不覆写；
+    同字节跳过分支下归档字幕视为在档不动（已在档的补缺档形态除外）——
+    字幕更新随成片下一版本进档，版本快照语义与成片一致。
 
 用法：
   uv run --no-project $T/scripts/deliver.py --project $P [--lang zh|en]
@@ -83,6 +89,72 @@ def scan_versions(names: list[str], title: str, sfx: str = "") -> list[tuple[int
     """
     pat = re.compile(re.escape(title) + r" v(\d+)" + re.escape(sfx) + r"\.mp4")
     return sorted((int(m.group(1)), n) for n in names if (m := pat.fullmatch(n)))
+
+
+#: captions.py 的外挂字幕格式集（与 captions.py --fmt 词表一致，随成片版本带出）。
+CAPTION_FMTS = ("srt", "vtt")
+
+
+def caption_sidecars(
+    project: Path, lang: str, dest_mp4: Path
+) -> tuple[list[tuple[Path, Path]], list[str]]:
+    """→ (字幕带出清单 [(源, 目的地)], 缺失 fmt 列表)。
+
+    源路径唯一派生自 langs.captions（out/captions[.en].srt/.vtt 的命名 SSOT，
+    不造第二套）；归档名随成片版本（<标题> vN[.en].srt/.vtt）——stem 只去
+    .mp4 尾段，标题自带点号不受影响，与既有归档「三件套同名不同扩展名」
+    前例对齐。缺失不阻塞成片交付，fmt 原样上报由调用方提示。
+    """
+    delivered: list[tuple[Path, Path]] = []
+    missing: list[str] = []
+    for fmt in CAPTION_FMTS:
+        src = langs.captions(project, lang, fmt)
+        if src.is_file():
+            delivered.append((src, dest_mp4.with_name(dest_mp4.stem + f".{fmt}")))
+        else:
+            missing.append(fmt)
+    return delivered, missing
+
+
+def missing_captions_hint(missing: list[str], sfx: str, lang: str) -> None:
+    """缺失字幕逐一提示修复路径（WARN 不阻塞：成片本身可交付）。"""
+    for fmt in missing:
+        print(
+            f"   ⚠️  out/captions{sfx}.{fmt} 不存在——先跑 pipeline.py captions"
+            f" --lang {lang} 再补跑本命令即可带出；本次归档仅成片"
+        )
+
+
+def archive_captions(plan: list[tuple[Path, Path]]) -> None:
+    """补档形态（同字节跳过分支）：已在档视为同版本快照不动，缺档原子带出。
+
+    写入失败大声退出（.part 已清理）；SystemExit 不被调用方的 except OSError
+    捕获，sha1 比对的外层守卫语义不受影响。
+    """
+    for src, dcap in plan:
+        if dcap.exists():
+            print(f"   字幕已在档，跳过（{dcap.name}）")
+            continue
+        try:
+            atomic_copy(src, dcap)
+        except OSError as e:
+            sys.exit(f"字幕写入失败: {e}\n  源 {src} → 目的 {dcap}")
+        print(f"   字幕已带出 {dcap.name}（copy2 保留源 mtime）")
+
+
+def atomic_copy(src: Path, dest: Path) -> None:
+    """copy2 → <dest>.part → os.replace 原子落位（成片与字幕同一机制）；
+    失败清理 .part 后原样抛出，报错文案归调用方。"""
+    part = dest.with_name(dest.name + ".part")
+    try:
+        shutil.copy2(src, part)
+        os.replace(part, dest)
+    except OSError:
+        try:
+            part.unlink(missing_ok=True)
+        except OSError:
+            pass  # 清理自身失败不把异常带出（写入未发生时本就无可清）
+        raise
 
 
 def sha1_of(p: Path) -> str:
@@ -218,7 +290,7 @@ def warn_if_inside_workspace(root: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(
         description="交付归档：out/final[.en].mp4 → <根>/<系列id>/<集标题> vN[.en].mp4"
-        "（版本号按语言独立自增）"
+        "（版本号按语言独立自增；out/captions[.en].srt/.vtt 存在即同名带出）"
     )
     ap.add_argument("--project", required=True, help="分集工程根（含 out/final.mp4）")
     ap.add_argument(
@@ -266,6 +338,12 @@ def main() -> int:
     try:
         if versions and sha1_of(dest_dir / versions[-1][1]) == sha1_of(src_mp4):
             print(f">> 与最新版本字节一致，跳过（{versions[-1][1]}）——内容变化才会升号")
+            # 跳过不豁免字幕补档：首投时字幕尚未产出、后补 captions 的集在此补齐
+            s_plan, s_missing = caption_sidecars(
+                project, args.lang, dest_dir / versions[-1][1]
+            )
+            archive_captions(s_plan)
+            missing_captions_hint(s_missing, sfx, args.lang)
             return 0
     except OSError as e:  # 并发删除/无读权限：比对不了就大声退出，不裸栈
         sys.exit(f"版本比对读取失败: {e}")
@@ -290,26 +368,41 @@ def main() -> int:
             "  —— 大小写不敏感文件系统上的扫描漏网（标题仅大小写变化）；"
             "请先手动处理既有文件。"
         )
+    # 字幕目的地同款覆写守卫：升号后的新版本号不应有既存字幕，dry-run 即拦
+    # （「计划必须真实可落地」与成片守卫同一原则）。
+    cap_plan, cap_missing = caption_sidecars(project, args.lang, dest)
+    for _, dcap in cap_plan:
+        if dcap.exists():
+            sys.exit(
+                f"字幕目的地已存在，拒绝覆写: {dcap}\n"
+                "  —— 升号后的新版本号不应有既存字幕；请先手动处理既有文件。"
+            )
 
     print(f">> deliver{' [dry-run]' if args.dry_run else ''}  {src_mp4}")
     print(f"   系列 {series.get('id')!r} · 标题 {ep['title']!r} · 根来源 {via}")
     print(f"   → {dest}（v{nxt}；目录内既有 {len(versions)} 版）")
+    for _, dcap in cap_plan:
+        print(f"   字幕 → {dcap.name}")
+    missing_captions_hint(cap_missing, sfx, args.lang)
     if args.dry_run:
         return 0
 
-    part = dest.with_name(dest.name + ".part")
     try:
         dest_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src_mp4, part)
-        os.replace(part, dest)
+        atomic_copy(src_mp4, dest)
     except OSError as e:
-        try:
-            part.unlink(missing_ok=True)
-        except OSError:
-            pass  # 清理自身失败不把异常带出（ENAMETOOLONG 时 copy2 未写字节，本就无可清）
         sys.exit(
-            f"交付写入失败（已清理 {part.name}）: {e}\n  源 {src_mp4} → 目的 {dest}"
+            f"交付写入失败（.part 已清理）: {e}\n  源 {src_mp4} → 目的 {dest}"
         )
+    for csrc, cdest in cap_plan:  # 成片在档后才带字幕：失败时已交付面明确
+        try:
+            atomic_copy(csrc, cdest)
+        except OSError as e:
+            sys.exit(
+                f"字幕写入失败（成片已交付 {dest.name}）: {e}\n"
+                f"  源 {csrc} → 目的 {cdest}"
+            )
+        print(f"   字幕已带出 {cdest.name}（copy2 保留源 mtime）")
     print(f">> 已交付 {dest}（v{nxt}；copy2 保留源 mtime）")
     return 0
 

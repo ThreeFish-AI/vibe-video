@@ -132,6 +132,7 @@
 | I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
 | I-126 | tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据 | ✅ 已完成 | 2026-12-03 | [详情](#I-126) |
 | I-127 | story 块切分完整性验收与串句块的处置成文 | ✅ 已完成 | 2026-12-03 | [详情](#I-127) |
+| I-130 | deliver 归档带出 captions 字幕三件套 | 🔄 进行中 | — | [详情](#I-130) |
 
 ---
 
@@ -1974,3 +1975,18 @@
 **后续防范**：机器门只校验数量（切出句数 = 句数）时，规格要回答「数量对但内容错」的形态怎么验；给一条验收协议扩面时，检查它漏掉的兄弟缺陷形态。
 
 **同类问题影响**：逐句兜底路径没有句界、不受影响；edge 逐句合成没有块切分、不受影响。收益证明（盲评回放）已补跑完成，G2 记 ✅ 并带披露，披露项见 PR 正文核验回执。
+
+<a id="I-130"></a>
+## I-130：deliver 归档带出 captions 字幕三件套
+
+**表因**：（2026-12-03，一次交付的运行时证据，已脱敏）工程 out/ 同时有 final.mp4 与 captions.srt/.vtt 时跑 deliver，归档目录只出现 mp4；既有归档目录的历史版本均为 mp4+srt+vtt 三件套并存（同名不同扩展名），本次交付须按同名手工拷入两份字幕才对齐前例。
+
+**根因**：[deliver.py](../../scripts/deliver.py) 自引入（ffa6bd2，PR #5）只实现了 mp4 单文件归档——`git log -S captions -- scripts/deliver.py` 全史零命中，captions.py 产出的 `out/captions[.en].srt/.vtt`（B 站/YouTube 上传件）从未进归档契约；双语化（I-004，PR #13）补齐字幕双语形态时同样只落在 captions 侧，deliver 的交付件清单没有随之扩面。
+
+**定性**：模板缺位——deliver 归档契约缺字幕面 · T1（错误修正，SKILL.md 零改动）。
+
+**处理方式**：分支 `ThreeFish-AI/rsi-130-deliver-captions-archive`。[deliver.py](../../scripts/deliver.py) 在成片落位后按同一版本号同名带出字幕（`<集标题> vN[.en].srt/.vtt`）：源路径派生自 langs.captions（`out/captions[.en].srt/.vtt` 命名 SSOT，不造第二套实现）、原子落位抽成 `atomic_copy` 与成片同机制；字幕缺失打印带修复路径的提示不阻塞成片交付；升号后的字幕目的地占名拒绝覆写（dry-run 即拦，与成片守卫同一原则）；同字节跳过分支补带缺失字幕（首投时字幕尚未产出、后补 captions 的集重投即补齐、成片不升号），已在档视为同版本快照不重写——字幕更新随成片下一版本进档。[tests/test_deliver_captions.py](../../tests/test_deliver_captions.py) 新增 13 条回归测试。
+
+**后续防范**：给「交付/导出」类机制位扩交付物清单时，检查全部上游生产者（此处 captions.py）的产物是否都有承接；新增生产者时反向检查消费者清单，两侧都核对才不再漏。
+
+**同类问题影响**：整集音轨归档（backlog 同主题候选「deliver vN_audio + audio-restore」）是相邻缺面，机制位不同（音轨目录 vs 外挂字幕文件），本条修复不覆盖也不冲突；[PIPELINE.md 交付归档节](../../references/PIPELINE.md)与 [10-final-render.md 交付件清单](../../references/10-final-render.md)的 deliver 形态描述仍写 mp4 单件，文档面同步待评审决策（本次未扩圈）。
