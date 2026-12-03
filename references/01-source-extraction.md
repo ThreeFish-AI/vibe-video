@@ -103,6 +103,24 @@ uv run --no-project $T/scripts/source_ledger.py --project $P fetch --name s01-si
 uv run --no-project $T/scripts/source_ledger.py --project $P verify    # 交付前必跑
 ```
 
+### 需登录的信源（匿名抓不到时的降级路径）
+
+适用条件：信源要登录才能读（私有仓库里的文件、Issue、PR）。`source_ledger.py` 只有匿名通道（`http_get` 只带 User-Agent）：匿名请求得到 404 或 403 时 `fetch` 报「抓取失败」、以退出码 1 结束，条目写不进 `research/sources.toml`。所以这类信源进不了台账，取与验按下面三条走：取数用本机已登录的 `gh`（HTTP 客户端，不起浏览器，与上方三档通道纪律的 ① 同向）；非 GitHub 站点的登录墙不属于本节，仍按该纪律与 [PIPELINE.md §十「浏览器进程纪律」](./PIPELINE.md) 的 Tier 3 处理。
+
+1. **怎么取**：固定提交下的文件用 `gh api "repos/<owner>/<repo>/contents/<path>?ref=<commit sha>" -H "Accept: application/vnd.github.raw"` 取原始字节，`ref` 只写 commit sha、不写分支名（与 A 轨「不可变引用」是同一条纪律）；Issue 与 PR 用 `gh api repos/<owner>/<repo>/issues/<n>` 取 JSON（PR 的主体同用 issues 端点，评论另取 `issues/<n>/comments`）。快照落 `$P/research/login-sources/`，文件名带信源名；Issue 与 PR 落 `.json`，markdown 原文加 `.txt` 后缀（同 `source-archive/` 的做法，避免原文里的相对链接被 `check_series` 规则 5 判成死链）。出处登记在 `source-notes.md` 头部，逐条一行：信源名、URL 或端点、固定引用（文件写 commit sha；Issue 与 PR 是会变的活信源，写取数日期）、原始字节的 sha256 与取数日期。
+
+   ```bash
+   mkdir -p "$P/research/login-sources"
+   gh api "repos/<owner>/<repo>/contents/<path>?ref=<commit sha>" -H "Accept: application/vnd.github.raw" \
+       > "$P/research/login-sources/<name>.md.txt"
+   gh api repos/<owner>/<repo>/issues/<n> > "$P/research/login-sources/<name>.json"
+   shasum -a 256 "$P/research/login-sources/<name>.json"
+   ```
+
+2. **怎么验**：条件：本集用了这类信源，交付前必做。做法：按头部的登记重取一次，`shasum -a 256` 与登记值比对。坑位：文件类的 sha256 变了，说明登记的 `ref` 不是不可变引用（固定提交的内容按定义不变），多半是写成了分支名，改成 commit sha 重取，再回到笔记复核引自它的断言；Issue 与 PR 是活信源，sha256 变了不判失败（评论数、`updated_at`、状态都随时间变），改去 `source-notes.md` 核对引自它的结论是否仍成立，不成立的修正笔记并回到 ④ 复核。复核日期与结论追加在该条登记行末尾，作为交付验收那一条人工复核的凭据。
+
+3. **边界与坑位**：这类信源不进 `research/sources.toml`，而 `verify` 只重抓清单里已有的条目（清单为空时照样报「受检 0 · FAIL 0」、以退出码 0 结束），所以「七、验收」的 `verify` FAIL 0 不覆盖它们，验收单要另列一条人工复核（凭据见上条）。登录令牌与 Cookie 严禁写进清单、笔记或命令行：`gh api` 自动带 gh 自己的登录态，令牌只存在于那里；无 gh 或未登录时把该信源标「待用户提供」交回用户，不得为取证自行登录或索要、粘贴凭证（登录态只来自用户本人，同上方通道纪律 ③）。快照是要登录才可见的内容，而集目录会被单独取出交付（见「多章批量取证」第 4 条），默认不随交付外发；不能外发时只保留头部登记的指纹与出处，不落字节副本。
+
 ## 二、证据三级（B 型的核心发明，必须写进事实源头部）
 
 | 级 | 含义 | 口播允许的表述 |
@@ -188,7 +206,7 @@ uv run --no-project $T/scripts/source_ledger.py --project $P fetch --name ua-gra
 
 ## 七、验收
 
-- `source_ledger.py verify` FAIL 0（B 轨 WARN 需人工确认笔记仍成立）。
+- `source_ledger.py verify` FAIL 0（B 轨 WARN 需人工确认笔记仍成立）；本句只覆盖 `research/sources.toml` 清单内的条目，经「需登录的信源」一节取的信源不在清单内，本集用了这类信源时验收单另列一条人工复核：交付前按该节重取并比对 sha256，复核日期与结论记在 `source-notes.md` 头部该条登记行。
 - 抽 10 条断言回溯到事实源命中；其中至少 3 条是【三级】，逐条确认逐字稿里有归属句。
 - 分歧清单非空（真实项目几乎不可能零分歧；为空说明取证不够细）。
 - 所有数字都能在固定提交上复算，且口径已写明。

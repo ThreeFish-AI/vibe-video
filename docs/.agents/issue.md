@@ -133,6 +133,8 @@
 | I-126 | tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据 | ✅ 已完成 | 2026-12-03 | [详情](#I-126) |
 | I-127 | story 块切分完整性验收与串句块的处置成文 | ✅ 已完成 | 2026-12-03 | [详情](#I-127) |
 | I-128 | 定锚补「句首」与「句长」的取值来源 | ✅ 已完成 | 2026-12-03 | [详情](#I-128) |
+| I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
+
 | I-130 | deliver 归档带出 captions 字幕三件套 | 🔄 进行中 | — | [详情](#I-130) |
 
 ---
@@ -1991,6 +1993,21 @@
 **后续防范**：给判据补口径时（I-101 形态），同批检查口径依赖的量有没有取值来源；「方法入册、数字不入册」同样适用于量取方法引用的阈值。
 
 **同类问题影响**：06 第 87 行与 SERIES-INTRO 词级锚的读者同样受益；06 不必改（已链接 §5.1）。盲评已补跑，G2 记 ✅（带披露），回执与披露项见 PR #101 的核验回执表，披露项交人工 merge 裁决。
+<a id="I-129"></a>
+## I-129：需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明
+
+**表因**：（2026-12-02，取证阶段的运行时证据，已脱敏）[source_ledger.py](../../scripts/source_ledger.py) 的 `http_get` 只带 User-Agent（匿名通道，f418950 原设计边界）：信源要登录才能读时 `fetch` 得到 404/403、退出码 1，条目进不了 `research/sources.toml`，`verify` 也复核不到；对空清单跑 `verify` 照样报「受检 0 · FAIL 0」，验收空转。规格只有匿名 raw URL 的例子，没有降级路径。
+
+**根因**：匿名通道是模块文档写明的设计对象边界，不是疏漏；缺的是「需登录信源怎么办」的成文路径。
+
+**定性**：宿主能力不符且无降级路径 · T2（只改文档；给脚本加认证通道属功能改动（I-030 否决过给 `source_ledger` 扩 kind，取向相近），留作后续条目）。
+
+**处理方式**：PR [#102](https://github.com/ThreeFish-AI/vibe-video/pull/102)（分支 `ThreeFish-AI/rsi-129-source-ledger-private-fetch`，squash 前的分支 commit 依次 1eff7c0 → 8f328d6 → fb6599b → 33f2260）。[01-source-extraction.md](../../references/01-source-extraction.md) 新增「需登录的信源」小节：`gh api` 以 commit sha 取固定提交字节或取 Issue、PR 的 JSON，快照落 `research/login-sources/`，出处（URL、固定引用或取数日期、sha256）登记在 `source-notes.md` 头部；交付前重取比对，文件类漂移改钉 commit sha，Issue 与 PR 按活信源回笔记核对结论；令牌只在 gh 登录态、快照默认不随交付外发；「七、验收」首行追加覆盖面从句（verify FAIL 0 只覆盖清单内条目）。
+
+**后续防范**：一条「FAIL 0 即通过」的验收，要写明它的清单辖域；工具能力边界（只支持匿名）在规格里要有对应的降级路径。
+
+**同类问题影响**：C 型冻结快照与多章批量取证的 verify 语义不受影响；顺带发现 01「多章批量取证」第 3 条「台账已登记 raw_sha256 全指纹」与脚本只存前 16 位不符，本条未处理，待另立条目。收益证明（盲评）已补跑，结论与披露项见 PR 正文核验回执。
+
 <a id="I-130"></a>
 ## I-130：deliver 归档带出 captions 字幕三件套
 
@@ -2004,4 +2021,4 @@
 
 **后续防范**：给「交付/导出」类机制位扩交付物清单时，检查全部上游生产者（此处 captions.py）的产物是否都有承接；新增生产者时反向检查消费者清单，两侧都核对才不再漏。
 
-**同类问题影响**：整集音轨归档（backlog 同主题候选「deliver vN_audio + audio-restore」）是相邻缺面，机制位不同（音轨目录 vs 外挂字幕文件），本条修复不覆盖也不冲突；[PIPELINE.md 交付归档节](../../references/PIPELINE.md)与 [10-final-render.md 交付件清单](../../references/10-final-render.md)的 deliver 形态描述仍写 mp4 单件，文档面同步待评审决策（本次未扩圈）。
+**同类问题影响**：整集音轨归档（backlog 同主题候选「deliver vN_audio + audio-restore」）是相邻缺面，机制位不同（音轨目录 vs 外挂字幕文件），本条修复不覆盖也不冲突；[PIPELINE.md 交付归档节](../../references/PIPELINE.md)与 [10-final-render.md 交付件清单](../../references/10-final-render.md)的 deliver 形态描述仍写 mp4 单件，references/PIPELINE.md（4 处）与 10-final-render.md（3 处）的交付形态描述已随本分支同步（授权例外 commit f713f1b）
