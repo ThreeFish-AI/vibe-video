@@ -22,6 +22,8 @@ sub_argv 逐字转发、render/all 不串 deliver、doctor 分支与浏览器孤
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import shlex
 import subprocess
@@ -37,7 +39,12 @@ PIPELINE_PY = SCRIPTS / "pipeline.py"
 
 import paths  # noqa: E402 - conftest 已注入 scripts/
 
-from helpers import offline_doctor_project, timing_constants  # noqa: E402 - conftest 已注入 scripts/
+from helpers import (  # noqa: E402 - conftest 已注入 scripts/
+    ADDED_SENTENCE,
+    edit_narration,
+    offline_doctor_project,
+    timing_constants,
+)
 
 #: skill 根（paths.SKILL 的存在理由就是「不数层数」；此处若改回 parents[N]，
 #: SKILL.md 被软链/换安装位时这些断言会静默锚错树）
@@ -288,6 +295,10 @@ def test_all_never_forwards_final_voice(monkeypatch, tmp_path):
     commands: list[list[str]] = []
     monkeypatch.setattr(
         pipeline, "run", lambda cmd, cwd=None: commands.append(cmd) or 0
+    )
+    # pre-TTS 门走 run_capture（I-122 起读 stdout 的失败项）：补桩，否则真起子进程
+    monkeypatch.setattr(
+        pipeline, "run_capture", lambda cmd, cwd=None: (0, "{}"), raising=False
     )
     monkeypatch.setattr(pipeline, "cmd_build", lambda *a, **k: 0)
     monkeypatch.setattr(pipeline, "cmd_check", lambda *a, **k: 0)
@@ -576,6 +587,10 @@ def test_render_and_all_never_chain_deliver(monkeypatch, tmp_path):
     commands: list[list[str]] = []
     monkeypatch.setattr(
         pipeline, "run", lambda cmd, cwd=None: commands.append(cmd) or 0
+    )
+    # pre-TTS 门走 run_capture（I-122 起读 stdout 的失败项）：补桩，否则真起子进程
+    monkeypatch.setattr(
+        pipeline, "run_capture", lambda cmd, cwd=None: (0, "{}"), raising=False
     )
     pipeline.cmd_render(tmp_path, {}, final=True)
     # engine=edge：cmd_tts 的 indextts 分支会触 paths.WORKSPACE（pytest CWD 无
@@ -1313,6 +1328,10 @@ def test_all_chain_never_carries_duration_factor(monkeypatch, tmp_path):
     monkeypatch.setattr(
         pipeline, "run", lambda cmd, cwd=None: commands.append(cmd) or 0
     )
+    # pre-TTS 门走 run_capture（I-122 起读 stdout 的失败项）：补桩，否则真起子进程
+    monkeypatch.setattr(
+        pipeline, "run_capture", lambda cmd, cwd=None: (0, "{}"), raising=False
+    )
     monkeypatch.setattr(pipeline, "cmd_build", lambda *a, **k: 0)
     monkeypatch.setattr(pipeline, "cmd_check", lambda *a, **k: 0)
     monkeypatch.setattr(pipeline, "cmd_render", lambda *a, **k: 0)
@@ -1320,3 +1339,178 @@ def test_all_chain_never_carries_duration_factor(monkeypatch, tmp_path):
     assert pipeline.cmd_all(tmp_path, cfg) == 0
     assert any("tts.py" in " ".join(c) for c in commands), "存在性 guard 防空转"
     assert not any("--duration-factor" in c for c in commands)
+
+
+# ---------------- pre-TTS 前置门 × 改稿再生（I-122）----------------
+#
+# cmd_tts 先过 check_script --pre-tts；check_budget 曾把「manifest 与现稿一致」这道合成后
+# 才成立的不变式带进合成前门集，改稿增删或改写句子后重跑 tts（正是让两者重新一致的动作）
+# 被它自己拦下。本节让门真跑（sys.executable 直调 check_script，不依赖 uv 二进制），
+# tts.py 命令进程内跑 tts.main()，合成进计数替身：门红 ⇒ 合成调用数为 0 可以直接数出来。
+
+CFG_WIDE = "[narration]\ntarget_minutes = [0.0, 99.0]\nchars_per_min = 280\n"
+TRAP_ADDED = {"id": "p1-03", "scene": "P1", "text": "论文发表于 2026 年六月。"}
+
+
+def _gate_real_tts_fake(monkeypatch, root: Path):
+    """→ (synth_ids, dispatched)：pre-TTS 门真跑；tts.py 命令进程内跑 tts.main()，
+    synth_edge 换成只记句 id、写 mp3/.sha、回 manifest 行的替身。run 也一并替换：
+    基线代码的门调用走 run，替身须两头都接住，红才红在断言而非 AttributeError。"""
+    import asyncio
+
+    import pipeline
+    import tts
+
+    synth_ids: list[str] = []
+    dispatched: list[list[str]] = []
+
+    async def fake_synth(sem, item, force, voice, rate, out_dir, lang):
+        synth_ids.append(item["id"])
+        (out_dir / f"{item['id']}.mp3").write_bytes(b"ID3" + item["id"].encode())
+        (out_dir / f"{item['id']}.sha").write_text("0" * 40, encoding="utf-8")
+        return {**item, "durationSec": 2.5}
+
+    monkeypatch.setattr(tts, "synth_edge", fake_synth)
+
+    def gate(cmd: list[str]) -> tuple[int, str]:
+        # cmd = uv run --no-project <check_script.py> --project <root> …：剥 uv 三 token 直调
+        r = subprocess.run(
+            [sys.executable, *cmd[3:]], capture_output=True, text=True, check=False
+        )
+        out = r.stdout + r.stderr
+        print(out)  # 真 run / run_capture 都回显子进程输出，替身保同形态
+        return r.returncode, out
+
+    def run(cmd: list[str], cwd: Path | None = None) -> int:
+        if any(t.endswith("check_script.py") for t in cmd):
+            return gate(cmd)[0]
+        dispatched.append(cmd)
+        k = next(i for i, t in enumerate(cmd) if t.endswith("tts.py"))
+        monkeypatch.setattr(
+            sys, "argv", ["tts.py", "--project", str(root), *cmd[k + 1 :]]
+        )
+        asyncio.run(tts.main())
+        return 0
+
+    def run_capture(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
+        return gate(cmd)
+
+    monkeypatch.setattr(pipeline, "run", run)
+    monkeypatch.setattr(pipeline, "run_capture", run_capture, raising=False)
+    return synth_ids, dispatched
+
+
+def _tts(root: Path) -> int:
+    import pipeline
+
+    return pipeline.cmd_tts(root, {"tts": {"engine": "edge"}}, False, False, None, None)
+
+
+def test_tts_reruns_after_script_edit_despite_stale_manifest(project, monkeypatch):
+    """I-122 核心钉子：改稿新增一句、manifest 仍是旧稿四句——cmd_tts 必须下达合成，
+    且合成后 manifest 与现稿重新一致（全量 check 的句 id 集门随即转绿）。"""
+    (project / "pipeline.toml").write_text(CFG_WIDE, encoding="utf-8")
+    edit_narration(project, lambda items: items.append(dict(ADDED_SENTENCE)))
+    synth_ids, dispatched = _gate_real_tts_fake(monkeypatch, project)
+    assert _tts(project) == 0
+    assert len(dispatched) == 1
+    assert synth_ids == ["p0-01", "p0-02", "p1-01", "p1-02", "p1-03"]
+    man = json.loads(
+        (project / "video/public/audio/manifest.json").read_text(encoding="utf-8")
+    )
+    assert [i["id"] for i in man] == synth_ids
+
+
+def test_tts_pre_gate_still_blocks_on_reading_trap(project, monkeypatch):
+    """前置门其余文本门照常拦截：新增句带读法陷阱 ⇒ 不下达 tts.py、合成调用数为 0。
+    陷阱句同时是新增句（句集也过期）：过期只免掉实测口径，免不掉文本门——
+    「过期即跳过全部前置门」的过度修复会在本例露头。"""
+    (project / "pipeline.toml").write_text(CFG_WIDE, encoding="utf-8")
+    edit_narration(project, lambda items: items.append(dict(TRAP_ADDED)))
+    synth_ids, dispatched = _gate_real_tts_fake(monkeypatch, project)
+    assert _tts(project) == 1
+    assert dispatched == []
+    assert synth_ids == []
+
+
+def test_tts_pre_gate_failure_message_lists_actual_fails(project, monkeypatch, capsys):
+    """失败文案从门的 --json 输出派生：逐条点名实际失败项，不再手抄成因清单。"""
+    (project / "pipeline.toml").write_text(CFG_WIDE, encoding="utf-8")
+    edit_narration(project, lambda items: items[0].update(text=TRAP_ADDED["text"]))
+    _gate_real_tts_fake(monkeypatch, project)
+    assert _tts(project) == 1
+    out = capsys.readouterr().out
+    tail = out[out.rindex("pre-TTS 前置门未过") :]
+    assert "pre-TTS 前置门未过（1 项）：" in tail and "两千零二十六" in tail
+    assert "预算超窗/读法陷阱/非法标注任一命中" not in tail
+
+
+def test_tts_pre_gate_falls_back_when_gate_emits_no_json(project, monkeypatch, capsys):
+    """门崩溃或没产出 JSON：编排层照样子进程退出码返回，并说明未拿到失败项清单。"""
+    import pipeline
+
+    (project / "pipeline.toml").write_text(CFG_WIDE, encoding="utf-8")
+    monkeypatch.setattr(pipeline, "run", lambda cmd, cwd=None: 0)
+    monkeypatch.setattr(
+        pipeline, "run_capture", lambda cmd, cwd=None: (2, ""), raising=False
+    )
+    assert _tts(project) == 2
+    assert "pre-TTS 前置门未过（退出码 2，未产出失败项清单）" in capsys.readouterr().out
+
+
+def _tts_help() -> str:
+    """`tts --help` 的 stdout；COLUMNS 钉宽，防 argparse 在连字符处折行（断言按整句锚）。"""
+    env = {**os.environ, "COLUMNS": "200"}
+    result = subprocess.run(
+        [sys.executable, str(PIPELINE_PY), "tts", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=env,
+    )
+    assert result.returncode == 0
+    return result.stdout
+
+
+def test_pipeline_cli_registers_skip_pre_tts_flag():
+    """tts 子命令 --help 须注册 --skip-pre-tts：逃生口的唯一规格出处（references 不登记）。"""
+    assert "--skip-pre-tts" in _tts_help()
+
+
+def test_skip_pre_tts_help_points_to_gate_list():
+    """--skip-pre-tts 的括注不再手抄门清单，指向 check_script.py --pre-tts（清单的唯一定义处）。"""
+    help_out = _tts_help()
+    assert "清单以 check_script.py --pre-tts 为准" in help_out
+    assert "预算/读法陷阱/标注合法性" not in help_out
+
+
+def test_last_json_object_reads_tail_object_and_falls_back():
+    """run_capture 的机读面解析：顶层 `{` / `}` 独占一行；解析不出或不是对象 → 空字典。"""
+    import pipeline
+
+    gate_out = (
+        '>> pre-TTS 前置门 · x · 4 句\n  估算口径：4 字\n{\n "fails": [\n'
+        '  "FAIL 甲"\n ],\n "warns": []\n}\n'
+    )
+    assert pipeline.last_json_object(gate_out) == {"fails": ["FAIL 甲"], "warns": []}
+    assert pipeline.last_json_object("没有任何 JSON 的输出\n") == {}
+    assert pipeline.last_json_object('{\n "fails": [\n') == {}
+    assert pipeline.last_json_object("[1, 2]") == {}
+
+
+def test_run_capture_echoes_output_and_returns_rc(capsys):
+    """run_capture 是新的子进程入口，契约三条一并钉住：退出码透传、stdout 交给调用方读
+    机读面、stdout 与 stderr 照 run() 的形态回显（不吞 traceback）。"""
+    import pipeline
+
+    rc, out = pipeline.run_capture(
+        [
+            sys.executable,
+            "-c",
+            "import sys; print('gate-out'); sys.stderr.write('gate-err\\n'); sys.exit(3)",
+        ]
+    )
+    assert (rc, out) == (3, "gate-out\n")
+    shown = capsys.readouterr()
+    assert shown.out.startswith("\n$ ") and "gate-out" in shown.out
+    assert "gate-err" in shown.err

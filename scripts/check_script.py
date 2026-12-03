@@ -44,8 +44,9 @@ video/src/motion/hooks.ts 的 use* 导出**派生**，单一事实源不复制�
 动效列是意图摘要而非全量清单。
 
 可选 --pre-tts（TTS 前置门）：只跑**不需要分镜**的检查——时长预算（估算口径；
-manifest 若在则含实测口径）+ 读法陷阱 + 发音标注合法性（build_narration 已在
-生成期拦非法标注，此处对 narration.json 再收口一遍）+ zh 字幕单行宽度。
+manifest 若在且与现稿一致才含实测口径，过期即点名跳过（I-122））+ 读法陷阱 +
+发音标注合法性（build_narration 已在生成期拦非法标注，此处对 narration.json
+再收口一遍）+ zh 字幕单行宽度。
 两遍法草稿遍（A 遍）写完
 稿就要排配音、storyboard.md 尚未写——本模式在 storyboard.md 缺失时照常完成并
 以 0 退出；storyboard 相关的覆盖性/淡入/场景互比在此模式下一律跳过。
@@ -164,8 +165,32 @@ def check_coverage(
         warn(msgs, f"分镜覆盖的幕 {beat_nums} 与 narration 的幕 {scene_nums} 不一致")
 
 
+def manifest_drift(
+    m_items: list[dict], items: list[dict]
+) -> tuple[list[str], list[str], list[str]]:
+    """manifest 相对现稿的过期面 → (现稿新增的句 id, manifest 多出的句 id, 送合成文本
+    变了的句 id)，三表各自排序。
+
+    比较键取「送合成文本」`ttsText or text`（与 tts.py 的合成取值同式）：manifest 每行
+    是合成时 narration.json 该句原样加 durationSec，三类差异都说明音频是旧稿的——
+    句集与时长都不代表现稿。句序调整不在此列（句集与时长都不变，实测窗仍有效）。"""
+    cur = {i["id"]: i.get("ttsText") or i["text"] for i in items}
+    old = {i["id"]: i.get("ttsText") or i["text"] for i in m_items}
+    return (
+        sorted(set(cur) - set(old)),
+        sorted(set(old) - set(cur)),
+        sorted(s for s in set(cur) & set(old) if cur[s] != old[s]),
+    )
+
+
 def check_budget(
-    root: Path, items: list[dict], cfg: dict, msgs: list[str], lang: str = langs.PRIMARY
+    root: Path,
+    items: list[dict],
+    cfg: dict,
+    msgs: list[str],
+    lang: str = langs.PRIMARY,
+    *,
+    pre_tts: bool = False,
 ) -> None:
     """时长预算门（估算 + 实测），窗口与语速单位经 config.for_lang 视图取。
 
@@ -178,7 +203,10 @@ def check_budget(
     点名：① 草声期——engine=edge 且挂终声档锚点（tts.style），edge 语速≠终声
     档口径，草声实测对终声窗执法必然系统性偏短；② 升档中间态——.engine 标记
     首 token 与当前 engine 不符（toml 已翻 indextts、音频还是 edge），照窗执法
-    会把重配拦死在 --pre-tts 前置门。重配完成（标记重写）后本门自动恢复。"""
+    会把重配拦死在 --pre-tts 前置门。重配完成（标记重写）后本门自动恢复。
+    ③ 改稿后未重配（I-122，仅 --pre-tts）——manifest 相对现稿过期（句集或送合成文本
+    不一致）：音频是旧稿的，照实测窗或句 id 集执法等于用待刷新的产物拦住刷新它的
+    那一步；点名跳过，合成后全量 check 照常执法。"""
     view = config.for_lang(cfg, lang)
     narr = view.get("narration", {})
     budget = narr.get("target_minutes")
@@ -233,6 +261,14 @@ def check_budget(
     manifest = langs.manifest(root, lang)
     if manifest.is_file():
         m_items = json.loads(manifest.read_text(encoding="utf-8"))
+        added, gone, changed = manifest_drift(m_items, items)
+        if pre_tts and (added or gone or changed):
+            print(
+                "  实测口径：跳过——manifest 相对现稿已过期"
+                f"（新增 {len(added)} / 删除 {len(gone)} / 改写 {len(changed)} 句）；"
+                "本次 tts 重建后以全量 check 复核"
+            )
+            return
         tts_view = view.get("tts", {})
         engine = tts_view.get("engine", config.default("tts.engine"))
         anchor = tts_view.get("style")
@@ -262,7 +298,8 @@ def check_budget(
             )
             if not lo <= real_min <= hi:
                 fail(msgs, f"实测时长 {real_min:.1f} 分超预算 [{lo}, {hi}]")
-        # 句 id 集一致性是文本层事实（与引擎无关），跳过实测窗时照常执法
+        # 句 id 集一致性是文本层事实（与引擎无关），①② 跳过实测窗时照常执法；
+        # 改稿过期（③）只在 pre-TTS 点名跳过，全量 check 在此执法
         if {i["id"] for i in m_items} != {i["id"] for i in items}:
             fail(msgs, "manifest 与 narration.json 的句 id 集不一致——改稿后未重跑 tts")
     else:
@@ -1201,7 +1238,7 @@ def _collect_gates_pre_tts(
     )
     if lang != langs.PRIMARY:
         check_translation(root, lang, items, msgs)
-    check_budget(root, items, cfg, msgs, lang)
+    check_budget(root, items, cfg, msgs, lang, pre_tts=True)
     if lang == langs.PRIMARY:
         check_reading_traps(items, msgs)
         check_subtitle_width(root, items, msgs)

@@ -227,6 +227,40 @@ def run(cmd: list[str], cwd: Path | None = None) -> int:
     return subprocess.run(cmd, cwd=cwd, check=False).returncode
 
 
+def run_capture(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
+    """同 run()，但捕获子进程 stdout 供调用方读机读面（check_script --json 的失败项）。
+
+    stdout / stderr 原样回显：人读输出形态与 run() 一致，不吞 traceback。"""
+    print(f"\n$ {' '.join(cmd)}" + (f"   (cwd={cwd})" if cwd else ""))
+    p = subprocess.run(
+        cmd,
+        cwd=cwd,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    sys.stdout.write(p.stdout)
+    sys.stderr.write(p.stderr)
+    return p.returncode, p.stdout
+
+
+def last_json_object(out: str) -> dict:
+    """stdout 末尾的顶层 JSON 对象（check_script --json 以 indent=1 直印一个对象，其前是
+    各门直印的人读行；顶层的 `{` / `}` 独占一行）。解析不出或不是对象 → 空字典，
+    调用方据此走「未产出失败项清单」兜底。"""
+    lines = out.splitlines()
+    start = next((k for k in range(len(lines) - 1, -1, -1) if lines[k] == "{"), None)
+    if start is None:
+        return {}
+    try:
+        obj, _ = json.JSONDecoder().raw_decode("\n".join(lines[start:]))
+    except json.JSONDecodeError:
+        return {}
+    return obj if isinstance(obj, dict) else {}
+
+
 def uv_no_project(script: str, *extra: str, project: Path) -> list[str]:
     cmd = ["uv", "run", "--no-project"]
     cmd += [str(SCRIPTS / script), "--project", str(project), *extra]
@@ -705,7 +739,9 @@ def cmd_tts(
             # 长跑 2 小时量级、mp3 单槽位，读法错误事后只能靠听发现（ISSUE-164 教训：
             # 8 句年份空格错误进了三集成片）。与 cmd_check 同一调用形态（uv 子进程，
             # check_script 的 import 面不被本编排器绑死）。
-            rc = run(
+            # 失败文案从门的 --json 输出派生（实际失败项逐条点名），不手抄成因清单：
+            # 手抄清单必然滞后于门集，处方也会指错方向（I-122）。
+            rc, out = run_capture(
                 uv_no_project(
                     "check_script.py",
                     "--pre-tts",
@@ -716,10 +752,24 @@ def cmd_tts(
                 )
             )
             if rc:
-                print(
-                    "\n❌ pre-TTS 前置门未过——预算超窗/读法陷阱/非法标注任一命中都会在此拦截，"
-                    "详情见上方 JSON。修复 narration.md 后重跑 build，或确认无误后加 --skip-pre-tts。"
-                )
+                fails = [
+                    f
+                    for f in last_json_object(out).get("fails", [])
+                    if isinstance(f, str)
+                ]
+                if fails:
+                    print(f"\n❌ pre-TTS 前置门未过（{len(fails)} 项）：")
+                    for f in fails:
+                        print(f"   · {f}")
+                    print(
+                        "   按失败项修复后重跑本命令（改过 narration.md 先 build）。"
+                        "--skip-pre-tts 会跳过本步全部前置门，仅在逐项确认失败项为误报时使用。"
+                    )
+                else:
+                    print(
+                        f"\n❌ pre-TTS 前置门未过（退出码 {rc}，未产出失败项清单）"
+                        "——见上方输出。"
+                    )
                 return rc
         tts = tts_view(cfg, lang)
         engine = tts.get("engine", config.default("tts.engine"))
@@ -1250,7 +1300,8 @@ def main() -> None:
     p.add_argument(
         "--skip-pre-tts",
         action="store_true",
-        help="跳过 pre-TTS 前置门（预算/读法陷阱/标注合法性）。直调 $P/scripts/tts.py"
+        help="跳过 pre-TTS 前置门（本步全部合成前文本门，清单以 check_script.py --pre-tts 为准）。"
+        "直调 $P/scripts/tts.py"
         " 薄包装不走本入口、天然无此门——那不是绕过的设计，是 tts.py 的导入边界"
         "（不可 import check_script，见 paths.py 文件头）使然；要门就走本入口",
     )

@@ -58,6 +58,13 @@ def commands(monkeypatch) -> list[list[str]]:
     """替身 run：只记命令、不起子进程（test_stages 的 cmd_tts 用例同法）。"""
     log: list[list[str]] = []
     monkeypatch.setattr(pipeline, "run", lambda cmd, cwd=None: log.append(cmd) or 0)
+    # pre-TTS 门自 I-122 起走 run_capture（读 stdout 的失败项）：同样只记命令、门恒绿
+    monkeypatch.setattr(
+        pipeline,
+        "run_capture",
+        lambda cmd, cwd=None: log.append(cmd) or (0, ""),
+        raising=False,
+    )
     return log
 
 
