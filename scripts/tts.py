@@ -74,7 +74,7 @@ sys.path.append(str(_VIBE_TTS_SCRIPTS))
 # 机制原语（风格预设/摘要/HTTP 客户端/版本库/切分函数）全部来自 vibe-tts，在此再导出——
 # 本文件内的编排代码、tts_sample.py 与测试经 `tts.X` 取用，命名空间保持不变。
 from vibe_tts_audio import mp3_duration  # noqa: E402,F401
-from vibe_tts_engine_edge import RETRIES, digest_edge  # noqa: E402,F401
+from vibe_tts_engine_edge import RETRIES, digest_edge, synth_text  # noqa: E402,F401
 from vibe_tts_engine_indextts import (  # noqa: E402,F401
     CONCURRENCY_INDEXTTS,
     HTTP_TIMEOUT,
@@ -365,8 +365,6 @@ async def synth_edge(
     out_dir: Path,
     lang: str = "ZH",
 ) -> dict:
-    import edge_tts  # 惰性导入：仅 edge 引擎需要
-
     sid, text = item["id"], item["text"]
     mp3 = out_dir / f"{sid}.mp3"
     meta = out_dir / f"{sid}.sha"
@@ -382,22 +380,13 @@ async def synth_edge(
         pass
     else:
         async with sem:
-            last_err: Exception | None = None
-            for attempt in range(RETRIES):
-                try:
-                    communicate = edge_tts.Communicate(
-                        tts_text(text, lang), voice, rate=rate
-                    )
-                    await communicate.save(str(mp3))
-                    if mp3.stat().st_size == 0:
-                        raise RuntimeError("空音频文件")
-                    meta.write_text(digest)
-                    break
-                except Exception as e:  # noqa: BLE001 - 网络服务需要整体重试
-                    last_err = e
-                    await asyncio.sleep(1.5 * (attempt + 1))
-            else:
-                raise RuntimeError(f"{sid} 合成失败: {last_err}")
+            # 合成本体委托 vibe-tts 的 synth_text：先写 .part、成功才 replace 成终名、
+            # 失败 unlink。重写中断或取消都不在终名留半截 mp3，.sha 命中即完整（I-120）
+            try:
+                await synth_text(text, voice, rate, mp3, lang=lang)
+            except Exception as e:
+                raise RuntimeError(f"{sid} 合成失败: {e}") from e
+            meta.write_text(digest)
 
     duration = mp3_duration(mp3)
     return {**item, "durationSec": round(duration, 3)}

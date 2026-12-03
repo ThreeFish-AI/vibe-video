@@ -25,6 +25,7 @@ MOVED_CALLABLES = [
     "parse_emo_vector",
     "sampling_suffix",
     "digest_edge",
+    "synth_text",
     "digest_indextts",
     "block_digest_suffix",
     "NonRetryableError",
