@@ -130,7 +130,7 @@
 | I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ⏸ 暂不处理 | — | [详情](#I-121) |
 | I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ⏸ 暂不处理 | — | [详情](#I-122) |
 | I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
-| I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | 🔄 进行中 | — | [详情](#I-129) |
+| I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
 
 ---
 
@@ -1951,10 +1951,10 @@
 
 **根因**：匿名通道是模块文档写明的设计对象边界，不是疏漏；缺的是「需登录信源怎么办」的成文路径。
 
-**定性**：宿主能力不符且无降级路径 · T2（只改文档；给脚本加认证通道属功能改动，I-030 已否决给 `source_ledger` 加语义，留作后续条目）。
+**定性**：宿主能力不符且无降级路径 · T2（只改文档；给脚本加认证通道属功能改动（I-030 否决过给 `source_ledger` 扩 kind，取向相近），留作后续条目）。
 
-**处理方式**：PR [#102](https://github.com/ThreeFish-AI/vibe-video/pull/102)（Draft，分支 `ThreeFish-AI/rsi-129-source-ledger-private-fetch`，squash 前的分支 commit 依次 1eff7c0 → 8f328d6）。[01-source-extraction.md](../../references/01-source-extraction.md) 新增「需登录的信源」小节：`gh api` 以 commit sha 取固定提交字节或取 Issue、PR 的 JSON，快照落 `research/login-sources/`，出处（URL、固定引用或取数日期、sha256）登记在 `source-notes.md` 头部；交付前重取比对，文件类漂移改钉 commit sha，Issue 与 PR 按活信源回笔记核对结论；令牌只在 gh 登录态、快照默认不随交付外发；「七、验收」首行追加覆盖面从句（verify FAIL 0 只覆盖清单内条目）。
+**处理方式**：PR [#102](https://github.com/ThreeFish-AI/vibe-video/pull/102)（分支 `ThreeFish-AI/rsi-129-source-ledger-private-fetch`，squash 前的分支 commit 依次 1eff7c0 → 8f328d6 → fb6599b → 33f2260）。[01-source-extraction.md](../../references/01-source-extraction.md) 新增「需登录的信源」小节：`gh api` 以 commit sha 取固定提交字节或取 Issue、PR 的 JSON，快照落 `research/login-sources/`，出处（URL、固定引用或取数日期、sha256）登记在 `source-notes.md` 头部；交付前重取比对，文件类漂移改钉 commit sha，Issue 与 PR 按活信源回笔记核对结论；令牌只在 gh 登录态、快照默认不随交付外发；「七、验收」首行追加覆盖面从句（verify FAIL 0 只覆盖清单内条目）。
 
 **后续防范**：一条「FAIL 0 即通过」的验收，要写明它的清单辖域；工具能力边界（只支持匿名）在规格里要有对应的降级路径。
 
-**同类问题影响**：C 型冻结快照与多章批量取证的 verify 语义不受影响；顺带发现 01 第 278 至 279 行「台账已登记 raw_sha256 全指纹」与脚本只存前 16 位不符，另立条目。盲评未完成，收益证明记「未跑」，Draft PR 待补跑后转正。
+**同类问题影响**：C 型冻结快照与多章批量取证的 verify 语义不受影响；顺带发现 01「多章批量取证」第 3 条「台账已登记 raw_sha256 全指纹」与脚本只存前 16 位不符，本条未处理，待另立条目。收益证明（盲评）已补跑，结论与披露项见 PR 正文核验回执。
