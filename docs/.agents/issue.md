@@ -131,6 +131,13 @@
 | I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ⏸ 暂不处理 | — | [详情](#I-122) |
 | I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
 | I-126 | tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据 | ✅ 已完成 | 2026-12-03 | [详情](#I-126) |
+| I-127 | story 块切分完整性验收与串句块的处置成文 | ✅ 已完成 | 2026-12-03 | [详情](#I-127) |
+| I-128 | 定锚补「句首」与「句长」的取值来源 | ✅ 已完成 | 2026-12-03 | [详情](#I-128) |
+| I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
+
+| I-130 | deliver 归档带出 captions 字幕三件套 | ✅ 已完成 | 2026-12-03 | [详情](#I-130) |
+| I-143 | 词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点） | 🔄 进行中 | — | [详情](#I-143) |
+| I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | 🔄 进行中 | — | [详情](#I-144) |
 
 ---
 
@@ -1958,3 +1965,92 @@
 **后续防范**：status 能判出的失鲜，消费同一派生物的入口要有同样的判据；给派生物加消费入口时要回答「输入比它新时怎么办」。加硬拦之前先在合成仓实测新 clone 与新 worktree 的检出顺序，把会被拦一次的情形写进文档。
 
 **同类问题影响**：已知代价：`narration.json` 入库的集在新 clone 或新 worktree 后，首次 `tts`（含 `--plan`）会被拦一次，需要先 `build`（本地秒级）；`git pull` 同时带回逐字稿与 narration.json 的改动时同样触发一次。narration.md 比 narration.json 晚多少随运行变化：PR 正文记 1.3 至 3.1 毫秒，Verifier 复测 0.25 至 0.53 毫秒，上下文审阅复测 `git clone` 5.4 至 6.5 毫秒、`git worktree add` 0.43 毫秒、`git pull` 1.72 毫秒，均为正。`pipeline.py` 里其余读 `narration.json` 的位置是 `status` 与 `deliver`；直调工程内薄包装 `scripts/tts.py` 与 `tts_resume.py` 不经本入口。这些入口的护栏另议。[references/stages.toml](../../references/stages.toml) 的 ⑦ 门列没有登记这道入口自检，既有的 pre-TTS 前置门同样未登记，口径待维护者定。[I-122](#I-122)（排队）同样落在 tts 入口的前置门，问题不同（句 id 集校验拦住改稿后的重跑），两条互不覆盖。
+
+<a id="I-127"></a>
+## I-127：story 块切分完整性验收与串句块的处置成文
+
+**表因**：（2026-12-02，一次 story 档重配的运行时证据，已脱敏）某条 take 的句尾停顿偏短，块切分把切点落在句中逗号上：切出句数仍等于句数（过了 [tts.py:735-746](../../scripts/tts.py) 的唯一检查），但下一句的开头被并进上一句 mp3、下一句缺首；`--plan` 只对账摘要、`blockSplit` 只标 fallback，都不报。
+
+**根因**：§4.5 的兜底条由 3b1607a（PR #17）引入，只覆盖切分失败；§5.4 的无偏 ASR 纪律由 38ed4908（ISSUE-192）引入，只覆盖句尾英文词。「切分成功但句界落错」没有验收门，也没有处置指引。
+
+**定性**：非阻断改进 · T2（规格增补）。
+
+**处理方式**：PR [#100](https://github.com/ThreeFish-AI/vibe-video/pull/100)（分支 `ThreeFish-AI/rsi-127-story-block-split-acceptance`，squash 前的分支 commit 依次 7d4e1ee → 57f4bb4 → ad7a237 → a1594a4 → 8f49d29 → e51c172 → 6babe08 → 7ed1913）。[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md) 新增「切分完整性验收」（条件、无偏 ASR 做法、繁转简与无调拼音的坑位）与「串句块的处置」（先换 take；反复切错改作单句块，写法、坑位与代价）两条；§5.4 末尾与 [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程第 6 步各一行指针。切点选择算法（vibe-tts 仓 `plan_block_cuts`）不在辖域，另议。
+
+**后续防范**：机器门只校验数量（切出句数 = 句数）时，规格要回答「数量对但内容错」的形态怎么验；给一条验收协议扩面时，检查它漏掉的兄弟缺陷形态。
+
+**同类问题影响**：逐句兜底路径没有句界、不受影响；edge 逐句合成没有块切分、不受影响。收益证明（盲评回放）已补跑完成，G2 记 ✅ 并带披露，披露项见 PR 正文核验回执。
+
+<a id="I-128"></a>
+## I-128：定锚补「句首」与「句长」的取值来源
+
+**表因**：（2026-12-02，词级落点制片的运行时证据，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚」（I-101，PR #88）写明句首取人声起点、句长取人声时长，但没写这两个量从哪里取；TTS manifest 只有 `durationSec`（整段 mp3 时长，含首尾静音）。按片段起点加比例乘片段全长估关键词时刻会偏，记首静音 L、人声 V、尾静音 T、关键词前字数占比 p，估计减真值 = p·T − (1−p)·L：取研究文档 §4.1 的中位数（L=0.30s、T=0.21s；V 在差式里约掉，不影响结果），p=0 时偏早 9 帧，p=0.8 时偏晚 3.2 帧。
+
+**根因**：I-101 只补了口径与字数比例法，把取值来源记为缺口（台账「同类问题影响」）；骨架里没有取发声区间的设施。
+
+**定性**：非阻断改进 · T2（规格增补；量取工具进骨架属新增可执行代码并触碰 frozen skeleton，留作后续条目）。
+
+**处理方式**：PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)（分支 `ThreeFish-AI/rsi-128-voiced-span-landing-source`，squash 前的分支 commit 依次 5079085 → f82c4eb → 6f976ee → b33b708，其后的审阅追加 commit 见 PR 页回执）。§5.1「定锚」后新增两条：「定锚取值」（逐句 mp3 上句级 silencedetect、只取贴首尾的两段静音、量不出按 mp3 端点取、噪声句以抽帧加听感核对）与「定锚取值的存放与重测」（数落本集 `video/src/design/` 数据文件，不写回 manifest、不进骨架；换 mp3 或音频后处理之后必须重测）；[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针。阈值数值不写进手册（ISSUE-179：方法论入册、实测数字不入册），沿用 SERIES-INTRO「三阈值一致口径」。
+
+**后续防范**：给判据补口径时（I-101 形态），同批检查口径依赖的量有没有取值来源；「方法入册、数字不入册」同样适用于量取方法引用的阈值。
+
+**同类问题影响**：06 第 87 行与 SERIES-INTRO 词级锚的读者同样受益；06 不必改（已链接 §5.1）。盲评已补跑，G2 记 ✅（带披露），回执与披露项见 PR #101 的核验回执表，披露项交人工 merge 裁决。
+
+<a id="I-129"></a>
+## I-129：需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明
+
+**表因**：（2026-12-02，取证阶段的运行时证据，已脱敏）[source_ledger.py](../../scripts/source_ledger.py) 的 `http_get` 只带 User-Agent（匿名通道，f418950 原设计边界）：信源要登录才能读时 `fetch` 得到 404/403、退出码 1，条目进不了 `research/sources.toml`，`verify` 也复核不到；对空清单跑 `verify` 照样报「受检 0 · FAIL 0」，验收空转。规格只有匿名 raw URL 的例子，没有降级路径。
+
+**根因**：匿名通道是模块文档写明的设计对象边界，不是疏漏；缺的是「需登录信源怎么办」的成文路径。
+
+**定性**：宿主能力不符且无降级路径 · T2（只改文档；给脚本加认证通道属功能改动（I-030 否决过给 `source_ledger` 扩 kind，取向相近），留作后续条目）。
+
+**处理方式**：PR [#102](https://github.com/ThreeFish-AI/vibe-video/pull/102)（分支 `ThreeFish-AI/rsi-129-source-ledger-private-fetch`，squash 前的分支 commit 依次 1eff7c0 → 8f328d6 → fb6599b → 33f2260）。[01-source-extraction.md](../../references/01-source-extraction.md) 新增「需登录的信源」小节：`gh api` 以 commit sha 取固定提交字节或取 Issue、PR 的 JSON，快照落 `research/login-sources/`，出处（URL、固定引用或取数日期、sha256）登记在 `source-notes.md` 头部；交付前重取比对，文件类漂移改钉 commit sha，Issue 与 PR 按活信源回笔记核对结论；令牌只在 gh 登录态、快照默认不随交付外发；「七、验收」首行追加覆盖面从句（verify FAIL 0 只覆盖清单内条目）。
+
+**后续防范**：一条「FAIL 0 即通过」的验收，要写明它的清单辖域；工具能力边界（只支持匿名）在规格里要有对应的降级路径。
+
+**同类问题影响**：C 型冻结快照与多章批量取证的 verify 语义不受影响；顺带发现 01「多章批量取证」第 3 条「台账已登记 raw_sha256 全指纹」与脚本只存前 16 位不符，本条未处理，待另立条目。收益证明（盲评）已补跑，结论与披露项见 PR 正文核验回执。
+
+<a id="I-130"></a>
+## I-130：deliver 归档带出 captions 字幕三件套
+
+**表因**：（2026-12-03，一次交付的运行时证据，已脱敏）工程 out/ 同时有 final.mp4 与 captions.srt/.vtt 时跑 deliver，归档目录只出现 mp4；既有归档目录的历史版本均为 mp4+srt+vtt 三件套并存（同名不同扩展名），本次交付须按同名手工拷入两份字幕才对齐前例。
+
+**根因**：[deliver.py](../../scripts/deliver.py) 自引入（ffa6bd2，PR #5）只实现了 mp4 单文件归档——`git log -S captions -- scripts/deliver.py` 全史零命中，captions.py 产出的 `out/captions[.en].srt/.vtt`（B 站/YouTube 上传件）从未进归档契约；双语化（I-004，PR #13）补齐字幕双语形态时同样只落在 captions 侧，deliver 的交付件清单没有随之扩面。
+
+**定性**：模板缺位——deliver 归档契约缺字幕面 · T1（错误修正，SKILL.md 零改动）。
+
+**处理方式**：PR [#103](https://github.com/ThreeFish-AI/vibe-video/pull/103)（分支 `ThreeFish-AI/rsi-130-deliver-captions-archive`）。[deliver.py](../../scripts/deliver.py) 在成片落位后按同一版本号同名带出字幕（`<集标题> vN[.en].srt/.vtt`）：源路径派生自 langs.captions（`out/captions[.en].srt/.vtt` 命名 SSOT，不造第二套实现）、原子落位抽成 `atomic_copy` 与成片同机制；字幕缺失打印带修复路径的提示不阻塞成片交付；升号后的字幕目的地占名拒绝覆写（dry-run 即拦，与成片守卫同一原则）；同字节跳过分支补带缺失字幕（首投时字幕尚未产出、后补 captions 的集重投即补齐、成片不升号），已在档视为同版本快照不重写——字幕更新随成片下一版本进档。[tests/test_deliver_captions.py](../../tests/test_deliver_captions.py) 新增 14 条回归测试。
+
+**后续防范**：给「交付/导出」类机制位扩交付物清单时，检查全部上游生产者（此处 captions.py）的产物是否都有承接；新增生产者时反向检查消费者清单，两侧都核对才不再漏。
+
+**同类问题影响**：整集音轨归档（backlog 同主题候选「deliver vN_audio + audio-restore」）是相邻缺面，机制位不同（音轨目录 vs 外挂字幕文件），本条修复不覆盖也不冲突；[PIPELINE.md 交付归档节](../../references/PIPELINE.md)与 [10-final-render.md 交付件清单](../../references/10-final-render.md)的 deliver 形态描述仍写 mp4 单件，references/PIPELINE.md（4 处）与 10-final-render.md（3 处）的交付形态描述已随本分支同步（授权例外 commit f713f1b）
+
+**根因**：定锚口径（I-101/I-128）只规定「怎么量句级发声区间」，词级落点怎么核对与何时校准无成文也无工具承载；「落定同步带」的抽帧加听感判据正是缺词级时间戳时的替代形态，实测词窗可得的场景缺更准的核对路径。
+**同类问题影响**：story 块切分完整性验收（I-127，[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md)）同用无调拼音比对口径，形态互证；重测触发条件 SSOT 仍在 §5.1「定锚取值的存放与重测」，本条只指针不复制；DIRECTING-CRAFT 行数 +1（并入 I-048 的 ≤500 预算门，现值 237 行余量充足）。
+**表因**：（2026-12-03，词级落点制片的运行时证据，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚取值」「定锚取值的存放与重测」（I-128，PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)）量出发声区间并落场景 r 值后，关键词实测时点没有核对手段——「落定同步带」自述制片时没有词级时间戳、到位帧判读分辨率约 ±4 帧；whisper `word_timestamps=True` 的核对流程（无调拼音匹配、近音容错、阈值判读、逐锚偏差表）只存在于工作区的临时脚本，任何仓都没有。
+**后续防范**：会话中验证有效的临时核对脚本随条目收编入仓，不留「只在工作区」的实践资产；量取工具与核对工具成对考虑（I-128 量、本条核对，重测触发条件同源）。
+<a id="I-143"></a>
+## I-143：词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点）
+<a id="I-144"></a>
+## I-144：后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示
+
+
+
+**定性**：模板缺位——词级落点核对无工具与口径承载 · T3（新增可执行脚本，G4a 显式标注，Draft 提交）。
+
+**处理方式**：分支 `ThreeFish-AI/rsi-143-landing-anchor-check-tool`（PR [#104](https://github.com/ThreeFish-AI/vibe-video/pull/104)）。收编工作区实测可用脚本为 [scripts/landing_anchor_check.py](../../scripts/landing_anchor_check.py)：锚点表改 `--anchors` 对照文件传入（r 值与场景代码 word(id, r) 同步手抄）、去对具体工程的硬编码、whisper/librosa/torch/pypinyin 依赖写模块 docstring 的 uv `--with` 用法（不进 pyproject，[RSI 不变量 14](../../RSI.md)）；§5.1「定锚取值的存放与重测」后追加「词级落点核对」新条（whisper 词级时间戳、拼音匹配、0.25s 阈值、重配音后必跑，触发条件引用既有条不复制），[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针；新增 [tests/test_landing_anchor_check.py](../../tests/test_landing_anchor_check.py)（拼音单位化、全词与首两单位匹配容错、偏差表输出，合成转写与拼音映射注入，不加载真实模型，machine_checks 的 `--with` 清单零变化）。
+
+
+
+**表因**：（2026-12-03，制片交付的运行时证据，已脱敏）`tts` 复跑或换 worktree 后，tts-store 的 1.0× raw take 被 store_restore 恢复进 `video/public/audio`，整集配音节奏回退到未提速状态；`tts` 与 `--plan` 对此零告警（缓存回收是 tts 语义内的正常路径），skill 侧无任何提速后处理能力（`git grep narrationTempo origin/main` 与全历史 `git log -S narrationTempo` 双零命中）。
+
+**根因**：整集提速（narrationTempo）在内容工作区一直以本地脚本承载，从未收编进 skill 仓：速率字段读取、变速工具、恢复现场提示三面都缺位。
+
+**定性**：能力缺位（全新能力面，非回退）· T3（新增可执行脚本，按统一协议 G4a 显式标注；timing.json 新增可选键 `narrationTempo` 不改既有消费面——RSI.md 第九节不变量 5 的读取面扩展，TS/Python 双语共读语义不变）。
+
+**处理方式**：分支 `ThreeFish-AI/rsi-144-tempo-uplift-chain`（PR [#105](https://github.com/ThreeFish-AI/vibe-video/pull/105)，Draft）。① 新增 [tempo_audio.py](../../scripts/tempo_audio.py)：速率 SSOT＝timing.json 的 `narrationTempo`（缺省 1.0）、源恒为 tts-store 的 raw take（store 原语与时长读数经 [tts.py](../../scripts/tts.py) 的 vibe-tts 再导出复用，不另拷副本——不变量 16 口径）、atempo 保音高、回写 manifest `durationSec`、`--check` 可作渲染前门；② [tts.py](../../scripts/tts.py) 两处 store 恢复分支（逐句/块）加 stderr 提示（不改行为——工作区实践中守门由 `--check` 承担，不引入 narrationTempo 守门硬失败）；③ [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程节加整集提速段（避开并行批触碰的完成门清单段）；④ [tests/test_tempo_audio.py](../../tests/test_tempo_audio.py) 新增 18 例：stretch/duration 接缝注入 + 占位字节 fixture（同 test_tts_store 先例，不依赖真 mp3/ffmpeg/tts-store），恢复提示用源码扫描钉在场（基线 tts.py 上即红）。
+
+**后续防范**：给「缓存恢复」类机制扩产物的衍生属性（如变速）时，恢复路径必须在运行现场提示衍生属性会回退，并配一个独立的渲染前核验门承接守门；工作区工具收编入仓时，先核对它依赖的机制原语是否已有 SSOT，收编版一律改经既有再导出面复用。
+
+**同类问题影响**：edge 引擎产物在合成时已带 `--rate` 加速、不经本脚本，不受影响；en 独立 manifest（`audio/en/`）暂未接提速脚本，双语集 en 轨提速需求出现时另立条目；[PIPELINE.md](../../references/PIPELINE.md) §三 脚本表未登记 tempo_audio，属本条扩圈外登记，待主 Agent 裁量是否补登记。
