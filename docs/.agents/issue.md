@@ -131,6 +131,7 @@
 | I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ⏸ 暂不处理 | — | [详情](#I-122) |
 | I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
 | I-126 | tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据 | ✅ 已完成 | 2026-12-03 | [详情](#I-126) |
+| I-127 | story 块切分完整性验收与串句块的处置成文 | ✅ 已完成 | 2026-12-03 | [详情](#I-127) |
 
 ---
 
@@ -1958,3 +1959,18 @@
 **后续防范**：status 能判出的失鲜，消费同一派生物的入口要有同样的判据；给派生物加消费入口时要回答「输入比它新时怎么办」。加硬拦之前先在合成仓实测新 clone 与新 worktree 的检出顺序，把会被拦一次的情形写进文档。
 
 **同类问题影响**：已知代价：`narration.json` 入库的集在新 clone 或新 worktree 后，首次 `tts`（含 `--plan`）会被拦一次，需要先 `build`（本地秒级）；`git pull` 同时带回逐字稿与 narration.json 的改动时同样触发一次。narration.md 比 narration.json 晚多少随运行变化：PR 正文记 1.3 至 3.1 毫秒，Verifier 复测 0.25 至 0.53 毫秒，上下文审阅复测 `git clone` 5.4 至 6.5 毫秒、`git worktree add` 0.43 毫秒、`git pull` 1.72 毫秒，均为正。`pipeline.py` 里其余读 `narration.json` 的位置是 `status` 与 `deliver`；直调工程内薄包装 `scripts/tts.py` 与 `tts_resume.py` 不经本入口。这些入口的护栏另议。[references/stages.toml](../../references/stages.toml) 的 ⑦ 门列没有登记这道入口自检，既有的 pre-TTS 前置门同样未登记，口径待维护者定。[I-122](#I-122)（排队）同样落在 tts 入口的前置门，问题不同（句 id 集校验拦住改稿后的重跑），两条互不覆盖。
+
+<a id="I-127"></a>
+## I-127：story 块切分完整性验收与串句块的处置成文
+
+**表因**：（2026-12-02，一次 story 档重配的运行时证据，已脱敏）某条 take 的句尾停顿偏短，块切分把切点落在句中逗号上：切出句数仍等于句数（过了 [tts.py:735-746](../../scripts/tts.py) 的唯一检查），但下一句的开头被并进上一句 mp3、下一句缺首；`--plan` 只对账摘要、`blockSplit` 只标 fallback，都不报。
+
+**根因**：§4.5 的兜底条由 3b1607a（PR #17）引入，只覆盖切分失败；§5.4 的无偏 ASR 纪律由 38ed4908（ISSUE-192）引入，只覆盖句尾英文词。「切分成功但句界落错」没有验收门，也没有处置指引。
+
+**定性**：非阻断改进 · T2（规格增补）。
+
+**处理方式**：PR [#100](https://github.com/ThreeFish-AI/vibe-video/pull/100)（分支 `ThreeFish-AI/rsi-127-story-block-split-acceptance`，squash 前的分支 commit 依次 7d4e1ee → 57f4bb4 → ad7a237 → a1594a4 → 8f49d29 → e51c172 → 6babe08 → 7ed1913）。[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md) 新增「切分完整性验收」（条件、无偏 ASR 做法、繁转简与无调拼音的坑位）与「串句块的处置」（先换 take；反复切错改作单句块，写法、坑位与代价）两条；§5.4 末尾与 [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程第 6 步各一行指针。切点选择算法（vibe-tts 仓 `plan_block_cuts`）不在辖域，另议。
+
+**后续防范**：机器门只校验数量（切出句数 = 句数）时，规格要回答「数量对但内容错」的形态怎么验；给一条验收协议扩面时，检查它漏掉的兄弟缺陷形态。
+
+**同类问题影响**：逐句兜底路径没有句界、不受影响；edge 逐句合成没有块切分、不受影响。收益证明（盲评回放）已补跑完成，G2 记 ✅ 并带披露，披露项见 PR 正文核验回执。
