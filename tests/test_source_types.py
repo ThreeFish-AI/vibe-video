@@ -9,6 +9,9 @@ C 型（guided-learn 精读产物）落地后的纪律：**文件名清单只在
 I-060 追加：B 型纯代码仓库「结构骨架与素材映射」节（骨架是派生视图非证据）与
 Understand-Anything 按集 opt-in 子节的桥接锚，下游 02/03/04/05/06/09 同步指针——跨文件指针
 按节名断言、不带节号（01 自身标题除外），防节号顺移再复制一份脆锚。
+
+I-140 追加：需登录信源「怎么取」行的评论端点同行锚——issues 会话评论原串与 PR 行内
+review 评论端点（pulls/<n>/comments）同行共现，钉住只写会话评论端点的静默漏取形态。
 """
 
 from __future__ import annotations
@@ -147,4 +150,26 @@ def test_b_type_structure_skeleton_bridge():
     s09 = read_ref("09-render-qa.md")
     assert "上屏结构回溯" in s09, (
         "09 缺上屏结构回溯目检指针（06/09 单指针，判据以 06 为准）"
+    )
+
+
+def test_login_source_comments_line_pins_inline_review_endpoint():
+    """I-140：需登录信源「怎么取」行在 issues 会话评论外须同行另指 PR 行内评论端点。
+
+    坑位锚：按 `issues/<n>/comments` 取 PR 行内 review 评论时端点不报错、只是返回里
+    没有它——旧文案只写会话评论端点属静默漏取形态，故原串与行内评论指针必须同行共现
+    （行内评论多出 `path`、`line` 等定位字段，两处返回结构也不同）。
+    """
+    hits = lines_with(read_ref("01-source-extraction.md"), "评论另取")
+    assert len(hits) == 1, (
+        f"01 应恰有一处「评论另取」评论端点指引，实际 {len(hits)} 处——"
+        "评论端点指引只应落在需登录信源「怎么取」行这一处"
+    )
+    line = hits[0]
+    assert "评论另取 `issues/<n>/comments`" in line, (
+        "01 需登录信源「怎么取」行丢失 issues 会话评论端点原串"
+    )
+    assert "pulls/<n>/comments" in line and "行内" in line, (
+        "01 需登录信源「怎么取」行缺 PR 行内 review 评论端点指针 pulls/<n>/comments"
+        "（I-140 失败形态：只写 issues/<n>/comments 时行内评论静默漏取且端点不报错）"
     )
