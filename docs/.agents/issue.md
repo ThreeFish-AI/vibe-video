@@ -2034,7 +2034,7 @@
 
 **定性**：能力缺位（全新能力面，非回退）· T3（新增可执行脚本，按统一协议 G4a 显式标注；timing.json 新增可选键 `narrationTempo` 不改既有消费面——RSI.md 第九节不变量 5 的读取面扩展，TS/Python 双语共读语义不变）。
 
-**处理方式**：分支 `ThreeFish-AI/rsi-144-tempo-uplift-chain`（PR 待建，Draft）。① 新增 [tempo_audio.py](../../scripts/tempo_audio.py)：速率 SSOT＝timing.json 的 `narrationTempo`（缺省 1.0）、源恒为 tts-store 的 raw take（store 原语与时长读数经 [tts.py](../../scripts/tts.py) 的 vibe-tts 再导出复用，不另拷副本——不变量 16 口径）、atempo 保音高、回写 manifest `durationSec`、`--check` 可作渲染前门；② [tts.py](../../scripts/tts.py) 两处 store 恢复分支（逐句/块）加 stderr 提示（不改行为——工作区实践中守门由 `--check` 承担，不引入 narrationTempo 守门硬失败）；③ [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程节加整集提速段（避开并行批触碰的完成门清单段）；④ [tests/test_tempo_audio.py](../../tests/test_tempo_audio.py) 新增 18 例：stretch/duration 接缝注入 + 占位字节 fixture（同 test_tts_store 先例，不依赖真 mp3/ffmpeg/tts-store），恢复提示用源码扫描钉在场（基线 tts.py 上即红）。
+**处理方式**：分支 `ThreeFish-AI/rsi-144-tempo-uplift-chain`（PR [#105](https://github.com/ThreeFish-AI/vibe-video/pull/105)，Draft）。① 新增 [tempo_audio.py](../../scripts/tempo_audio.py)：速率 SSOT＝timing.json 的 `narrationTempo`（缺省 1.0）、源恒为 tts-store 的 raw take（store 原语与时长读数经 [tts.py](../../scripts/tts.py) 的 vibe-tts 再导出复用，不另拷副本——不变量 16 口径）、atempo 保音高、回写 manifest `durationSec`、`--check` 可作渲染前门；② [tts.py](../../scripts/tts.py) 两处 store 恢复分支（逐句/块）加 stderr 提示（不改行为——工作区实践中守门由 `--check` 承担，不引入 narrationTempo 守门硬失败）；③ [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程节加整集提速段（避开并行批触碰的完成门清单段）；④ [tests/test_tempo_audio.py](../../tests/test_tempo_audio.py) 新增 18 例：stretch/duration 接缝注入 + 占位字节 fixture（同 test_tts_store 先例，不依赖真 mp3/ffmpeg/tts-store），恢复提示用源码扫描钉在场（基线 tts.py 上即红）。
 
 **后续防范**：给「缓存恢复」类机制扩产物的衍生属性（如变速）时，恢复路径必须在运行现场提示衍生属性会回退，并配一个独立的渲染前核验门承接守门；工作区工具收编入仓时，先核对它依赖的机制原语是否已有 SSOT，收编版一律改经既有再导出面复用。
 
