@@ -2036,7 +2036,7 @@
 
 **表因**：（2026-12-03，PR #100 合并前上下文审阅的留痕，已脱敏）[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md)「串句块的处置」写「`emo` 照抄原块情绪」，原块台本带 `alpha=` 时只抄到方向；合成台本对拍：原块 α0.5 的同幕四句，改单句块后其后几句回落预设 0.28，台本校验零报错，同一句改块前后情感强度不一致。
 
-**根因**：第 314 行由 I-127（PR #100，内容提交 7d4e1ee）写入，增补「改作单句块」这一步时只写了 `emo` 一半；「块情绪」条（方向归一、强度＝预设 α0.28、可 `alpha=` 覆盖）出自 3b1607a（PR #17），超限拆开的子块继承整个 cue（含 alpha）出自 PR #19。代码侧：[build_narration.py](../../scripts/build_narration.py) 的 `CUES_BLOCK_KEYS = ("emo", "alpha")`，[tts.py](../../scripts/tts.py) 的 `alpha = float(cue.get("alpha", preset_alpha))`。
+**根因**：第 314 行由 I-127（PR #100，内容提交 7d4e1ee）写入，增补「改作单句块」这一步时只写了 `emo` 一半；「块情绪」条（方向归一、强度＝预设 α0.28、可 `alpha=` 覆盖）与超限拆开的子块继承整个 cue（含 alpha，评审回归二）都出自 3b1607a（PR #17）。代码侧：[build_narration.py](../../scripts/build_narration.py) 的 `CUES_BLOCK_KEYS = ("emo", "alpha")`，[tts.py](../../scripts/tts.py) 的 `alpha = float(cue.get("alpha", preset_alpha))`。
 
 **定性**：规约自相矛盾（指令字面结果与「照抄」本意、与子块继承口径相反） · T1（纯插入从句，`SKILL.md` 零改动）。
 
