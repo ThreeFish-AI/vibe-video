@@ -261,14 +261,16 @@ def check_budget(
     manifest = langs.manifest(root, lang)
     if manifest.is_file():
         m_items = json.loads(manifest.read_text(encoding="utf-8"))
-        added, gone, changed = manifest_drift(m_items, items)
-        if pre_tts and (added or gone or changed):
-            print(
-                "  实测口径：跳过——manifest 相对现稿已过期"
-                f"（新增 {len(added)} / 删除 {len(gone)} / 改写 {len(changed)} 句）；"
-                "本次 tts 重建后以全量 check 复核"
-            )
-            return
+        # 过期面只在 pre-TTS 位计算：全量 check 不碰 manifest_drift，行为才与改动前逐字相同
+        if pre_tts:
+            added, gone, changed = manifest_drift(m_items, items)
+            if added or gone or changed:
+                print(
+                    "  实测口径：跳过——manifest 相对现稿已过期"
+                    f"（新增 {len(added)} / 删除 {len(gone)} / 改写 {len(changed)} 句）；"
+                    "本次 tts 重建后以全量 check 复核"
+                )
+                return
         tts_view = view.get("tts", {})
         engine = tts_view.get("engine", config.default("tts.engine"))
         anchor = tts_view.get("style")

@@ -1542,6 +1542,22 @@ def test_full_check_still_enforces_measured_window_on_stale_manifest(project):
     assert "实测时长" in out and "句 id 集不一致" in out
 
 
+def test_full_check_tolerates_manifest_row_without_text(project):
+    """对照：全量 check 不计算过期面。manifest 行缺 text 字段（仓内三个写入者都会写，非现实
+    形态）时，全量 check 照常执法而不是报 KeyError——过期面只在 pre-TTS 位计算，全量
+    check 的行为才与改动前逐字相同。"""
+    import json
+
+    mpath = project / "video" / "public" / "audio" / "manifest.json"
+    rows = json.loads(mpath.read_text(encoding="utf-8"))
+    rows[0].pop("text")
+    mpath.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+    write_board(project, BOARD_OK)
+    write_config(project, CFG_OK)
+    rc, out = run_check(project)
+    assert rc == 0 and "KeyError" not in out, out
+
+
 EN_ADDED = {"id": "p1-03", "scene": "P1", "text": "One more sentence after the edit."}
 
 
