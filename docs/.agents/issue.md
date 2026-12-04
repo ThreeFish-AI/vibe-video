@@ -2040,7 +2040,7 @@
 
 **定性**：规约自相矛盾（登记类文件的条目次序与合并先后相悖） · T1（只动次序，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#115](https://github.com/ThreeFish-AI/vibe-video/pull/115)（分支 `ThreeFish-AI/rsi-141-changelog-added-order`，分支 commit 依次 1a6ffb2 → ea9f218，另有一个合入 main 的 merge commit）。[CHANGELOG.md](../../CHANGELOG.md) I-069 整行上移到该段最前，行字节不变，其余条目相对次序不变。回归锚（新建 `tests/test_changelog_order.py`，主 Agent 按协议 G3 授权）`test_i069_entry_precedes_i066_in_unreleased_added`。
+**处理方式**：PR [#115](https://github.com/ThreeFish-AI/vibe-video/pull/115)（分支 `ThreeFish-AI/rsi-141-changelog-added-order`，分支 commit 依次 1a6ffb2 → ea9f218，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[CHANGELOG.md](../../CHANGELOG.md) I-069 整行上移到该段最前，行字节不变，其余条目相对次序不变。回归锚（新建 `tests/test_changelog_order.py`，主 Agent 按协议 G3 授权）`test_i069_entry_precedes_i066_in_unreleased_added`。
 
 **后续防范**：补登历史条目时插到所在节的正确时间位置，不就近插在相邻条目下方。
 
