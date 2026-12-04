@@ -93,7 +93,7 @@ def offline_doctor_project(tmp_path: Path, monkeypatch) -> dict:
 
 # ---------------- I-122 回归共用：让 manifest 相对现稿过期 ----------------
 
-#: 改稿新增的一句：夹具四句（p0-01/02 · p1-01/02）之外的第五句，归 P1 幕。
+#: 改稿新增的一句：Fixture（预先构造的固定输入集）四句（p0-01/02 · p1-01/02）之外的第五句，归 P1 幕。
 ADDED_SENTENCE = {"id": "p1-03", "scene": "P1", "text": "改稿后新增的一句。"}
 
 

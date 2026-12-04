@@ -1427,7 +1427,7 @@ def test_quoted_theme_same_line_dedup(project):
 # 合成前：改稿增删或改写句子后，重跑 tts（正是让两者重新一致的动作）被旧 manifest 拦下。
 # 修法是 pre-TTS 位对「相对现稿过期的 manifest」点名跳过实测口径并早退；估算口径、其余
 # 文本门与全量 check 的行为一字不变。下文的「新鲜」指 manifest 每句的送合成文本与
-# narration.json 逐句相同（夹具默认如此）。
+# narration.json 逐句相同（Fixture 默认如此）。
 
 #: engine=edge 且无终声档锚点：I-034 的两个跳过分支都不触发，实测窗照常执法。
 CFG_EDGE_NARROW = (
