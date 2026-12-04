@@ -136,6 +136,7 @@
 | I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
 
 | I-130 | deliver 归档带出 captions 字幕三件套 | ✅ 已完成 | 2026-12-03 | [详情](#I-130) |
+| I-139 | README 前置依赖表补 gh 行 | 🔄 进行中 | — | [详情](#I-139) |
 | I-143 | 词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点） | 🔄 进行中 | — | [详情](#I-143) |
 | I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | 🔄 进行中 | — | [详情](#I-144) |
 
@@ -2030,6 +2031,21 @@
 **同类问题影响**：story 块切分完整性验收（I-127，[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md)）同用无调拼音比对口径，形态互证；重测触发条件 SSOT 仍在 §5.1「定锚取值的存放与重测」，本条只指针不复制；DIRECTING-CRAFT 行数 +1（并入 I-048 的 ≤500 预算门，现值 237 行余量充足）。
 **表因**：（2026-12-03，词级落点制片的运行时证据，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚取值」「定锚取值的存放与重测」（I-128，PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)）量出发声区间并落场景 r 值后，关键词实测时点没有核对手段——「落定同步带」自述制片时没有词级时间戳、到位帧判读分辨率约 ±4 帧；whisper `word_timestamps=True` 的核对流程（无调拼音匹配、近音容错、阈值判读、逐锚偏差表）只存在于工作区的临时脚本，任何仓都没有。
 **后续防范**：会话中验证有效的临时核对脚本随条目收编入仓，不留「只在工作区」的实践资产；量取工具与核对工具成对考虑（I-128 量、本条核对，重测触发条件同源）。
+<a id="I-139"></a>
+## I-139：README 前置依赖表补 gh 行
+
+**表因**：（2026-12-03，PR #102 合并前上下文审阅的留痕，已脱敏）[README.md](../../README.md) 前置依赖表没有 gh，而 I-129 起 [01](../../references/01-source-extraction.md)「需登录的信源」一节取数要用本机已登录的 `gh`；照表装好依赖的新机器，要到取证碰到需登录的信源才发现缺它。
+
+**根因**：gh 前提由 1eff7c0（PR #102，I-129）引入；README 的依赖表出自 8efa1c9（PR #3），是仓内前置依赖的定义处（SKILL.md frontmatter 的 compatibility 与 PIPELINE.md 都指向它）。PR #102 正文披露「是否登记为可选前置由维护者定」。
+
+**定性**：模板缺位（入口文档的前置依赖表缺项） · T1（纯补登记，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#113](https://github.com/ThreeFish-AI/vibe-video/pull/113)（分支 `ThreeFish-AI/rsi-139-readme-gh-prerequisite`，分支 commit 依次 66951b4 → d77c886，另有一个合入 main 的 merge commit）。[README.md](../../README.md) 前置依赖表末尾新增「（可选）gh」行：仅用于需登录的信源取证，取数用本机已登录的 `gh`，用法与边界指向 01「需登录的信源」节；式样照抄「（可选）IndexTTS-2.5 本地服务」行，说明句与既有表行不动。回归锚 `tests/test_docs_paths.py::test_readme_prerequisites_gh_row_pinned`。
+
+**后续防范**：规格里第一次出现新的宿主命令行前提时，同批回填 README 前置依赖表，按需工具标「（可选）」并指向规格节。
+
+**同类问题影响**：是否把 gh 登记为可选前置是 PR #102 留给维护者的裁决项，本条按推荐默认落地；若裁定不登记，应关闭本条 PR。
+
 <a id="I-143"></a>
 ## I-143：词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点）
 <a id="I-144"></a>
