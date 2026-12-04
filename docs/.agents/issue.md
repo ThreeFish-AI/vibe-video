@@ -2040,7 +2040,7 @@
 
 **定性**：规约自相矛盾（同一类数值被指到两个落点） · T1（纯插入辖域从句，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#109](https://github.com/ThreeFish-AI/vibe-video/pull/109)（分支 `ThreeFish-AI/rsi-135-threshold-value-location`，分支 commit 依次 71fcd08 → ac8aa91，另有一个合入 main 的 merge commit）。[DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) 第 172 行原句全文保留，追加辖域从句：量的是正片逐句 mp3 时数值落本集数据文件头部注释，片头的阈值与帧数不在本条、仍按 SERIES-INTRO 落各集片头组件内的 T 表头注，并写明顺指针读到「见各集 T 表头注」时的坑位。SERIES-INTRO 不动。回归锚 `tests/test_directing_craft.py::test_threshold_value_location_is_scoped`。
+**处理方式**：PR [#109](https://github.com/ThreeFish-AI/vibe-video/pull/109)（分支 `ThreeFish-AI/rsi-135-threshold-value-location`，squash 前的分支 commit 依次 71fcd08 → ac8aa91，另有一个合入 main 的 merge commit）。[DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) 第 172 行原句全文保留，追加辖域从句：量的是正片逐句 mp3 时数值落本集数据文件头部注释，片头的阈值与帧数不在本条、仍按 SERIES-INTRO 落各集片头组件内的 T 表头注，并写明顺指针读到「见各集 T 表头注」时的坑位。SERIES-INTRO 不动。回归锚 `tests/test_directing_craft.py::test_threshold_value_location_is_scoped`。
 
 **后续防范**：新增规约句把口径指向别处时，核对被指处的辖域与本条是否一致，不一致就在本条写明辖域，不改定义处。
 
