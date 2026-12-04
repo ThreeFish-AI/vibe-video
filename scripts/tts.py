@@ -483,7 +483,12 @@ async def synth_indextts(
     if local_hit:
         pass
     elif not force and store_restore(sid, digest, out_dir, store, slug):
-        pass  # 版本库回收命中：mp3 + .sha 已落位，等价集内缓存命中（--force 不走库）
+        print(
+            f"WARN 版本库回收带回 1.0× raw take（{sid}）：timing.json narrationTempo≠1"
+            " 时渲染前须重跑 tempo_audio.py",
+            file=sys.stderr,
+        )
+        # 版本库回收命中：mp3 + .sha 已落位，等价集内缓存命中（--force 不走库）
     else:
         async with sem:
             last_err: Exception | None = None
@@ -672,6 +677,7 @@ async def synth_block_indextts(
 
     # 块=缓存单位：全部成员命中（集内或版本库回收）才跳过合成，否则整块重录
     all_hit = True
+    restored: list[str] = []
     if not force:
         for k, item in enumerate(block_items):
             mp3 = out_dir / f"{item['id']}.mp3"
@@ -684,8 +690,16 @@ async def synth_block_indextts(
             ):
                 if not store_restore(item["id"], digests[k], out_dir, store, slug):
                     all_hit = False
+                else:
+                    restored.append(item["id"])
     else:
         all_hit = False
+    if restored:  # 恢复带回的是 1.0× raw take（块级聚合一条，不逐句刷屏）
+        print(
+            f"WARN 版本库回收带回 1.0× raw take（{restored[0]}…共 {len(restored)} 句）："
+            "timing.json narrationTempo≠1 时渲染前须重跑 tempo_audio.py",
+            file=sys.stderr,
+        )
 
     async def request(text: str, w: list[float], label: str, pad: float) -> dict:
         # 锁只罩单次请求（含重试）：兜底要再发请求，锁内递归会与 Semaphore(1) 自锁
