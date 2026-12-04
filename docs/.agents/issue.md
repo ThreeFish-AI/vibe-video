@@ -136,6 +136,7 @@
 | I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
 
 | I-130 | deliver 归档带出 captions 字幕三件套 | ✅ 已完成 | 2026-12-03 | [详情](#I-130) |
+| I-133 | 07 完成门补上 story 档块切分完整性验收的指针 | ✅ 已完成 | 2026-12-04 | [详情](#I-133) |
 | I-143 | 词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点） | 🔄 进行中 | — | [详情](#I-143) |
 | I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | 🔄 进行中 | — | [详情](#I-144) |
 
@@ -2030,6 +2031,21 @@
 **同类问题影响**：story 块切分完整性验收（I-127，[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md)）同用无调拼音比对口径，形态互证；重测触发条件 SSOT 仍在 §5.1「定锚取值的存放与重测」，本条只指针不复制；DIRECTING-CRAFT 行数 +1（并入 I-048 的 ≤500 预算门，现值 237 行余量充足）。
 **表因**：（2026-12-03，词级落点制片的运行时证据，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚取值」「定锚取值的存放与重测」（I-128，PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)）量出发声区间并落场景 r 值后，关键词实测时点没有核对手段——「落定同步带」自述制片时没有词级时间戳、到位帧判读分辨率约 ±4 帧；whisper `word_timestamps=True` 的核对流程（无调拼音匹配、近音容错、阈值判读、逐锚偏差表）只存在于工作区的临时脚本，任何仓都没有。
 **后续防范**：会话中验证有效的临时核对脚本随条目收编入仓，不留「只在工作区」的实践资产；量取工具与核对工具成对考虑（I-128 量、本条核对，重测触发条件同源）。
+<a id="I-133"></a>
+## I-133：07 完成门补上 story 档块切分完整性验收的指针
+
+**表因**：（2026-12-03，PR #100 合并前上下文审阅的留痕，已脱敏）[07-tts-voice.md](../../references/07-tts-voice.md)「完成门（交给 Stage ⑨ 前）」末条只点名句尾英文词的无偏 ASR 验收；I-127 在 [VOICE-CLONING §4.5](../../references/VOICE-CLONING.md) 定下「story 档每集交付前，全部多句块切出的句必须过一遍」，这一义务只挂在重配流程第 6 步，照完成门清单逐项过会漏掉串句验收。
+
+**根因**：I-127（PR #100，内容提交 7d4e1ee）在 07 上的 diff 只有第 50 行一个 hunk，没有回查同一文件的完成门清单；完成门末条的句尾英文词验收出自 38ed490（ISSUE-192 教训）。
+
+**定性**：规约自相矛盾（完成门清单与 §4.5 的交付前义务不同步） · T1（只补指针，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#107](https://github.com/ThreeFish-AI/vibe-video/pull/107)（分支 `ThreeFish-AI/rsi-133-completion-gate-split-acceptance`，squash 前的分支 commit 依次 e2a7d6e → 304c033，另有一个合入 main 的 merge commit）。[07-tts-voice.md](../../references/07-tts-voice.md) 完成门末条原句全文保留，句末追加 story 档指针：另按 VOICE-CLONING §4.5 跑块切分完整性验收，全部多句块切出的句都要过一遍，切出句数对不等于句界对，`--plan` 与 `blockSplit` 都不报串句；验收口径与处置仍以 §4.5 为唯一定义处。回归锚 `tests/test_voice_tiers.py::test_stage7_completion_gate_points_to_split_acceptance`。
+
+**后续防范**：给一项验收立定义时，同步检查同一阶段的完成门与交付清单是否列出它；定义处与清单之间只放指针，不复制口径。
+
+**同类问题影响**：往完成门加一项属 T1 指针修正还是 T3 口径的阶段门禁，Steward 与 Verifier 均判 T1（仓库阶段门禁由 `stages.toml` 的 gate 字段定义，本条未触碰），交维护者在合并时确认。
+
 <a id="I-143"></a>
 ## I-143：词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点）
 <a id="I-144"></a>
