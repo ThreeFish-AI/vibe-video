@@ -155,7 +155,7 @@ uv run --no-project --with pillow --with numpy $T/scripts/qa_frames.py \
    之后走缓存仅 4–5 秒**，全片 39 镜可负担）；
 4. 灰度均值扫一遍查黑帧/重复帧，再人眼看构图与语义（判读维度按上方目检清单第 6 条「导演级四维」）。
 
-步骤 1–3 已机械化：`uv run --no-project --with mutagen $T/scripts/qa_frames.py --project $P --stills-plan [--chars-per-sec 5]`（不需视频；读 mp3 时长要 mutagen，音频目录有现稿 mp3 而缺它时点名退出）按混合时间轴逐镜打印 `remotion still` 命令，盘上 `manifest.json` 与音频一致时复制即可执行；不一致时排期器多打一行提示（`remotion still` 仍按盘上 `manifest.json` 排轴；排期器给的帧号按盘上音频实测，mp3 缺失的句仍是估计值，以 tts 收尾重写 `manifest.json` 之后为准），`manifest.json` 缺失时拒渲。
+步骤 1–3 已机械化：`uv run --no-project --with mutagen $T/scripts/qa_frames.py --project $P --stills-plan [--chars-per-sec 5]`（不需视频；读 mp3 时长要 mutagen，音频目录有现稿 mp3 而缺它时点名退出）按混合时间轴逐镜打印 `remotion still` 命令，盘上 `manifest.json` 与音频一致时复制即可执行；不一致时排期器多打提示行（`remotion still` 仍按盘上 `manifest.json` 排轴；排期器给的帧号按盘上音频实测，mp3 缺失的句仍是估计值，以 tts 收尾重写 `manifest.json` 之后为准），`manifest.json` 缺失时拒渲。
 
 **为什么必须用真实时长**（本集实测，等长外推下三处全部漏检）：
 
