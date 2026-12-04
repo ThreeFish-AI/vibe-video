@@ -526,7 +526,7 @@ def test_series_layers_i18n_passthrough(tmp_path):
 # 差一点就整句消失、build 仍退出 0，被丢的句不进配音与字幕，事后只能靠听发现。
 # 现在未识别的非空行一律记结构错（三类文案），标题行与 `>` 备注仍识别后跳过。
 
-#: 七种近失句行写法（像句行却不合 LINE_RE）。
+#: 八种近失句行写法（像句行却不合 LINE_RE）。
 NEAR_MISS_LINES = [
     ("star", "* [p0-02] 第二句。"),
     ("nospace", "- [p0-02]第二句。"),
@@ -535,6 +535,7 @@ NEAR_MISS_LINES = [
     ("nomarker", "[p0-02] 第二句。"),
     ("indent", "  - [p0-02] 第二句。"),
     ("underscore", "- [p0_02] 第二句。"),
+    ("fullwidth", "- 【p0-02】 第二句。"),
 ]
 
 
@@ -543,7 +544,9 @@ NEAR_MISS_LINES = [
 )
 def test_near_miss_sentence_line_fails_naming_lineno(tmp_path, near):
     """近失句行硬失败：rc 非零、文案点名 `narration.md:3` 与「不合文法」、不落
-    narration.json——此前七种写法全部 rc=0，句 p0-02 静默消失。"""
+    narration.json——此前八种写法全部 rc=0，句 p0-02 静默消失。全角方括号的
+    `- 【p0-02】 第二句。` 也是近失句行：方括号半角、全角都认，不落续行类或
+    未识别类。"""
     root = make_project(
         tmp_path, f"## P0\n- [p0-01] 第一句。\n{near}\n- [p0-03] 第三句。\n"
     )
@@ -603,10 +606,29 @@ def test_unrecognized_nonempty_line_fails(tmp_path, stray):
     assert "narration.md:3" in out and "无法识别的非空行" in out, out
 
 
+@pytest.mark.parametrize(
+    "first",
+    ["#没有空格的井号行", "\ufeff# 逐字稿：片名", "这是没有前缀的一行。"],
+    ids=["hash_no_space", "bom_heading", "prose"],
+)
+def test_unrecognized_first_line_fails_as_unrecognized(tmp_path, first):
+    """第 1 行就是未识别的非空行时报「无法识别的非空行」，不报「续行」：首行之前
+    没有句行可续（`last_line_no` 的哨兵值 0 曾与「上一条句行在第 0 行」相撞，任何
+    未识别的首行都误落续行类）。`#` 后无空格、BOM 开头的标题（BOM 挡住列 0 的
+    `#`，不是 ATX 标题）、裸散文各一例，都点名 `narration.md:1`，不落 narration.json。"""
+    root = make_project(tmp_path, f"{first}\n## P0 开场\n- [p0-01] 第一句。\n")
+    r = run_build(root)
+    assert r.returncode != 0
+    out = r.stderr + r.stdout
+    assert "narration.md:1" in out and "无法识别的非空行" in out, out
+    assert "续行" not in out, out
+    assert not (root / "script" / "narration.json").exists()
+
+
 def test_headings_and_notes_skipped_without_breaking_beats(tmp_path):
     """识别后跳过的行照旧跳过：首行片名（一级标题）、含句行字面的格式约定备注、
-    单独一个 `>`、`###` 小标题、非 Pn 的二级标题都不报错、不入 chapters.json，
-    且都不碰 beat（断 beat 只认空行）。"""
+    单独一个 `>`、`###` 小标题、`####` 四级标题、非 Pn 的二级标题都不报错、不入
+    chapters.json，且都不碰 beat（断 beat 只认空行）。ATX 标题一至六级都认。"""
     md = (
         "# 逐字稿：片名（v1）\n"
         "\n"
@@ -620,6 +642,7 @@ def test_headings_and_notes_skipped_without_breaking_beats(tmp_path):
         "> 角标：Foo\n"
         "- [p0-02] 乙句。\n"
         "### 小标题\n"
+        "#### 四级标题\n"
         "- [p0-03] 丙句。\n"
         "\n"
         "## 不相关标题\n"
@@ -635,7 +658,11 @@ def test_headings_and_notes_skipped_without_breaking_beats(tmp_path):
         {"id": "p0-03", "scene": "P0", "text": "丙句。"},  # `###` 小标题不碰 beat_break
     ]
     chapters = (root / "video" / "src" / "chapters.json").read_text(encoding="utf-8")
-    assert "不相关标题" not in chapters and "小标题" not in chapters
+    assert (
+        "不相关标题" not in chapters
+        and "小标题" not in chapters
+        and "四级标题" not in chapters
+    )
 
 
 def test_compliant_sentence_variants_stay_accepted(tmp_path):

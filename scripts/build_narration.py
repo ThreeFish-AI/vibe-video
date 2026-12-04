@@ -71,9 +71,10 @@ LINE_RE = re.compile(r"^- \[(?P<id>[a-z0-9-]+)\]\s+(?P<text>.+)$")
 #: 经 emit_chapters 落盘 video/src/chapters.json。分隔符类兼容 `## P2 标题` /
 #: `## P2：标题` / `## P2`（空标题）三种写法。
 SCENE_RE = re.compile(r"^## (?P<scene>P\d+)\b[\s:：—\-·]*(?P<title>.*)$")
-#: 近失句行（I-118）：像句行却不合 LINE_RE 的非空行——列表符后接方括号，或行内
-#: 出现 `[pN-MM]` 形态的句 id。只决定报错文案的类别，是否报错由白名单兜底。
-NEAR_LINE_RE = re.compile(r"^\s*[-*+]\s*\[|\[[A-Za-z]*\d+-[0-9A-Za-z]+\]")
+#: 近失句行（I-118）：像句行却不合 LINE_RE 的非空行——列表符后接方括号（半角 `[`
+#: 与全角 `【` 都认），或行内出现 `[pN-MM]`、`【pN-MM】` 形态的句 id。只决定报错
+#: 文案的类别，是否报错由白名单兜底。
+NEAR_LINE_RE = re.compile(r"^\s*[-*+]\s*[\[【]|[\[【][A-Za-z]*\d+-[0-9A-Za-z]+[\]】]")
 #: 识别后跳过的标题行：非 Pn 幕标题的 ATX 标题（首行片名 `# 逐字稿：…`、`###`
 #: 小标题）。`#` 后无空格的不是 ATX 标题，照常报错。
 HEADING_RE = re.compile(r"^#{1,6}(?:\s|$)")
@@ -119,7 +120,7 @@ def parse_md(
     # 供 check_script --term-density 逐 beat 统计（I-015）。`>` 备注行不断 beat——
     # 断行依据是空行（03 格式契约）；标记只增不改既有键，配音/字幕/时间轴零波及。
     beat_break = True  # 幕首句天然开一个 beat
-    last_line_no = 0  # 最近一条句行的行号：判「紧跟句行的无前缀续行」
+    last_line_no = -1  # 最近一条句行的行号：判「紧跟句行的无前缀续行」；-1 表示此前没有句行，首行未识别时不落续行类
     for lineno, raw in enumerate(src.read_text(encoding="utf-8").splitlines(), 1):
         if m := SCENE_RE.match(raw):
             scene = m.group("scene")
