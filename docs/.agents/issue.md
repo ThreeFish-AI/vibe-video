@@ -2040,7 +2040,7 @@
 
 **定性**：模板缺位（新增规约句未套协议 §11 的声明写法） · T1（纯插入括注，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#111](https://github.com/ThreeFish-AI/vibe-video/pull/111)（分支 `ThreeFish-AI/rsi-137-rule-declaration-form`，分支 commit 依次 90007b2 → d425a67，另有一个合入 main 的 merge commit）。两句各插入一处「（无条件全局规则：<理由>）」括注，理由取自同条已有说法：量出的数只对量过的那份 mp3 有效，只放一处，换 take 重测后才做得到只改这一处；登录态只来自用户本人，令牌写进清单或笔记会随集目录一起外发。原句全文保留。回归锚 `tests/test_directing_craft.py::test_anchor_storage_declares_unconditional_rule` 与 `tests/test_source_types.py::test_login_token_ban_declares_unconditional_rule`。
+**处理方式**：PR [#111](https://github.com/ThreeFish-AI/vibe-video/pull/111)（分支 `ThreeFish-AI/rsi-137-rule-declaration-form`，分支 commit 依次 90007b2 → d425a67，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。两句各插入一处「（无条件全局规则：<理由>）」括注，理由取自同条已有说法：量出的数只对量过的那份 mp3 有效，只放一处，换 take 重测后才做得到只改这一处；登录态只来自用户本人，令牌写进清单或笔记会随集目录一起外发。原句全文保留。回归锚 `tests/test_directing_craft.py::test_anchor_storage_declares_unconditional_rule` 与 `tests/test_source_types.py::test_login_token_ban_declares_unconditional_rule`。
 
 **后续防范**：新增没有适用条件的禁令时，同句显式写「无条件全局规则：<理由>」；同条混有条件句时声明落在句级，不落在条级。
 
