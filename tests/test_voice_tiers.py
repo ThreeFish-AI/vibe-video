@@ -111,3 +111,28 @@ def test_stage7_dual_path_edge_final_delivery():
         "07 完成门须以「末次 TTS」表述——「终声完成后…才算交付」可被读作"
         "交付前须有克隆终声（I-047）"
     )
+
+
+def test_stage7_completion_gate_points_to_split_acceptance():
+    """07 完成门须含 story 档块切分完整性验收指针，且不顶替句尾英文词验收原句（I-133）。
+
+    I-127 定下的「story 档每集交付前，全部多句块切出的句必须过一遍」此前只挂在
+    重配流程第 6 步，照完成门清单逐项过会漏掉串句验收。指针断言限定在完成门
+    小节：这两串本就住在决策树与重配流程第 6 步，对全文判恒真。
+    """
+    text = (REFERENCES / "07-tts-voice.md").read_text(encoding="utf-8")
+    heading = "## 完成门（交给 Stage ⑨ 前）"
+    assert heading in text, "07 缺「完成门（交给 Stage ⑨ 前）」节"
+    gate = text.split(heading, 1)[1].split("\n## ", 1)[0]
+    assert "跑块切分完整性验收" in gate, (
+        "07 完成门缺 story 档块切分完整性验收指针：指针只挂在重配流程第 6 步，"
+        "照完成门清单逐项过会漏掉串句验收（I-133）"
+    )
+    assert "[VOICE-CLONING §4.5](VOICE-CLONING.md)" in gate, (
+        "07 完成门的块切分完整性验收指针须指向 VOICE-CLONING §4.5"
+        "（口径与处置的唯一定义处）（I-133）"
+    )
+    assert "句尾英文产品名收尾的句子跑无偏 ASR-与逐字稿 diff" in gate, (
+        "07 完成门丢了句尾英文词的无偏 ASR 验收原句：补指针是在末条追加，"
+        "不得顶替（I-133）"
+    )
