@@ -107,6 +107,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **分幕复检排期器的实测口径改读逐句 mp3**（I-121，PR [#121](https://github.com/ThreeFish-AI/vibe-video/pull/121)）：克隆长跑中途 manifest 还是上一版或尚未写出时，帧号不再按旧时长或纯外推算；音频目录有现稿 mp3 而缺 mutagen 时点名退出；规格里的命令行补上 `--with mutagen`。渲染侧仍按盘上 manifest 排轴，排期器会在不一致时提示。背景见 [台账](docs/.agents/issue.md)。
 - **CHANGELOG Added 节 I-069 挪到 I-066 之前**（I-141，PR [#115](https://github.com/ThreeFish-AI/vibe-video/pull/115)）：Added 节此前 I-066（PR #49）排在 I-069（PR #51）之前，而 #51 晚于 #49 合并，节首按合并先后新的在上（节首即最新合并的一条），I-069 应在前。错位起于 PR #51 补登条目时没插到节首，而是紧接着插在 PR #50 刚补登的 I-066 下方；本条把 I-069 挪回该段最前、排在 I-068 之上，其余条目不动，条目文字零改动。背景见 [台账](docs/.agents/issue.md)。
 - **需登录的信源小节补上 PR 行内评论端点**（I-140，PR [#114](https://github.com/ThreeFish-AI/vibe-video/pull/114)）：[references/01](references/01-source-extraction.md) 「需登录的信源」小节第 1 条「怎么取」此前只写评论另取 `issues/<n>/comments`，照此取 PR 的行内 review 评论会落空：行内评论只在 `pulls/<n>/comments` 返回，两个端点返回的评论 id 零交集，字段也不同（行内评论带 `path`、`line` 等定位字段）。现在在原句后补明两个端点各取哪类评论与这个坑位，取数步骤不变。背景见 [台账](docs/.agents/issue.md)。
 - **README 前置依赖表补 gh 行**（I-139，PR [#113](https://github.com/ThreeFish-AI/vibe-video/pull/113)）：[README.md](README.md) 的前置依赖表此前没有 gh，而 I-129 起 [01](references/01-source-extraction.md)「需登录的信源」一节取数要用本机已登录的 `gh`：照表装好依赖的新机器，要到取证碰到需登录的信源（私有仓库的文件、Issue、PR）才发现缺它。现在表尾补「（可选）gh」一行，式样同「（可选）IndexTTS-2.5 本地服务」行，写明仅用于该路径，用法与边界指向规格该节、不另抄正文。规格不动；「Skill 本体是纯指令，零依赖即装即用」一句仍成立（gh 是按需工具链的一员，与 uv、pnpm 同类），未改。背景见 [台账](docs/.agents/issue.md)。
