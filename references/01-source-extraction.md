@@ -107,7 +107,7 @@ uv run --no-project $T/scripts/source_ledger.py --project $P verify    # 交付�
 
 适用条件：信源要登录才能读（私有仓库里的文件、Issue、PR）。`source_ledger.py` 只有匿名通道（`http_get` 只带 User-Agent）：匿名请求得到 404 或 403 时 `fetch` 报「抓取失败」、以退出码 1 结束，条目写不进 `research/sources.toml`。所以这类信源进不了台账，取与验按下面三条走：取数用本机已登录的 `gh`（HTTP 客户端，不起浏览器，与上方三档通道纪律的 ① 同向）；非 GitHub 站点的登录墙不属于本节，仍按该纪律与 [PIPELINE.md §十「浏览器进程纪律」](./PIPELINE.md) 的 Tier 3 处理。
 
-1. **怎么取**：固定提交下的文件用 `gh api "repos/<owner>/<repo>/contents/<path>?ref=<commit sha>" -H "Accept: application/vnd.github.raw"` 取原始字节，`ref` 只写 commit sha、不写分支名（与 A 轨「不可变引用」是同一条纪律）；Issue 与 PR 用 `gh api repos/<owner>/<repo>/issues/<n>` 取 JSON（PR 的主体同用 issues 端点，评论另取 `issues/<n>/comments`）。快照落 `$P/research/login-sources/`，文件名带信源名；Issue 与 PR 落 `.json`，markdown 原文加 `.txt` 后缀（同 `source-archive/` 的做法，避免原文里的相对链接被 `check_series` 规则 5 判成死链）。出处登记在 `source-notes.md` 头部，逐条一行：信源名、URL 或端点、固定引用（文件写 commit sha；Issue 与 PR 是会变的活信源，写取数日期）、原始字节的 sha256 与取数日期。
+1. **怎么取**：固定提交下的文件用 `gh api "repos/<owner>/<repo>/contents/<path>?ref=<commit sha>" -H "Accept: application/vnd.github.raw"` 取原始字节，`ref` 只写 commit sha、不写分支名（与 A 轨「不可变引用」是同一条纪律）；Issue 与 PR 用 `gh api repos/<owner>/<repo>/issues/<n>` 取 JSON（PR 的主体同用 issues 端点，评论另取 `issues/<n>/comments`，这是会话评论，即 Conversation 页签下的评论；PR 的行内 review 评论，即挂在 diff 某一行上的评论，不在这个端点，另取 `pulls/<n>/comments`；坑位：按 `issues/<n>/comments` 取行内评论时端点不报错，只是返回里没有它，两处返回结构也不同，行内评论多出 `path`、`line` 等定位字段）。快照落 `$P/research/login-sources/`，文件名带信源名；Issue 与 PR 落 `.json`，markdown 原文加 `.txt` 后缀（同 `source-archive/` 的做法，避免原文里的相对链接被 `check_series` 规则 5 判成死链）。出处登记在 `source-notes.md` 头部，逐条一行：信源名、URL 或端点、固定引用（文件写 commit sha；Issue 与 PR 是会变的活信源，写取数日期）、原始字节的 sha256 与取数日期。
 
    ```bash
    mkdir -p "$P/research/login-sources"
@@ -119,7 +119,7 @@ uv run --no-project $T/scripts/source_ledger.py --project $P verify    # 交付�
 
 2. **怎么验**：条件：本集用了这类信源，交付前必做。做法：按头部的登记重取一次，`shasum -a 256` 与登记值比对。坑位：文件类的 sha256 变了，说明登记的 `ref` 不是不可变引用（固定提交的内容按定义不变），多半是写成了分支名，改成 commit sha 重取，再回到笔记复核引自它的断言；Issue 与 PR 是活信源，sha256 变了不判失败（评论数、`updated_at`、状态都随时间变），改去 `source-notes.md` 核对引自它的结论是否仍成立，不成立的修正笔记并回到 ④ 复核。复核日期与结论追加在该条登记行末尾，作为交付验收那一条人工复核的凭据。
 
-3. **边界与坑位**：这类信源不进 `research/sources.toml`，而 `verify` 只重抓清单里已有的条目（清单为空时照样报「受检 0 · FAIL 0」、以退出码 0 结束），所以「七、验收」的 `verify` FAIL 0 不覆盖它们，验收单要另列一条人工复核（凭据见上条）。登录令牌与 Cookie 严禁写进清单、笔记或命令行：`gh api` 自动带 gh 自己的登录态，令牌只存在于那里；无 gh 或未登录时把该信源标「待用户提供」交回用户，不得为取证自行登录或索要、粘贴凭证（登录态只来自用户本人，同上方通道纪律 ③）。快照是要登录才可见的内容，而集目录会被单独取出交付（见「多章批量取证」第 4 条），默认不随交付外发；不能外发时只保留头部登记的指纹与出处，不落字节副本。
+3. **边界与坑位**：这类信源不进 `research/sources.toml`，而 `verify` 只重抓清单里已有的条目（清单为空时照样报「受检 0 · FAIL 0」、以退出码 0 结束），所以「七、验收」的 `verify` FAIL 0 不覆盖它们，验收单要另列一条人工复核（凭据见上条）。登录令牌与 Cookie 严禁写进清单、笔记或命令行（无条件全局规则：登录态只来自用户本人，令牌写进清单或笔记会随集目录一起外发）：`gh api` 自动带 gh 自己的登录态，令牌只存在于那里；无 gh 或未登录时把该信源标「待用户提供」交回用户，不得为取证自行登录或索要、粘贴凭证（登录态只来自用户本人，同上方通道纪律 ③）。快照是要登录才可见的内容，而集目录会被单独取出交付（见「多章批量取证」第 4 条），默认不随交付外发；不能外发时只保留头部登记的指纹与出处，不落字节副本。
 
 ## 二、证据三级（B 型的核心发明，必须写进事实源头部）
 
@@ -273,7 +273,7 @@ uv run --no-project $T/scripts/source_ledger.py --project $P fetch --name ua-gra
 
 ## 八、验收
 
-- 抽 10 条断言回溯 gl-notes 命中；数字断言穿透原始信源全中；活源台账 `verify` FAIL 0；核心机制的具体走查实例与破坏性反例已在 `gl-notes.md` 完整保留供下游切镜。
+- 抽 10 条断言回溯 gl-notes 命中；数字断言穿透原始信源全中；活源台账 `verify` FAIL 0（只覆盖 `research/sources.toml` 清单内的条目，本集用了需登录的信源时验收单按「需登录的信源」一节另列一条人工复核，登记行落 `gl-notes.md` 头部、不另开 source-notes）；核心机制的具体走查实例与破坏性反例已在 `gl-notes.md` 完整保留供下游切镜。
 
 ---
 
@@ -310,4 +310,4 @@ uv run --no-project $T/scripts/source_ledger.py --project $P fetch --name ua-gra
    记明「原文不可归档」的理由。
 5. 验收追加：`audit` 离线零报警 + `verify` FAIL 0 之外，地图本身的形状由
    `tests/test_source_map.py` 执法（pin 覆盖、slug 唯一、派生名全局不撞等）；
-   建了归档的集另核 `source-archive/{LICENSE,README.md}` 二者齐备。
+   建了归档的集另核 `source-archive/{LICENSE,README.md}` 二者齐备。`verify` FAIL 0 只覆盖 `research/sources.toml` 清单内的条目，本集用了需登录的信源时验收单按「需登录的信源」一节另列一条人工复核。
