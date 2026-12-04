@@ -2040,7 +2040,7 @@
 
 **定性**：规约自相矛盾（指令字面结果与「照抄」本意、与子块继承口径相反） · T1（纯插入从句，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#108](https://github.com/ThreeFish-AI/vibe-video/pull/108)（分支 `ThreeFish-AI/rsi-134-block-emo-alpha-copy`，分支 commit 依次 603cd6d → 253d360，另有一个合入 main 的 merge commit）。[VOICE-CLONING.md](../../references/VOICE-CLONING.md) §4.5「串句块的处置」括注内追加从句：原块台本写有 `alpha=` 时 `alpha=` 一并照抄，漏写即回落预设强度，口径指回同节「块情绪」条、不另立数值。回归锚 `tests/test_tts_resume.py::test_block_alpha_copy_clause_anchored_to_manual`。
+**处理方式**：PR [#108](https://github.com/ThreeFish-AI/vibe-video/pull/108)（分支 `ThreeFish-AI/rsi-134-block-emo-alpha-copy`，squash 前的分支 commit 依次 603cd6d → 253d360，另有一个合入 main 的 merge commit）。[VOICE-CLONING.md](../../references/VOICE-CLONING.md) §4.5「串句块的处置」括注内追加从句：原块台本写有 `alpha=` 时 `alpha=` 一并照抄，漏写即回落预设强度，口径指回同节「块情绪」条、不另立数值。回归锚 `tests/test_tts_resume.py::test_block_alpha_copy_clause_anchored_to_manual`。
 
 **后续防范**：写「照抄某配置」类步骤时，列全该配置的全部键（此处 `emo` 与 `alpha`），并对照解析代码确认缺键时的回落值。
 
