@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import importlib.util
 import io
 import json
 import sys
@@ -1065,6 +1066,33 @@ def test_stills_plan_without_mutagen_exits_loudly_when_mp3_present(
     assert "抽帧计划" not in capsys.readouterr().out
 
 
+def test_stills_plan_manifest_only_needs_no_mutagen(project, monkeypatch, capsys):
+    """没有 mp3 就不触发导入：check_series.py 顶层 import 本模块，零依赖路径不能坏。
+
+    屏蔽 mutagen（sys.modules 置 None，先自检挡得住导入）后按源文件再装一份
+    qa_frames，模块顶层也在屏蔽下重跑；对只有 manifest 的工程跑 --stills-plan，
+    输出与黄金合同 test_stills_plan_golden_output 的全文逐字相同（未屏蔽时的全文
+    由那条黄金测试钉住，这里取它作对照）。"""
+    monkeypatch.setattr(
+        sys, "argv", ["qa_frames.py", "--project", str(project), "--stills-plan"]
+    )
+    qa_frames.main()
+    plain = capsys.readouterr().out
+    monkeypatch.setitem(sys.modules, "mutagen", None)
+    with pytest.raises(ModuleNotFoundError):  # 对照：屏蔽挡得住导入
+        importlib.import_module("mutagen")
+    spec = importlib.util.spec_from_file_location(
+        "qa_frames_blocked", qa_frames.__file__
+    )
+    fresh = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, fresh)
+    # 模块顶层的 sys.path.insert 会重跑一次，换一份列表让收尾能还原
+    monkeypatch.setattr(sys, "path", sys.path[:])
+    spec.loader.exec_module(fresh)  # 顶层若 import mutagen，到这里就红
+    fresh.main()
+    assert capsys.readouterr().out == plain
+
+
 def test_stills_plan_warns_when_mp3_disagrees_with_manifest(
     project, monkeypatch, capsys
 ):
@@ -1074,7 +1102,8 @@ def test_stills_plan_warns_when_mp3_disagrees_with_manifest(
     out = _plan(project, monkeypatch, capsys)
     assert "4 句的 mp3 时长与 manifest.json 不一致" in out, out
     assert (
-        "按盘上 manifest 排轴，这里的帧号是 tts 收尾重写 manifest 之后的读数" in out
+        "按盘上 manifest 排轴，这里的帧号按盘上音频实测，mp3 缺失的句仍是估计值，"
+        "以 tts 收尾重写 manifest 之后为准" in out
     ), out
     _rewrite_manifest_from_mp3(project)
     out = _plan(project, monkeypatch, capsys)

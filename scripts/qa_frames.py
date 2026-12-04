@@ -49,8 +49,8 @@ A/B 对拍（有帧时 advisory；零匹配帧硬失败，供重制/重构回归
     实测（缺失或读不出时长的句回落 manifest）+ narration.json + storyboard beats，
     混合时间轴（timeline.blend）后按每镜中点帧号，逐行打印 `remotion still` 命令，
     无需先有 draft.mp4（`still` 直接渲帧，首帧打包 ~100s、后续 4–5s/帧）。
-    `still` 仍按盘上 manifest 排轴：帧号以 tts 收尾重写 manifest 之后为准，
-    manifest.json 不在时拒渲。
+    `still` 仍按盘上 manifest 排轴：帧号按盘上音频实测，mp3 缺失的句仍是估计值，
+    以 tts 收尾重写 manifest 之后为准；manifest.json 不在时拒渲。
 
 用法：uv run --no-project [--with pillow --with numpy] $T/scripts/qa_frames.py \
           --project $P [--lang zh|en] <video.mp4> [--scene P2|--last-n 6|句id…] [--check]
@@ -221,7 +221,9 @@ def stills_plan(root: Path, chars_per_sec: float | None, lang: str) -> None:
         f">> 抽帧计划 · {root.name} · {len(beats)} 镜 · {head}\n"
         f"    在 video/ 目录下执行（首帧含打包 ~100s，之后每帧 4–5s）："
     )
-    if from_manifest and mp3_on_disk:  # 只有 manifest、没有 mp3 时不点名：输出保持原样
+    # 只有 manifest、没有 mp3 时没有可点名的回落句，这一行不打；表头与这一行沿用
+    # 原样，其余提示行各有各的条件
+    if from_manifest and mp3_on_disk:
         named = "、".join(f"{sid}（{why}）" for sid, why in from_manifest)
         print(f"    逐句 mp3 不全，这些句按 manifest 时长：{named}")
     missing = [i["id"] for i in items if i["id"] not in measured]
@@ -241,8 +243,8 @@ def stills_plan(root: Path, chars_per_sec: float | None, lang: str) -> None:
     elif drifted:
         print(
             f"    提示：{len(drifted)} 句的 mp3 时长与 manifest.json 不一致：渲染侧"
-            "（remotion still）按盘上 manifest 排轴，这里的帧号是 tts 收尾重写 "
-            "manifest 之后的读数"
+            "（remotion still）按盘上 manifest 排轴，这里的帧号按盘上音频实测，"
+            "mp3 缺失的句仍是估计值，以 tts 收尾重写 manifest 之后为准"
         )
     for beat_id, left, right, _cell in beats:
         if left not in by_id or right not in by_id:
