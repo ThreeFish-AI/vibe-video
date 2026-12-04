@@ -1886,9 +1886,9 @@
 
 **处理方式**：PR：[#120](https://github.com/ThreeFish-AI/vibe-video/pull/120)（分支 `ThreeFish-AI/rsi-118-narration-near-miss-lines`）。① [scripts/build_narration.py](../../scripts/build_narration.py) 的 `parse_md` 逐行判定由三步增为七步：幕标题、空行断 beat、句行（均现行）之后，ATX 标题与 `>` 备注识别后跳过且不碰 beat，其余非空行记 `struct_error` 硬失败，文案分三类（像句行却不合文法、紧跟句行的无前缀续行、无法识别的非空行；半角与全角方括号都认，首行未识别的行不落续行类），都点名 `文件:行号` 并给修法；`LINE_RE`、`SCENE_RE`、函数签名与三个调用点未动。② [scripts/check_series.py](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE` 改借 `LINE_RE.pattern`，句行文法只留一份。③ 回归测试 9 个函数 21 例加 1 条扫描测试，基线 20 红 2 绿、分支全绿；存量 35 份唯一逐字稿结构错 0、逐文件产出与基线一致。④ 收益按变异检出率证明（预登记后运行）：29 份数据侧样本里应红 17 例，基线检出 2 例（都是 en 的硬对齐门，文案是「缺句 / 多句」且不点名行号），分支 17 例且全部点名行号，应绿 12 例两臂全绿；14 个代码侧变异体在分支上全部检出（其中 3 个是合并前核验提示后追加的）。核验：Verifier G1 至 G4a 全过（第 3 轮，修订后的尖端）；machine_checks 1211 passed / 21 skipped
 
-**后续防范**：解析边界上的每一行只有两种结局，识别后跳过（并写明是哪几类行）或报错点名行号，没有「落空」；给解析器放行一类新的行形态时，同步改跳过清单并补负例。第二份文法正则一律借单一事实源的 pattern，并用扫描测试钉住。
+**后续防范**：SSOT → 派生物的解析边界，未识别行不得静默落空（[PIPELINE.md:92](../../references/PIPELINE.md) 已把「静默跳过」列为被禁止的问题形态）；行文法只保留一份，第二份文法正则一律借单一事实源的 pattern，并用扫描测试钉住。解析边界上的每一行只有两种结局，识别后跳过（并写明是哪几类行）或报错点名行号；给解析器放行一类新的行形态时，同步改跳过清单并补负例。
 
-**同类问题影响**：规格正文（03:30、05:91、PIPELINE.md:95）对「其余非空行如何处置」仍无文字，由报错文案兜底，一句话同步另行登记；分镜行解析（[storyboard.py:40-42](../../scripts/storyboard.py)）对句区间失配的行仍直接跳过，不同文件不同文法，另行登记。en 译稿含近失行时 zh 构建打 WARN 且 chapters.json 暂不带 i18n，与 `collect_scene_i18n` 的既有契约一致。游离行的文案类别取决于位置：紧跟句行的报续行类，其余报未识别类。
+**同类问题影响**：句行文法的第二份副本（[check_series.py:182](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE`）已随本条改为借 `LINE_RE.pattern`，[storyboard.py:3-7](../../scripts/storyboard.py) 为分镜行立下的「不得写第二行文法」纪律在这里落实；分镜行解析对句区间失配的行仍直接跳过（[storyboard.py:40-42](../../scripts/storyboard.py)），不同文件不同文法，未并入本条，另行登记。规格正文（03:30、05:91、PIPELINE.md:95）对「其余非空行如何处置」仍无文字，由报错文案兜底，一句话同步另行登记。en 译稿含近失行时 zh 构建打 WARN 且 chapters.json 暂不带 i18n，与 `collect_scene_i18n` 的既有契约一致。游离行的文案类别取决于位置：紧跟句行的报续行类，其余（含首行）报未识别类。
 
 <a id="I-119"></a>
 ## I-119：check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报
