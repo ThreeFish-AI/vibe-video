@@ -2040,7 +2040,7 @@
 
 **定性**：规约自相矛盾（指令字面在行内评论的情形下不成立） · T1（纯追加从句，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#114](https://github.com/ThreeFish-AI/vibe-video/pull/114)（分支 `ThreeFish-AI/rsi-140-pr-inline-review-endpoint`，分支 commit 依次 46690be → f71052b，另有一个合入 main 的 merge commit）。[01-source-extraction.md](../../references/01-source-extraction.md) 第 110 行括注内追加从句，原串逐字保留：会话评论走 `issues/<n>/comments`，PR 的行内 review 评论另取 `pulls/<n>/comments`，并写明按前者取行内评论端点不报错、只是返回里没有。回归锚 `tests/test_source_types.py::test_login_source_comments_line_pins_inline_review_endpoint`。
+**处理方式**：PR [#114](https://github.com/ThreeFish-AI/vibe-video/pull/114)（分支 `ThreeFish-AI/rsi-140-pr-inline-review-endpoint`，分支 commit 依次 46690be → f71052b，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[01-source-extraction.md](../../references/01-source-extraction.md) 第 110 行括注内追加从句，原串逐字保留：会话评论走 `issues/<n>/comments`，PR 的行内 review 评论另取 `pulls/<n>/comments`，并写明按前者取行内评论端点不报错、只是返回里没有。回归锚 `tests/test_source_types.py::test_login_source_comments_line_pins_inline_review_endpoint`。
 
 **后续防范**：规格里写外部 API 端点时，按资源的子类型逐个核实端点（会话评论与行内评论各有端点），不以一个端点代表全部。
 
