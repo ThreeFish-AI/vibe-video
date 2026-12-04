@@ -701,3 +701,32 @@ def test_scan_skip_dirs_judged_relative_to_root(tmp_path, wrapper):
         (clone / rel).parent.mkdir(parents=True, exist_ok=True)
         (clone / rel).write_text("x\n", encoding="utf-8")
     assert [p.name for p in scan_text_files(clone)] == ["a.md"]
+
+
+# ---- README 前置依赖表行锚（I-139）----
+
+
+def test_readme_prerequisites_gh_row_pinned():
+    """回归锚（I-139）：README 前置依赖表须恰一行以「| （可选）gh |」起头，且该行
+    指向需登录信源取证的说法与用法节（references/01-source-extraction.md）。
+
+    gh 仅服务需登录的信源取证（私有仓库的文件、Issue、PR）；此前前置依赖表没有
+    该行，照表装依赖的机器缺 `gh` 时私有信源取数无声卡住。行缺失、重复或指针
+    漂移（未含 01-source-extraction.md 与「需登录的信源」）一律红灯。
+    """
+    readme = (skill_root() / "README.md").read_text(encoding="utf-8")
+    rows = [
+        (no, ln)
+        for no, ln in enumerate(readme.split("\n"), 1)
+        if ln.startswith("| （可选）gh |")
+    ]
+    assert len(rows) == 1, (
+        f"README 前置依赖表须恰一行以「| （可选）gh |」起头（I-139：gh 是需登录"
+        f"信源取数的按需工具链成员，与 uv、pnpm 同类），现 {len(rows)} 行"
+    )
+    no, line = rows[0]
+    for token in ("references/01-source-extraction.md", "需登录的信源"):
+        assert token in line, (
+            f"README:{no} 的 gh 行缺「{token}」：用法与边界指针漂移，"
+            "须指向 references/01-source-extraction.md「需登录的信源」节（I-139）"
+        )
