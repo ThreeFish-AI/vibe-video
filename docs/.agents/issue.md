@@ -136,6 +136,7 @@
 | I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
 
 | I-130 | deliver 归档带出 captions 字幕三件套 | ✅ 已完成 | 2026-12-03 | [详情](#I-130) |
+| I-134 | 串句块处置补 alpha= 一并照抄 | 🔄 进行中 | — | [详情](#I-134) |
 | I-143 | 词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点） | 🔄 进行中 | — | [详情](#I-143) |
 | I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | 🔄 进行中 | — | [详情](#I-144) |
 
@@ -2030,6 +2031,21 @@
 **同类问题影响**：story 块切分完整性验收（I-127，[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md)）同用无调拼音比对口径，形态互证；重测触发条件 SSOT 仍在 §5.1「定锚取值的存放与重测」，本条只指针不复制；DIRECTING-CRAFT 行数 +1（并入 I-048 的 ≤500 预算门，现值 237 行余量充足）。
 **表因**：（2026-12-03，词级落点制片的运行时证据，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚取值」「定锚取值的存放与重测」（I-128，PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)）量出发声区间并落场景 r 值后，关键词实测时点没有核对手段——「落定同步带」自述制片时没有词级时间戳、到位帧判读分辨率约 ±4 帧；whisper `word_timestamps=True` 的核对流程（无调拼音匹配、近音容错、阈值判读、逐锚偏差表）只存在于工作区的临时脚本，任何仓都没有。
 **后续防范**：会话中验证有效的临时核对脚本随条目收编入仓，不留「只在工作区」的实践资产；量取工具与核对工具成对考虑（I-128 量、本条核对，重测触发条件同源）。
+<a id="I-134"></a>
+## I-134：串句块处置补 alpha= 一并照抄
+
+**表因**：（2026-12-03，PR #100 合并前上下文审阅的留痕，已脱敏）[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md)「串句块的处置」写「`emo` 照抄原块情绪」，原块台本带 `alpha=` 时只抄到方向；合成台本对拍：原块 α0.5 的同幕四句，改单句块后其后几句回落预设 0.28，台本校验零报错，同一句改块前后情感强度不一致。
+
+**根因**：第 314 行由 I-127（PR #100，内容提交 7d4e1ee）写入，增补「改作单句块」这一步时只写了 `emo` 一半；「块情绪」条（方向归一、强度＝预设 α0.28、可 `alpha=` 覆盖）出自 3b1607a（PR #17），超限拆开的子块继承整个 cue（含 alpha）出自 PR #19。代码侧：[build_narration.py](../../scripts/build_narration.py) 的 `CUES_BLOCK_KEYS = ("emo", "alpha")`，[tts.py](../../scripts/tts.py) 的 `alpha = float(cue.get("alpha", preset_alpha))`。
+
+**定性**：规约自相矛盾（指令字面结果与「照抄」本意、与子块继承口径相反） · T1（纯插入从句，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#108](https://github.com/ThreeFish-AI/vibe-video/pull/108)（分支 `ThreeFish-AI/rsi-134-block-emo-alpha-copy`，分支 commit 依次 603cd6d → 253d360，另有一个合入 main 的 merge commit）。[VOICE-CLONING.md](../../references/VOICE-CLONING.md) §4.5「串句块的处置」括注内追加从句：原块台本写有 `alpha=` 时 `alpha=` 一并照抄，漏写即回落预设强度，口径指回同节「块情绪」条、不另立数值。回归锚 `tests/test_tts_resume.py::test_block_alpha_copy_clause_anchored_to_manual`。
+
+**后续防范**：写「照抄某配置」类步骤时，列全该配置的全部键（此处 `emo` 与 `alpha`），并对照解析代码确认缺键时的回落值。
+
+**同类问题影响**：第 314 行括注「原块是自动划分的写 happy:1,surprised:2」只对无台本段成立，台本段被上限拆开的子块沿用段首 cue；这句是否展开另议。
+
 <a id="I-143"></a>
 ## I-143：词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点）
 <a id="I-144"></a>
