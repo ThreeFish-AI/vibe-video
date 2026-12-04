@@ -78,6 +78,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+# 句行文法只保留一份（I-118）：借 build_narration.LINE_RE 的 pattern，再加本文件两种
+# 消费方式（finditer 跨行 / match 单行）都需要的 re.M。导入方向与 check_script 同向
+# （check_* → build_narration，后者只在函数域用到 paths，无环）。
+from build_narration import LINE_RE
+
 # 同目录模块：作为脚本运行时脚本目录即 sys.path[0]，无需注入
 from paths import PROJECT, WORKSPACE
 
@@ -174,7 +179,7 @@ SPOKEN_TOKEN_RE = re.compile(
     r"(?P<cmt>//[^\n]*|/\*.*?\*/)|'(?P<s>(?:[^'\\\n]|\\.)*)'|\"(?P<d>(?:[^\"\\\n]|\\.)*)\"",
     re.DOTALL,
 )
-SPOKEN_LINE_RE = re.compile(r"^- \[(?P<id>[a-z0-9-]+)\]\s+(?P<text>.+)$", re.M)
+SPOKEN_LINE_RE = re.compile(LINE_RE.pattern, re.M)
 REL_LINK_RE = re.compile(r"\]\((\.{1,2}/[^)#?]+)\)")
 #: 规则 5 的 .md 专属裸相对目标（I-089）：`./`/`../` 前缀形态仍由 REL_LINK_RE
 #: 承担（负向环视排除防双报），此处只补无前缀的裸目标——negentropy #1220 分集
