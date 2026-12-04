@@ -2040,7 +2040,7 @@
 
 **定性**：模板缺位（入口文档的前置依赖表缺项） · T1（纯补登记，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#113](https://github.com/ThreeFish-AI/vibe-video/pull/113)（分支 `ThreeFish-AI/rsi-139-readme-gh-prerequisite`，分支 commit 依次 66951b4 → d77c886，另有一个合入 main 的 merge commit）。[README.md](../../README.md) 前置依赖表末尾新增「（可选）gh」行：仅用于需登录的信源取证，取数用本机已登录的 `gh`，用法与边界指向 01「需登录的信源」节；式样照抄「（可选）IndexTTS-2.5 本地服务」行，说明句与既有表行不动。回归锚 `tests/test_docs_paths.py::test_readme_prerequisites_gh_row_pinned`。
+**处理方式**：PR [#113](https://github.com/ThreeFish-AI/vibe-video/pull/113)（分支 `ThreeFish-AI/rsi-139-readme-gh-prerequisite`，分支 commit 依次 66951b4 → d77c886，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[README.md](../../README.md) 前置依赖表末尾新增「（可选）gh」行：仅用于需登录的信源取证，取数用本机已登录的 `gh`，用法与边界指向 01「需登录的信源」节；式样照抄「（可选）IndexTTS-2.5 本地服务」行，说明句与既有表行不动。回归锚 `tests/test_docs_paths.py::test_readme_prerequisites_gh_row_pinned`。
 
 **后续防范**：规格里第一次出现新的宿主命令行前提时，同批回填 README 前置依赖表，按需工具标「（可选）」并指向规格节。
 
