@@ -107,7 +107,7 @@ uv run --no-project $T/scripts/source_ledger.py --project $P verify    # 交付�
 
 适用条件：信源要登录才能读（私有仓库里的文件、Issue、PR）。`source_ledger.py` 只有匿名通道（`http_get` 只带 User-Agent）：匿名请求得到 404 或 403 时 `fetch` 报「抓取失败」、以退出码 1 结束，条目写不进 `research/sources.toml`。所以这类信源进不了台账，取与验按下面三条走：取数用本机已登录的 `gh`（HTTP 客户端，不起浏览器，与上方三档通道纪律的 ① 同向）；非 GitHub 站点的登录墙不属于本节，仍按该纪律与 [PIPELINE.md §十「浏览器进程纪律」](./PIPELINE.md) 的 Tier 3 处理。
 
-1. **怎么取**：固定提交下的文件用 `gh api "repos/<owner>/<repo>/contents/<path>?ref=<commit sha>" -H "Accept: application/vnd.github.raw"` 取原始字节，`ref` 只写 commit sha、不写分支名（与 A 轨「不可变引用」是同一条纪律）；Issue 与 PR 用 `gh api repos/<owner>/<repo>/issues/<n>` 取 JSON（PR 的主体同用 issues 端点，评论另取 `issues/<n>/comments`）。快照落 `$P/research/login-sources/`，文件名带信源名；Issue 与 PR 落 `.json`，markdown 原文加 `.txt` 后缀（同 `source-archive/` 的做法，避免原文里的相对链接被 `check_series` 规则 5 判成死链）。出处登记在 `source-notes.md` 头部，逐条一行：信源名、URL 或端点、固定引用（文件写 commit sha；Issue 与 PR 是会变的活信源，写取数日期）、原始字节的 sha256 与取数日期。
+1. **怎么取**：固定提交下的文件用 `gh api "repos/<owner>/<repo>/contents/<path>?ref=<commit sha>" -H "Accept: application/vnd.github.raw"` 取原始字节，`ref` 只写 commit sha、不写分支名（与 A 轨「不可变引用」是同一条纪律）；Issue 与 PR 用 `gh api repos/<owner>/<repo>/issues/<n>` 取 JSON（PR 的主体同用 issues 端点，评论另取 `issues/<n>/comments`，这是会话评论，即 Conversation 页签下的评论；PR 的行内 review 评论，即挂在 diff 某一行上的评论，不在这个端点，另取 `pulls/<n>/comments`；坑位：按 `issues/<n>/comments` 取行内评论时端点不报错，只是返回里没有它，两处返回结构也不同，行内评论多出 `path`、`line` 等定位字段）。快照落 `$P/research/login-sources/`，文件名带信源名；Issue 与 PR 落 `.json`，markdown 原文加 `.txt` 后缀（同 `source-archive/` 的做法，避免原文里的相对链接被 `check_series` 规则 5 判成死链）。出处登记在 `source-notes.md` 头部，逐条一行：信源名、URL 或端点、固定引用（文件写 commit sha；Issue 与 PR 是会变的活信源，写取数日期）、原始字节的 sha256 与取数日期。
 
    ```bash
    mkdir -p "$P/research/login-sources"
