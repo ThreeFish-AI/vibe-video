@@ -1890,6 +1890,7 @@
 
 **同类问题影响**：句行文法的第二份副本（[check_series.py:182](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE`）已随本条改为借 `LINE_RE.pattern`，[storyboard.py:3-7](../../scripts/storyboard.py) 为分镜行立下的「不得写第二行文法」纪律在这里落实；分镜行解析对句区间失配的行仍直接跳过（[storyboard.py:40-42](../../scripts/storyboard.py)），不同文件不同文法，未并入本条，另行登记。规格正文（03:30、05:91、PIPELINE.md:95）对「其余非空行如何处置」仍无文字，由报错文案兜底，一句话同步另行登记。en 译稿含近失行时 zh 构建打 WARN 且 chapters.json 暂不带 i18n，与 `collect_scene_i18n` 的既有契约一致。游离行的文案类别取决于位置：紧跟句行的报续行类，其余（含首行）报未识别类。
 
+补充（合并前，2026-12-05）：合并前上下文审阅结论「可合并」，八镜头全查，无必须修项；审阅方追加 commit `81fdbdd`（台账「后续防范」两条新规约句各补一处坑位、「处理方式」段末补句号，只动本台账文件），追加后的尖端上 machine_checks 1211 passed / 21 skipped。留痕未修的提示：CHANGELOG 条目未带 en 译稿近失时 zh 构建的行为（主 Agent 已在本提交补上）；报错文案里的「顶格」与「其余非空行报错」在规格正文查不到，规格补句另行登记；图示源里指向 `build_narration.py` 的一处行号锚点是基线既有漂移，本条不动。
 <a id="I-119"></a>
 ## I-119：check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报
 
