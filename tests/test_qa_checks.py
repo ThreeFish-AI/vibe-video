@@ -718,8 +718,8 @@ def _mock_extract_content():
 
 def test_stills_plan_golden_output(project, monkeypatch, capsys):
     """--stills-plan 无需视频面：逐镜中点 remotion still 命令（frame 号由实测时长
-    × timing.json 决定；夹具只有 manifest、没有 mp3，四句全部回落 manifest，输出全文
-    即黄金合同）。"""
+    × timing.json 决定；Fixture（预先构造的固定输入集）只有 manifest、没有 mp3，
+    四句全部回落 manifest，输出全文即黄金合同）。"""
     monkeypatch.setattr(
         sys, "argv", ["qa_frames.py", "--project", str(project), "--stills-plan"]
     )
@@ -893,7 +893,7 @@ _FOUR_MP3 = {"p0-01": 6.0, "p0-02": 6.0, "p1-01": 6.0, "p1-02": 6.0}
 
 @functools.cache
 def _mp3_sec(sec: float) -> bytes:
-    """真 MP3 字节（soundfile 现场编码）：mutagen 读得出时长的夹具，不用占字节的假文件。"""
+    """真 MP3 字节（soundfile 现场编码）：mutagen 读得出时长的 Fixture 文件，不用占字节的假文件。"""
     import soundfile as sf
 
     sr = 24000
