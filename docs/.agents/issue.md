@@ -128,7 +128,7 @@
 | I-119 | check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报 | ⏸ 暂不处理 | — | [详情](#I-119) |
 | I-120 | edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成 | ✅ 已完成 | 2026-12-04 | [详情](#I-120) |
 | I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ⏸ 暂不处理 | — | [详情](#I-121) |
-| I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ⏸ 暂不处理 | — | [详情](#I-122) |
+| I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ✅ 已完成 | 2026-12-04 | [详情](#I-122) |
 | I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
 | I-126 | tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据 | ✅ 已完成 | 2026-12-03 | [详情](#I-126) |
 | I-127 | story 块切分完整性验收与串句块的处置成文 | ✅ 已完成 | 2026-12-03 | [详情](#I-127) |
@@ -1880,7 +1880,7 @@
 
 **表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 2「规定输出格式并逐项校验」为量尺复核逐字稿边界，发现 narration.md → narration.json 这条 SSOT 边界对行级写法偏差零校验。合成 Fixture（预先构造的固定输入集）实跑：`script/narration.md` 写 `- [p0-02]第二句。`（`]` 后无空格），`build_narration.py --project <工程>` rc=0、无 FAIL 无 WARN，narration.json 只剩 p0-01 与 p0-03；星号项目符号 `* [p0-02] 第二句。`、大写 id `- [P0-02] 第二句。` 同形；长句折行、续行不带前缀时只丢后半句。四种形态对一组全部合规的对照（三句都在）。按改稿流（[SKILL.md](../../SKILL.md) 速查表「改稿迭代」行：`narration.md` → `build` → `check` → `tts` → `render`），这些写法一路零 FAIL：pre-TTS 各门只读已被筛过的句集，被丢的句不进配音、不出字幕，覆盖门只对分镜写到的端点 id 查存在性。
 
-**根因**：`parse_md` 的循环（[build_narration.py:110-156](../../scripts/build_narration.py)）只有幕标题、空行、句行三条分支，没有 else；`LINE_RE`（同文件 64 行）只认列 0 的半角 `- `、全小写 id 与 `]` 后空白，其余非空行直接落空且没有返回通道。硬失败只覆盖 struct_errors 与 mark_errors（同文件 499-514 行），③ 的通过门只看 build 退出码；全仓没有一处把 md 的句行数与 items 数对账，下游对账都是派生物对派生物（[check_script.py:267](../../scripts/check_script.py)）。规格侧 [03-narration.md:30](../../references/03-narration.md) 与 [05-prose-refinement.md:91-92](../../references/05-prose-refinement.md) 只写了空行与 `>` 备注的跳过语义，其余非句行如何处置没有落笔。
+**根因**：`parse_md` 的循环（[build_narration.py:110-156](../../scripts/build_narration.py)）只有幕标题、空行、句行三条分支，没有 else；`LINE_RE`（同文件 64 行）只认列 0 的半角 `- `、全小写 id 与 `]` 后空白，其余非空行直接落空且没有返回通道。硬失败只覆盖 struct_errors 与 mark_errors（同文件 499-514 行），③ 的通过门只看 build 退出码；全仓没有一处把 md 的句行数与 items 数对账，下游对账都是派生物对派生物（[check_script.py:306](../../scripts/check_script.py)）。规格侧 [03-narration.md:30](../../references/03-narration.md) 与 [05-prose-refinement.md:91-92](../../references/05-prose-refinement.md) 只写了空行与 `>` 备注的跳过语义，其余非句行如何处置没有落笔。
 
 **定性**：非阻断改进 · T2（排队待处理；失败形态是静默丢句，事后只能靠听发现；台账与 CHANGELOG 暂无丢句事故记录）。
 
@@ -1938,17 +1938,17 @@
 <a id="I-122"></a>
 ## I-122：pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下
 
-**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 5「失败要早、要具体」复核入口预检，发现 `tts` 的前置门会拦住它本该放行的再生路径。合成 Fixture 实跑（`tests/fixtures` 的 narration.md 与 manifest.json，同为四句，加 timing.json；`run` 被替换，`check_script.py` 真跑，`tts.py` 只记录不执行）：对照（稿与 manifest 同为四句）pre-TTS 门通过，下达 `tts.py` 命令；改稿在末尾新增一句并重跑 build 后，pre-TTS 门报「FAIL manifest 与 narration.json 的句 id 集不一致——改稿后未重跑 tts」，`cmd_tts` rc=1，没有下达 `tts.py` 命令；编排层提示「pre-TTS 前置门未过——预算超窗/读法陷阱/非法标注任一命中都会在此拦截…修复 narration.md 后重跑 build，或确认无误后加 --skip-pre-tts」。加 `--skip-pre-tts` 后下达 `tts.py` 命令。
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 5「失败要早、要具体」复核入口预检，发现 `tts` 的前置门会拦住它本该放行的再生路径。合成 Fixture 实跑（`tests/fixtures` 的 narration.md 与 manifest.json，同为四句，加 timing.json；`run` 被替换，`check_script.py` 真跑，`tts.py` 只记录不执行）：对照（稿与 manifest 同为四句）pre-TTS 门通过，下达 `tts.py` 命令；改稿在末尾新增一句并重跑 build 后，pre-TTS 门报「FAIL manifest 与 narration.json 的句 id 集不一致——改稿后未重跑 tts」，`cmd_tts` rc=1，没有下达 `tts.py` 命令；编排层提示「pre-TTS 前置门未过——预算超窗/读法陷阱/非法标注任一命中都会在此拦截…修复 narration.md 后重跑 build，或确认无误后加 --skip-pre-tts」。加 `--skip-pre-tts` 后下达 `tts.py` 命令。修复时（2026-12-04）又确认两点：只改措辞（句 id 集不变）同形，门拿旧音频的时长报「实测时长超预算」，而把句子改短正是改稿最常见的原因；zh 与 en 同一调用点，两路同锁。门级六个变体里，增句、删句、只改措辞三种过期状态在窄窗下全部 rc=1。
 
-**根因**：句 id 集一致是「合成之后」才该成立的事实，`check_budget` 把它带进了 pre-TTS 门集（[check_script.py:265-267](../../scripts/check_script.py) 的校验，经同文件 1204 行进入 `_collect_gates_pre_tts`）；`cmd_tts` 先跑这道门、非零即返回（[pipeline.py:673-693](../../scripts/pipeline.py)），而重跑 `tts` 正是让两者重新一致的动作。编排层失败文案是手抄的成因清单（同文件 690-691 行），漏了这一条，处方「修复 narration.md 后重跑 build」对这种失败无效；`--skip-pre-tts` 能绕过，但会把预算、读法陷阱、标注合法性一并跳过。规格写的再生路径是「build → tts → render」（[PIPELINE.md:214](../../references/PIPELINE.md)），没有提这道门。
+**根因**（行号为修复前位置）：句 id 集一致是「合成之后」才该成立的事实，`check_budget` 把它带进了 pre-TTS 门集（[check_script.py:265-267](../../scripts/check_script.py) 的校验，经同文件 1204 行进入 `_collect_gates_pre_tts`）；`cmd_tts` 先跑这道门、非零即返回（[pipeline.py:673-693](../../scripts/pipeline.py)），而重跑 `tts` 正是让两者重新一致的动作。编排层失败文案是手抄的成因清单（同文件 690-691 行），漏了这一条，处方「修复 narration.md 后重跑 build」对这种失败无效；`--skip-pre-tts` 能绕过，但会把预算、读法陷阱、标注合法性一并跳过。规格写的再生路径是「build → tts → render」（[PIPELINE.md:214](../../references/PIPELINE.md)），没有提这道门。更深一层：`check_budget` 为全量 `check` 而写，pre-TTS 门集整体复用了它，实测窗与句 id 集校验随之进入合成前，这个组合从未被单独设计；拿待刷新的旧产物执法，等于用产物拦住刷新它的那一步。
 
-**定性**：非阻断改进 · T2（排队待处理；有绕行，但绕行要么跳过全部 pre-TTS 门，要么直调 `tts.py`，两条都不在规格里；门红路径在 pipeline 级没有测试）。
+**定性**：非阻断改进 · T3（门禁放宽：pre-TTS 位新增点名跳过分支，命中统一协议 G3(b) 的「新增豁免出口」与「收窄判据辖域」；仅 Draft PR，人工合并、单独确认。登记时记 T2，修复时改判，本仓先例 I-073 同型）。
 
-**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R5）。候选方向：句 id 集校验只留在合成后的全量 `check`，pre-TTS 门集不带它；编排层失败文案改为读 `check_script` 的实际失败项，不再手抄成因；`tests/test_stages.py` 补「改稿增删句后 `tts` 可重跑」的门红路径测试（现有十处 `cmd_tts` 调用全部带 `skip_pre_tts=True`）。
+**处理方式**：PR [#117](https://github.com/ThreeFish-AI/vibe-video/pull/117)（分支 `ThreeFish-AI/rsi-122-pretts-manifest-drift`，squash 合并，合并前的分支提交清单见合并提交正文）。① [scripts/check_script.py](../../scripts/check_script.py) 新增纯函数 `manifest_drift`（比较键取送合成文本，分「现稿新增、manifest 多出、改写」三张表）；`check_budget` 增 keyword-only 形参 `pre_tts`，只在 `--pre-tts` 位且 drift 非空时点名跳过实测口径并返回，估算口径照常执法。② [scripts/pipeline.py](../../scripts/pipeline.py) 的 `cmd_tts` 门调用改走 `run_capture`，失败文案逐条列出门的实际失败项，解析不出 JSON 时回落到「未产出失败项清单」；`--skip-pre-tts` 的 help 括注改为指向 `check_script.py --pre-tts`。③ 回归测试 21 条（`tests/test_check_script.py` 13 条、`tests/test_stages.py` 8 条），基线上 13 条必红、8 条对照两侧恒绿，Steward 七个与 Verifier r1 自设六个共 13 个变异体全部被咬住；既有三处 all 链用例与 `tests/test_tts_stale_guard.py` 的 Fixture 补 `run_capture` 桩，断言不动。④ 合并前按用户确认加固：过期面的比较只在 pre-TTS 位计算，全量 `check` 不调用 `manifest_drift`，对缺 `text` 字段的 manifest 行照常执法（此前会由通过变成报 KeyError）；合成前检查遇到这种 manifest 报错退出，方向是收严。⑤ 入口路由 `SKILL.md:25` 没有换序（量具 `evals/evals.json` id=2 的断言钉住旧顺序，改路由须做 evals 新旧对拍），另立条目；全量 `check` 一字不改。溯源：被推翻的唯一明文决定是 `94f948e`（PR #29，台账 I-034）的「句 id 集一致性照常执法」，其理由以稿没改为前提，覆盖不到改稿漂移；没有任何记录支持这道门应拦下改稿后的 tts 重跑。核验：Verifier r1 PASS（G1 至 G4a；G2 附「上下文依赖」，PR 正文已补入压缩版候选比选）；盲评 b1 三席 content 均在 S1、S2、S4 胜 0 负，structure 0 负，护栏 S5 通过；Verifier 第 2 轮（只核加固提交）PASS；上下文审阅两轮均「可合并」；I-120（PR #106）合并后合入 main，合并尖端 machine_checks 1189 passed / 21 skipped；用户 2026-12-04 当轮逐条确认合并。
 
-**后续防范**：前置门的每一项校验都要回答「它失败时，规定的下一步是什么」；失败文案从门的输出派生，不手抄。
+**后续防范**：前置门的每一项校验都要回答「它失败时，规定的下一步是什么」；失败文案从门的输出派生，不手抄。为一个模式位整体复用另一模式位的检查函数时，逐项回答同一个问题；坑位是被复用的函数会带着为原模式位写的校验过来，合成后才成立的不变式就此进了合成前（本条即此形态）。
 
-**同类问题影响**：`all` 一键链同样经这道门；`tts_resume.py` 与薄包装直调 `tts.py` 不经这道门，属导入边界设计，门的覆盖范围以 `pipeline.py tts` 与 `all` 为限。
+**同类问题影响**：`all` 一键链改稿后仍止于 `check`，那条 FAIL 的处方是准的，先跑一次 `tts` 再重跑 `all` 即走通；`tts_resume.py` 与薄包装直调 `tts.py` 不经这道门，属导入边界设计。入口路由 `SKILL.md:25` 仍写 `build → check → tts`，增删句后照它先吃到一条全量 `check` 的 FAIL，照提示重跑 `tts` 即通；换序须同步量具断言，另立条目。en 路径与 zh 同一调用点，同锁同修。全量位的句 id 集校验、新增的 `manifest_drift` 与 en 渲染前的句 id 预检三处同义比较各管一段（合成前内容级、合成后句集级、渲染前句集级），本条不合并。内容仓 negentropy 台账 I-226、I-217 的「改稿重配走分集薄包装而非编排入口」在本修法合并后前提不再成立，待内容仓回写。只改措辞的过期 manifest 在全量 `check` 预算窗内静默放行，按用户裁决不立项。
 
 <a id="I-123"></a>
 ## I-123：信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓
