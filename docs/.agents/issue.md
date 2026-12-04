@@ -1974,7 +1974,7 @@
 
 **定性**：规约自相矛盾类运行时证据 · T1（文档承诺与实际行为相反的修正，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#95](https://github.com/ThreeFish-AI/vibe-video/pull/95)（分支 `ThreeFish-AI/rsi-126-tts-stale-narration-guard`，squash 前的分支 commit 依次 46317c3 → 946c48f）。[pipeline.py](../../scripts/pipeline.py) 把 mtime 判据抽成 `stale_inputs` 与 `narration_inputs` 两个函数，status 的 ③ 行与 tts 入口共用；`cmd_tts` 在 pre-TTS 前置门之前加护栏，逐字稿或台本比 `narration.json` 新即退出码 1、点名输入、提示先 `build`，`--plan` 同拦（它是只读预演，不替用户写派生物）。[test_tts_stale_guard.py](../../tests/test_tts_stale_guard.py) 新增 8 条回归测试，其中 5 条在基线必败。[07-tts-voice.md](../../references/07-tts-voice.md) 第 6 步追加从句。
+**处理方式**：PR [#95](https://github.com/ThreeFish-AI/vibe-video/pull/95)（分支 `ThreeFish-AI/rsi-126-tts-stale-narration-guard`，分支 commit 依次 46317c3 → 946c48f；本条以 merge commit 合并、未 squash，上述 SHA 在 main 历史可达）。[pipeline.py](../../scripts/pipeline.py) 把 mtime 判据抽成 `stale_inputs` 与 `narration_inputs` 两个函数，status 的 ③ 行与 tts 入口共用；`cmd_tts` 在 pre-TTS 前置门之前加护栏，逐字稿或台本比 `narration.json` 新即退出码 1、点名输入、提示先 `build`，`--plan` 同拦（它是只读预演，不替用户写派生物）。[test_tts_stale_guard.py](../../tests/test_tts_stale_guard.py) 新增 8 条回归测试，其中 5 条在基线必败。[07-tts-voice.md](../../references/07-tts-voice.md) 第 6 步追加从句。
 
 **后续防范**：status 能判出的失鲜，消费同一派生物的入口要有同样的判据；给派生物加消费入口时要回答「输入比它新时怎么办」。加硬拦之前先在合成仓实测新 clone 与新 worktree 的检出顺序，把会被拦一次的情形写进文档。
 
@@ -1989,7 +1989,7 @@
 
 **定性**：非阻断改进 · T2（规格增补）。
 
-**处理方式**：PR [#100](https://github.com/ThreeFish-AI/vibe-video/pull/100)（分支 `ThreeFish-AI/rsi-127-story-block-split-acceptance`，squash 前的分支 commit 依次 7d4e1ee → 57f4bb4 → ad7a237 → a1594a4 → 8f49d29 → e51c172 → 6babe08 → 7ed1913）。[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md) 新增「切分完整性验收」（条件、无偏 ASR 做法、繁转简与无调拼音的坑位）与「串句块的处置」（先换 take；反复切错改作单句块，写法、坑位与代价）两条；§5.4 末尾与 [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程第 6 步各一行指针。切点选择算法（vibe-tts 仓 `plan_block_cuts`）不在辖域，另议。
+**处理方式**：PR [#100](https://github.com/ThreeFish-AI/vibe-video/pull/100)（分支 `ThreeFish-AI/rsi-127-story-block-split-acceptance`，分支 commit 依次 7d4e1ee → 57f4bb4 → ad7a237 → a1594a4 → 8f49d29 → e51c172 → 6babe08 → 7ed1913；本条以 merge commit 合并、未 squash，上述 SHA 在 main 历史可达）。[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md) 新增「切分完整性验收」（条件、无偏 ASR 做法、繁转简与无调拼音的坑位）与「串句块的处置」（先换 take；反复切错改作单句块，写法、坑位与代价）两条；§5.4 末尾与 [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程第 6 步各一行指针。切点选择算法（vibe-tts 仓 `plan_block_cuts`）不在辖域，另议。
 
 **后续防范**：机器门只校验数量（切出句数 = 句数）时，规格要回答「数量对但内容错」的形态怎么验；给一条验收协议扩面时，检查它漏掉的兄弟缺陷形态。
 
@@ -2004,7 +2004,7 @@
 
 **定性**：非阻断改进 · T2（规格增补；量取工具进骨架属新增可执行代码并触碰 frozen skeleton，留作后续条目）。
 
-**处理方式**：PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)（分支 `ThreeFish-AI/rsi-128-voiced-span-landing-source`，squash 前的分支 commit 依次 5079085 → f82c4eb → 6f976ee → b33b708，其后的审阅追加 commit 见 PR 页回执）。§5.1「定锚」后新增两条：「定锚取值」（逐句 mp3 上句级 silencedetect、只取贴首尾的两段静音、量不出按 mp3 端点取、噪声句以抽帧加听感核对）与「定锚取值的存放与重测」（数落本集 `video/src/design/` 数据文件，不写回 manifest、不进骨架；换 mp3 或音频后处理之后必须重测）；[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针。阈值数值不写进手册（ISSUE-179：方法论入册、实测数字不入册），沿用 SERIES-INTRO「三阈值一致口径」。
+**处理方式**：PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)（分支 `ThreeFish-AI/rsi-128-voiced-span-landing-source`，分支 commit 依次 5079085 → f82c4eb → 6f976ee → b33b708，其后的审阅追加 commit 见 PR 页回执；本条以 merge commit 合并、未 squash，上述 SHA 在 main 历史可达）。§5.1「定锚」后新增两条：「定锚取值」（逐句 mp3 上句级 silencedetect、只取贴首尾的两段静音、量不出按 mp3 端点取、噪声句以抽帧加听感核对）与「定锚取值的存放与重测」（数落本集 `video/src/design/` 数据文件，不写回 manifest、不进骨架；换 mp3 或音频后处理之后必须重测）；[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针。阈值数值不写进手册（ISSUE-179：方法论入册、实测数字不入册），沿用 SERIES-INTRO「三阈值一致口径」。
 
 **后续防范**：给判据补口径时（I-101 形态），同批检查口径依赖的量有没有取值来源；「方法入册、数字不入册」同样适用于量取方法引用的阈值。
 
@@ -2019,7 +2019,7 @@
 
 **定性**：宿主能力不符且无降级路径 · T2（只改文档；给脚本加认证通道属功能改动（I-030 否决过给 `source_ledger` 扩 kind，取向相近），留作后续条目）。
 
-**处理方式**：PR [#102](https://github.com/ThreeFish-AI/vibe-video/pull/102)（分支 `ThreeFish-AI/rsi-129-source-ledger-private-fetch`，squash 前的分支 commit 依次 1eff7c0 → 8f328d6 → fb6599b → 33f2260）。[01-source-extraction.md](../../references/01-source-extraction.md) 新增「需登录的信源」小节：`gh api` 以 commit sha 取固定提交字节或取 Issue、PR 的 JSON，快照落 `research/login-sources/`，出处（URL、固定引用或取数日期、sha256）登记在 `source-notes.md` 头部；交付前重取比对，文件类漂移改钉 commit sha，Issue 与 PR 按活信源回笔记核对结论；令牌只在 gh 登录态、快照默认不随交付外发；「七、验收」首行追加覆盖面从句（verify FAIL 0 只覆盖清单内条目）。
+**处理方式**：PR [#102](https://github.com/ThreeFish-AI/vibe-video/pull/102)（分支 `ThreeFish-AI/rsi-129-source-ledger-private-fetch`，分支 commit 依次 1eff7c0 → 8f328d6 → fb6599b → 33f2260；本条以 merge commit 合并、未 squash，上述 SHA 在 main 历史可达）。[01-source-extraction.md](../../references/01-source-extraction.md) 新增「需登录的信源」小节：`gh api` 以 commit sha 取固定提交字节或取 Issue、PR 的 JSON，快照落 `research/login-sources/`，出处（URL、固定引用或取数日期、sha256）登记在 `source-notes.md` 头部；交付前重取比对，文件类漂移改钉 commit sha，Issue 与 PR 按活信源回笔记核对结论；令牌只在 gh 登录态、快照默认不随交付外发；「七、验收」首行追加覆盖面从句（verify FAIL 0 只覆盖清单内条目）。
 
 **后续防范**：一条「FAIL 0 即通过」的验收，要写明它的清单辖域；工具能力边界（只支持匿名）在规格里要有对应的降级路径。
 
@@ -2049,7 +2049,7 @@
 
 **定性**：规约自相矛盾（完成门清单与 §4.5 的交付前义务不同步） · T1（只补指针，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#107](https://github.com/ThreeFish-AI/vibe-video/pull/107)（分支 `ThreeFish-AI/rsi-133-completion-gate-split-acceptance`，squash 前的分支 commit 依次 e2a7d6e → 304c033，另有一个合入 main 的 merge commit）。[07-tts-voice.md](../../references/07-tts-voice.md) 完成门末条原句全文保留，句末追加 story 档指针：另按 VOICE-CLONING §4.5 跑块切分完整性验收，全部多句块切出的句都要过一遍，切出句数对不等于句界对，`--plan` 与 `blockSplit` 都不报串句；验收口径与处置仍以 §4.5 为唯一定义处。回归锚 `tests/test_voice_tiers.py::test_stage7_completion_gate_points_to_split_acceptance`。
+**处理方式**：PR [#107](https://github.com/ThreeFish-AI/vibe-video/pull/107)（分支 `ThreeFish-AI/rsi-133-completion-gate-split-acceptance`，分支 commit 依次 e2a7d6e → 304c033，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[07-tts-voice.md](../../references/07-tts-voice.md) 完成门末条原句全文保留，句末追加 story 档指针：另按 VOICE-CLONING §4.5 跑块切分完整性验收，全部多句块切出的句都要过一遍，切出句数对不等于句界对，`--plan` 与 `blockSplit` 都不报串句；验收口径与处置仍以 §4.5 为唯一定义处。回归锚 `tests/test_voice_tiers.py::test_stage7_completion_gate_points_to_split_acceptance`。
 
 **后续防范**：给一项验收立定义时，同步检查同一阶段的完成门与交付清单是否列出它；定义处与清单之间只放指针，不复制口径。
 
@@ -2064,7 +2064,7 @@
 
 **定性**：规约自相矛盾（指令字面结果与「照抄」本意、与子块继承口径相反） · T1（纯插入从句，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#108](https://github.com/ThreeFish-AI/vibe-video/pull/108)（分支 `ThreeFish-AI/rsi-134-block-emo-alpha-copy`，squash 前的分支 commit 依次 603cd6d → 253d360，另有一个合入 main 的 merge commit）。[VOICE-CLONING.md](../../references/VOICE-CLONING.md) §4.5「串句块的处置」括注内追加从句：原块台本写有 `alpha=` 时 `alpha=` 一并照抄，漏写即回落预设强度，口径指回同节「块情绪」条、不另立数值。回归锚 `tests/test_tts_resume.py::test_block_alpha_copy_clause_anchored_to_manual`。
+**处理方式**：PR [#108](https://github.com/ThreeFish-AI/vibe-video/pull/108)（分支 `ThreeFish-AI/rsi-134-block-emo-alpha-copy`，分支 commit 依次 603cd6d → 253d360，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[VOICE-CLONING.md](../../references/VOICE-CLONING.md) §4.5「串句块的处置」括注内追加从句：原块台本写有 `alpha=` 时 `alpha=` 一并照抄，漏写即回落预设强度，口径指回同节「块情绪」条、不另立数值。回归锚 `tests/test_tts_resume.py::test_block_alpha_copy_clause_anchored_to_manual`。
 
 **后续防范**：写「照抄某配置」类步骤时，列全该配置的全部键（此处 `emo` 与 `alpha`），并对照解析代码确认缺键时的回落值。
 
@@ -2079,7 +2079,7 @@
 
 **定性**：规约自相矛盾（同一类数值被指到两个落点） · T1（纯插入辖域从句，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#109](https://github.com/ThreeFish-AI/vibe-video/pull/109)（分支 `ThreeFish-AI/rsi-135-threshold-value-location`，squash 前的分支 commit 依次 71fcd08 → ac8aa91，另有一个合入 main 的 merge commit）。[DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) 第 172 行原句全文保留，追加辖域从句：量的是正片逐句 mp3 时数值落本集数据文件头部注释，片头的阈值与帧数不在本条、仍按 SERIES-INTRO 落各集片头组件内的 T 表头注，并写明顺指针读到「见各集 T 表头注」时的坑位。SERIES-INTRO 不动。回归锚 `tests/test_directing_craft.py::test_threshold_value_location_is_scoped`。
+**处理方式**：PR [#109](https://github.com/ThreeFish-AI/vibe-video/pull/109)（分支 `ThreeFish-AI/rsi-135-threshold-value-location`，分支 commit 依次 71fcd08 → ac8aa91，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) 第 172 行原句全文保留，追加辖域从句：量的是正片逐句 mp3 时数值落本集数据文件头部注释，片头的阈值与帧数不在本条、仍按 SERIES-INTRO 落各集片头组件内的 T 表头注，并写明顺指针读到「见各集 T 表头注」时的坑位。SERIES-INTRO 不动。回归锚 `tests/test_directing_craft.py::test_threshold_value_location_is_scoped`。
 
 **后续防范**：新增规约句把口径指向别处时，核对被指处的辖域与本条是否一致，不一致就在本条写明辖域，不改定义处。
 
@@ -2094,7 +2094,7 @@
 
 **定性**：规约自相矛盾（中位读数被写成逐句性质） · T1（事实订正，数值不动，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#110](https://github.com/ThreeFish-AI/vibe-video/pull/110)（分支 `ThreeFish-AI/rsi-136-landing-bias-reading`，分支 commit 依次 906941f → a78caab，另有一个合入 main 的 merge commit）。[DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) 第 171 行原句按事实改正：估计整体偏早（有符号误差的中位数），但逐句的偏差方向随关键词位置与首尾静音的长短变，句首附近早到人声之前约 9 帧，靠句末反而偏晚；取人声起点与时长的规则句与全部实测数字原样保留。回归锚 `tests/test_directing_craft.py::test_anchor_bias_reading_is_median_with_per_sentence_direction`。
+**处理方式**：PR [#110](https://github.com/ThreeFish-AI/vibe-video/pull/110)（分支 `ThreeFish-AI/rsi-136-landing-bias-reading`，分支 commit 依次 906941f → a78caab，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) 第 171 行原句按事实改正：估计整体偏早（有符号误差的中位数），但逐句的偏差方向随关键词位置与首尾静音的长短变，句首附近早到人声之前约 9 帧，靠句末反而偏晚；取人声起点与时长的规则句与全部实测数字原样保留。回归锚 `tests/test_directing_craft.py::test_anchor_bias_reading_is_median_with_per_sentence_direction`。
 
 **后续防范**：把研究文档的统计读数搬进规格时，保留它的统计口径限定（中位、P90 等），不把分布性质写成逐例性质。
 
