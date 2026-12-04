@@ -126,7 +126,7 @@
 | I-116 | MoneyPrinterTurbo 精读机制映射评估：需引入的机制为零，净增量收敛于六处仓内执法残差的登记与两处事实订正 | ✅ 已完成 | 2026-12-02 | [详情](#I-116) |
 | I-118 | 逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0 | ⏸ 暂不处理 | — | [详情](#I-118) |
 | I-119 | check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报 | ⏸ 暂不处理 | — | [详情](#I-119) |
-| I-120 | edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成 | ⏸ 暂不处理 | — | [详情](#I-120) |
+| I-120 | edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成 | ✅ 已完成 | 2026-12-04 | [详情](#I-120) |
 | I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ⏸ 暂不处理 | — | [详情](#I-121) |
 | I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | 🔄 进行中 | — | [详情](#I-122) |
 | I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
@@ -1576,13 +1576,13 @@
 <a id="I-092"></a>
 ## I-092：tts-store 键与集目录改名迁移指引缺位：改名后旧 take 孤立且注释过度承诺
 
-**表因**：tts-store 以集目录叶名为键（scripts/tts.py `slug = root.name`），集目录改名/归组后新键零命中、旧 take 全部孤立，触发克隆声重合成（受人工闸）；`:420` 注释「库根整体搬迁零失效（mv 即迁移）」以偏概全，未覆盖集改名；两系列同叶名集共用同一 store 目录。
+**表因**：tts-store 以集目录叶名为键（scripts/tts.py `slug = root.name`），集目录改名/归组后新键零命中、旧 take 全部孤立，触发克隆声重合成（受人工闸）；`:409` 注释「库根整体搬迁零失效（mv 即迁移）」以偏概全，未覆盖集改名；两系列同叶名集共用同一 store 目录。
 
 **根因**：store 键取叶名系初始设计（f418950，与 scaffold/deliver 的叶名身份约定一致），非缺陷；缺的是改名迁移指引与键语义成文——改名即换键无任何文档与恢复路径（宿主能力不符且无降级路径）。
 
 **定性**：文档缺位类 T2；宿主仓 negentropy #1220 分集两级化迁移审计 fallout（宿主 I-246 审计 TRK-3，宿主曾以 13 个软链临时止血、ep1 57/57 命中）。
 
-**处理方式**：references/07-tts-voice.md 新增「tts-store 键与集目录改名迁移」段（mv 改键 / 软链过渡兼容未拉取改名的旧 checkout / 迁移后 `--plan` 应回零待合成 / 同叶名共用属良性去重——digest 覆盖文本与全部合成参数）；tts.py:420 原句逐字保留 + 追加键语义与指针；回归测试钉失败形态与两条迁移路径。比选否决按 series.json slug 取键（存量集目录名≠slug、键面全变全失配）与 store 别名表（须改 vibe-tts 超界）。落地 [PR #76](https://github.com/ThreeFish-AI/vibe-video/pull/76)：71abd82 实施 → bd418d7 台账转写 → e490f18 CHANGELOG 回填。核验：合并前评审 machine_checks 1079 passed / 21 skipped RC=0（较基线净 +1 = 改名迁移回归钉）、ruff==0.14.5 零告警；评审订正：CHANGELOG 台账尾链补齐（Direct Hyperlinking 同批口径）。
+**处理方式**：references/07-tts-voice.md 新增「tts-store 键与集目录改名迁移」段（mv 改键 / 软链过渡兼容未拉取改名的旧 checkout / 迁移后 `--plan` 应回零待合成 / 同叶名共用属良性去重——digest 覆盖文本与全部合成参数）；tts.py:409 原句逐字保留 + 追加键语义与指针；回归测试钉失败形态与两条迁移路径。比选否决按 series.json slug 取键（存量集目录名≠slug、键面全变全失配）与 store 别名表（须改 vibe-tts 超界）。落地 [PR #76](https://github.com/ThreeFish-AI/vibe-video/pull/76)：71abd82 实施 → bd418d7 台账转写 → e490f18 CHANGELOG 回填。核验：合并前评审 machine_checks 1079 passed / 21 skipped RC=0（较基线净 +1 = 改名迁移回归钉）、ruff==0.14.5 零告警；评审订正：CHANGELOG 台账尾链补齐（Direct Hyperlinking 同批口径）。
 
 **后续防范**：以叶名为键的存储，改名/归组迁移须有成文路径与零待合成对账判据；注释承诺「零失效」时须限定搬迁类型。
 
@@ -1663,7 +1663,7 @@
 
 **后续防范**：补测试时同步回填索引指针；指针只放能解析到在位测试的文件与测试名，不断言「无执法」（会随补测试过期）；索引补全型改动的收益用客观指标量，成对盲判对它不敏感。
 
-**同类问题影响**：第 3、6、14 条的指针只钉该条判由的一部分（第 14 条只钉 pyproject 无 `[project]`）；第 5 条的两个候选测试都不钉这条判由（`test_load_constants_missing_exits` 只钉缺少 timing.json 时退出，`test_golden_frames` 用测试内联的常数钉公式同构），且 [scripts/tts.py](../../scripts/tts.py) 第 645、1426 行在 Python 侧内联了 0.32 回退值，[tests/test_tts_blocks.py](../../tests/test_tts_blocks.py) 有一处存量断言（无 timing.json 时回退默认值）与第 5 条的字面有张力；维护者 2026-11-27 裁决第 5 条暂不挂指针，扫描测试另立条目。
+**同类问题影响**：第 3、6、14 条的指针只钉该条判由的一部分（第 14 条只钉 pyproject 无 `[project]`）；第 5 条的两个候选测试都不钉这条判由（`test_load_constants_missing_exits` 只钉缺少 timing.json 时退出，`test_golden_frames` 用测试内联的常数钉公式同构），且 [scripts/tts.py](../../scripts/tts.py) 第 639、1429 行在 Python 侧内联了 0.32 回退值，[tests/test_tts_blocks.py](../../tests/test_tts_blocks.py) 有一处存量断言（无 timing.json 时回退默认值）与第 5 条的字面有张力；维护者 2026-11-27 裁决第 5 条暂不挂指针，扫描测试另立条目。
 
 <a id="I-098"></a>
 ## I-098：④⑤ 质量门的评测量具：记分口径、Fixture、schema 与预登记模板
@@ -1908,24 +1908,24 @@
 <a id="I-120"></a>
 ## I-120：edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成
 
-**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 3「返回空结果不写缓存」与规律 4「中断留下的半个文件会被当成品」复核缓存提交协议，发现默认引擎 edge 的失败路径缺一道守卫。合成 Fixture 实跑（`edge_tts` 换成假模块，全程无网络；音频用 soundfile 现生成 4 秒正弦波）：首次合成成功落 7056 字节与 `.sha`；同参数 `force=True` 重写、假模块写入前一半（3528 字节）后抛错、重试耗尽，`synth_edge` 抛 RuntimeError，mp3 为 3528 字节，`.sha` 不变；随后不带 force 重跑，`synth_edge` 正常返回且没有调用合成。重写任务在写入中途被取消同形。两个场景。
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 3「返回空结果不写缓存」与规律 4「中断留下的半个文件会被当成品」复核缓存提交协议，发现默认引擎 edge 的失败路径缺一道守卫。合成 Fixture 实跑（`edge_tts` 换成假模块，全程无网络；音频用 soundfile 现生成 4 秒正弦波）：首次合成成功落 7056 字节与 `.sha`；同参数 `force=True` 重写、假模块写入前一半（3528 字节）后抛错、重试耗尽，`synth_edge` 抛 RuntimeError，mp3 为 3528 字节，`.sha` 不变；随后不带 force 重跑，`synth_edge` 正常返回且没有调用合成。重写任务在写入中途被取消同形。两个场景。修复时又确认了一种更宽的触发面：并发配音里只要一句重试耗尽抛错，`asyncio.gather` 收尾时取消所有在写的兄弟句，`CONCURRENCY_EDGE=6` 内多句可能同时留下半截文件，各自的 `.sha` 都匹配。
 
-**根因**：`synth_edge` 把 edge-tts 的流式输出直写终名 mp3（[tts.py:391](../../scripts/tts.py)），只在写完后拦 0 字节（同文件 392-393 行），重写前不删旧 `.sha`，重试耗尽直接抛错不清残留（399-400 行）；缓存命中判据只看 mp3 非空与 `.sha` 等于摘要（375-381 行），`.sha` 只证明「这一句用这组参数合成过」，不证明文件完整。机制 SSOT vibe-tts 的 `synth_text` 早有守卫（先写 `.part`、成功后 `replace`、失败 `unlink`，文件头点名「save() 失败残留半文件」），但合成本体在本仓仍是内联的一份，没有委托它。
+**根因**：修复前的 `synth_edge` 把 edge-tts 的流式输出直写终名 mp3（修复前 [tts.py:391](../../scripts/tts.py)），只在写完后拦 0 字节（同文件 392-393 行），重写前不删旧 `.sha`，重试耗尽直接抛错不清残留（399-400 行）；缓存命中判据只看 mp3 非空与 `.sha` 等于摘要（修复前 375-381 行，修复后在 373-379 行），`.sha` 只证明「这一句用这组参数合成过」，不证明文件完整。机制 SSOT vibe-tts 的 `synth_text` 早有守卫（先写 `.part`、成功后 `replace`、失败 `unlink`，文件头点名「save() 失败残留半文件」），但合成本体在本仓仍是内联的一份，没有委托它。
 
-**定性**：非阻断改进 · T2（排队待处理；触发面窄，要同参数 `--force` 重录或删 mp3 留 `.sha` 后恰好流式中断；一旦触发是静默的，半截音频的时长会进 manifest）。
+**定性**：非阻断改进 · T1（登记时记 T2，修复时改判：缺陷在 origin/main 可复现、修后消失，回归测试基线全红、分支全绿，入口文件净增 0 行；统一协议分级表的 T1 范围列只写了文档面四类，运行时代码缺陷按类推适用，本仓先例 I-083、I-091 同样记 T1；规约文本只动排障表一格，盲评回放对这个 diff 没有区分面）。
 
-**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R3）。候选方向：`synth_edge` 的重试循环改为委托 vibe-tts 的 `synth_text`（输出字节不变，失败包回带句 id 的 RuntimeError），并进 [test_vibe_tts_delegation.py](../../tests/test_vibe_tts_delegation.py) 的 `MOVED_CALLABLES`；用假 `edge_tts` 模块补「重写中断不留半截、不被当成命中」的合成 Fixture 测试。不动第九节不变量第 16 条。
+**处理方式**：PR：[#106](https://github.com/ThreeFish-AI/vibe-video/pull/106)（分支 `ThreeFish-AI/rsi-120-edge-synth-atomic-write`）。① [scripts/tts.py](../../scripts/tts.py) 的 `synth_edge` 把内联重试循环换成委托 vibe-tts 的 `synth_text`（先写 `.part`、成功才 `replace` 成终名、失败 `unlink`），失败包回带句 id 的 RuntimeError；函数签名、命中判据、digest 取值、`durationSec` 与 manifest 行不变。② 新增 [tests/test_tts_edge_atomic.py](../../tests/test_tts_edge_atomic.py)：假 `edge_tts` 模块钉四种形态（force 重写中断、中断后重跑、写入中途被取消、一句失败不拖倒在写的兄弟句），共 5 例，origin/main 上全红、修后全绿。③ [test_vibe_tts_delegation.py](../../tests/test_vibe_tts_delegation.py) 的 `MOVED_CALLABLES` 增 `synth_text`。④ [VOICE-CLONING.md](../../references/VOICE-CLONING.md) 排障表「edge 模式失败」一格按实际行为订正。核验：G1 至 G4a 由 Verifier 第三轮在合并尖端 efe77cf 上独立核验通过（基线 faf71ce：缺陷在基线复现、分支消失，回归测试基线 5 例全红、分支全绿，machine_checks 1133 passed / 21 skipped，反刷分与隐私扫描无命中）；分级由 T2 改判 T1，Steward 与 Verifier 独立判定一致。
 
 **后续防范**：「先写临时文件、成功才落终名」是缓存提交类写路径的默认形态，新写路径一律复用既有机制原语，不内联第二份。
 
-**同类问题影响**：indextts 逐句与 story 块两条路径用 `write_bytes` 整段写入（[tts.py:522-528](../../scripts/tts.py)、[782-786](../../scripts/tts.py)），没有流式中途残留的形态；[I-054](#I-054) 的「产物完整性预检」是成片侧的同族项，各自跟踪。
+**同类问题影响**：indextts 逐句与 story 块两条路径用 `write_bytes` 整段写入（[tts.py:516-522](../../scripts/tts.py)、[785-789](../../scripts/tts.py)），没有流式中途残留的形态；[I-054](#I-054) 的「产物完整性预检」是成片侧的同族项，各自跟踪。委托后的行为差异：报错文案带「edge 合成失败（已重试 4 次）」与 403 提示，重试耗尽前的总等待从 15 秒变成 9 秒，空文本直接拒绝，纯缓存命中的重跑不再导入 edge_tts，写 `.sha` 失败直接抛 OSError；全仓没有解析这些文案的消费者。修复前已经落在终名上的半截文件不会被自动识别，对相应集 `--force` 重录一次才清掉。vibe-tts 侧两项另记在该仓：`synth_text` 被取消时不清 `.part` 中转文件（隐藏点文件，无消费者，下次成功合成同句时被清掉）；`synth_text` 在该仓没有直接测试，本仓这组回归测试目前是这条原子落盘承诺唯一的执法。
 
 <a id="I-121"></a>
 ## I-121：分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧
 
 **表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 1「先量真实长度」复核分幕复检，发现规格步骤 1 与它的机械化实现取数源不一致。合成 Fixture 实跑（`tests/fixtures` 的 storyboard.md、narration.json 与 timing.json；四句 mp3 均为 6.0 秒，冒充克隆声；manifest.json 仍是上一版 3.10、2.05、4.77、1.02）：`qa_frames.py --stills-plan` 打印「实测 4/4 句」，两镜帧号 69 与 295；manifest 与 mp3 一致（均 6.0 秒）时帧号为 113 与 520。manifest 缺失而 mp3 已落盘时打印「实测 0/4 句」，帧号 44 与 175。
 
-**根因**：[09-render-qa.md:151](../../references/09-render-qa.md) 的步骤 1 写的是「已合成句用 mutagen 读实测时长，未合成句外推」，并称「步骤 1–3 已机械化」（同文件 159 行）；机械化工具的实测口径却只读 `manifest.json`（[qa_frames.py:130-133](../../scripts/qa_frames.py)），而 `tts.py` 只在整集收尾写一次 manifest（[tts.py:1714-1717](../../scripts/tts.py)），mp3 是逐句覆盖的。克隆长跑中途 manifest 要么是上一版、要么不存在，「实测 N/N 句」的声明因此不成立。
+**根因**：[09-render-qa.md:151](../../references/09-render-qa.md) 的步骤 1 写的是「已合成句用 mutagen 读实测时长，未合成句外推」，并称「步骤 1–3 已机械化」（同文件 159 行）；机械化工具的实测口径却只读 `manifest.json`（[qa_frames.py:130-133](../../scripts/qa_frames.py)），而 `tts.py` 只在整集收尾写一次 manifest（[tts.py:1717-1720](../../scripts/tts.py)），mp3 是逐句覆盖的。克隆长跑中途 manifest 要么是上一版、要么不存在，「实测 N/N 句」的声明因此不成立。
 
 **定性**：非阻断改进 · T2（排队待处理；终渲前的全片复检按末次 TTS 之后的 manifest 另做一遍，残差只影响克隆长跑中途的分幕复检）。
 
@@ -1983,7 +1983,7 @@
 <a id="I-127"></a>
 ## I-127：story 块切分完整性验收与串句块的处置成文
 
-**表因**：（2026-12-02，一次 story 档重配的运行时证据，已脱敏）某条 take 的句尾停顿偏短，块切分把切点落在句中逗号上：切出句数仍等于句数（过了 [tts.py:735-746](../../scripts/tts.py) 的唯一检查），但下一句的开头被并进上一句 mp3、下一句缺首；`--plan` 只对账摘要、`blockSplit` 只标 fallback，都不报。
+**表因**：（2026-12-02，一次 story 档重配的运行时证据，已脱敏）某条 take 的句尾停顿偏短，块切分把切点落在句中逗号上：切出句数仍等于句数（过了 [tts.py:738-749](../../scripts/tts.py) 的唯一检查），但下一句的开头被并进上一句 mp3、下一句缺首；`--plan` 只对账摘要、`blockSplit` 只标 fallback，都不报。
 
 **根因**：§4.5 的兜底条由 3b1607a（PR #17）引入，只覆盖切分失败；§5.4 的无偏 ASR 纪律由 38ed4908（ISSUE-192）引入，只覆盖句尾英文词。「切分成功但句界落错」没有验收门，也没有处置指引。
 
