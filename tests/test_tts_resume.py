@@ -24,7 +24,7 @@ import pipeline  # noqa: E402
 import tts  # noqa: E402
 import tts_resume  # noqa: E402
 
-from helpers import offline_doctor_project
+from helpers import lines_with, offline_doctor_project, read_ref
 
 
 # ---------------- 退出码解析（表因③：`cmd | tail; $?` 管道尾食） ----------------
@@ -364,6 +364,25 @@ def test_server_launch_hint_flags_anchored_to_manual():
         )
         assert token in hint
     assert "--use-qwen-emo" not in argv  # 可选能力缺省不带（透传参数才追加）
+
+
+def test_block_alpha_copy_clause_anchored_to_manual():
+    """I-134 回归锚：手册 §4.5「串句块的处置」条须写明原块台本写有 `alpha=` 时
+    `alpha=` 一并照抄、漏写即回落预设强度。该条此前只写 `emo` 照抄原块情绪，按字面
+    只抄到方向，原块台本带 `alpha=` 的块改单句块后新块强度回落预设值（台本校验零
+    报错），同一句改块前后强度不一致。修复是原句全文保留的纯插入，修复前形态即
+    从句缺席，由本行锚拦下，不另设负锚；落位仿相邻的 §2.3 flag 手册锚。"""
+    manual = read_ref("VOICE-CLONING.md")
+    assert lines_with(
+        manual,
+        "- **串句块的处置**：",
+        "原块台本写有 `alpha=` 时 `alpha=` 一并照抄",
+        "漏写即回落预设强度",
+    ), (
+        "手册 §4.5「串句块的处置」条缺 `alpha=` 一并照抄从句：只写 `emo` 照抄时，"
+        "原块台本带 `alpha=` 的块改单句块后新块强度回落预设值，同一句改块前后"
+        "强度不一致（I-134）"
+    )
 
 
 def test_index_tts_root_honors_env_and_flag(monkeypatch):
