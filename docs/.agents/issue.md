@@ -142,6 +142,7 @@
 | I-137 | 两条无条件禁令补「无条件全局规则」声明 | 🔄 进行中 | — | [详情](#I-137) |
 | I-138 | verify FAIL 0 的覆盖面说明补到 C 型验收与多章验收追加条 | 🔄 进行中 | — | [详情](#I-138) |
 | I-139 | README 前置依赖表补 gh 行 | 🔄 进行中 | — | [详情](#I-139) |
+| I-140 | 需登录的信源小节补上 PR 行内评论端点 | 🔄 进行中 | — | [详情](#I-140) |
 | I-143 | 词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点） | ✅ 已完成 | 2026-12-04 | [详情](#I-143) |
 | I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | ✅ 已完成 | 2026-12-04 | [详情](#I-144) |
 
@@ -2142,6 +2143,21 @@
 **后续防范**：规格里第一次出现新的宿主命令行前提时，同批回填 README 前置依赖表，按需工具标「（可选）」并指向规格节。
 
 **同类问题影响**：是否把 gh 登记为可选前置是 PR #102 留给维护者的裁决项，本条按推荐默认落地；若裁定不登记，应关闭本条 PR。
+
+<a id="I-140"></a>
+## I-140：需登录的信源小节补上 PR 行内评论端点
+
+**表因**：（2026-12-03，PR #102 合并前上下文审阅的留痕，已脱敏）[01](../../references/01-source-extraction.md)「需登录的信源」第 1 条写「评论另取 `issues/<n>/comments`」，照此取 PR 的行内 review 评论会落空：只读实测一个公开仓 PR，两个端点返回的评论 id 零交集，行内评论带 `path`、`line` 等定位字段。
+
+**根因**：第 110 行出自 1eff7c0（PR #102，I-129）；PR #102 只实测了 PR 主体走 issues 端点，行内评论端点不在实测面内。PR 主体走 issues 端点的决定正确，不推翻。
+
+**定性**：规约自相矛盾（指令字面在行内评论的情形下不成立） · T1（纯追加从句，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#114](https://github.com/ThreeFish-AI/vibe-video/pull/114)（分支 `ThreeFish-AI/rsi-140-pr-inline-review-endpoint`，分支 commit 依次 46690be → f71052b，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[01-source-extraction.md](../../references/01-source-extraction.md) 第 110 行括注内追加从句，原串逐字保留：会话评论走 `issues/<n>/comments`，PR 的行内 review 评论另取 `pulls/<n>/comments`，并写明按前者取行内评论端点不报错、只是返回里没有。回归锚 `tests/test_source_types.py::test_login_source_comments_line_pins_inline_review_endpoint`。
+
+**后续防范**：规格里写外部 API 端点时，按资源的子类型逐个核实端点（会话评论与行内评论各有端点），不以一个端点代表全部。
+
+**同类问题影响**：实测只用了一个公开仓 PR 样本；取数步骤不变。
 
 <a id="I-143"></a>
 ## I-143：词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点）

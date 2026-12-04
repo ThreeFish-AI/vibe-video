@@ -18,6 +18,10 @@ I-138 追加：`verify` FAIL 0 只覆盖 `research/sources.toml` 清单内条目
 钉在承诺 FAIL 0 的全部三处（B 型「七、验收」首行的「本句只覆盖」、C 型「八、验收」FAIL 0
 行同行括注、「多章批量取证」第 5 条限界句）——缺陷形态是 FAIL 0 被当成全量担保，
 需登录信源不在清单内却按已受检放行；行级共现锚防他处补一句拼出假绿。
+
+
+I-140 追加：需登录信源「怎么取」行的评论端点同行锚——issues 会话评论原串与 PR 行内
+review 评论端点（pulls/<n>/comments）同行共现，钉住只写会话评论端点的静默漏取形态。
 """
 
 from __future__ import annotations
@@ -211,4 +215,26 @@ def test_verify_fail0_scope_note_pinned_at_promise_sites():
     first = next(ln for ln in b_acc.splitlines() if ln.strip())
     assert "本句只覆盖" in first, (
         "B 型「七、验收」首行丢了「本句只覆盖」限界（FAIL 0 限界的首处锚被顶替）"
+    )
+
+
+def test_login_source_comments_line_pins_inline_review_endpoint():
+    """I-140：需登录信源「怎么取」行在 issues 会话评论外须同行另指 PR 行内评论端点。
+
+    坑位锚：按 `issues/<n>/comments` 取 PR 行内 review 评论时端点不报错、只是返回里
+    没有它——旧文案只写会话评论端点属静默漏取形态，故原串与行内评论指针必须同行共现
+    （行内评论多出 `path`、`line` 等定位字段，两处返回结构也不同）。
+    """
+    hits = lines_with(read_ref("01-source-extraction.md"), "评论另取")
+    assert len(hits) == 1, (
+        f"01 应恰有一处「评论另取」评论端点指引，实际 {len(hits)} 处——"
+        "评论端点指引只应落在需登录信源「怎么取」行这一处"
+    )
+    line = hits[0]
+    assert "评论另取 `issues/<n>/comments`" in line, (
+        "01 需登录信源「怎么取」行丢失 issues 会话评论端点原串"
+    )
+    assert "pulls/<n>/comments" in line and "行内" in line, (
+        "01 需登录信源「怎么取」行缺 PR 行内 review 评论端点指针 pulls/<n>/comments"
+        "（I-140 失败形态：只写 issues/<n>/comments 时行内评论静默漏取且端点不报错）"
     )
