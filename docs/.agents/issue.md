@@ -2040,7 +2040,7 @@
 
 **定性**：规约自相矛盾（I-129 落地后同文件验收口径不同步） · T1（纯追加从句，`SKILL.md` 零改动）。
 
-**处理方式**：PR [#112](https://github.com/ThreeFish-AI/vibe-video/pull/112)（分支 `ThreeFish-AI/rsi-138-verify-fail0-coverage`，分支 commit 依次 c938ae6 → cc62afe，另有一个合入 main 的 merge commit）。[01-source-extraction.md](../../references/01-source-extraction.md) C 型「八、验收」首条在 `verify` FAIL 0 后插入括注（只覆盖 `research/sources.toml` 清单内的条目，本集用了需登录的信源时验收单按「需登录的信源」一节另列一条人工复核，登记行落 `gl-notes.md` 头部、不另开 source-notes），「多章批量取证」第 5 条末行句末追加同一覆盖面说明。回归锚 `tests/test_source_types.py::test_verify_fail0_scope_note_pinned_at_promise_sites`。
+**处理方式**：PR [#112](https://github.com/ThreeFish-AI/vibe-video/pull/112)（分支 `ThreeFish-AI/rsi-138-verify-fail0-coverage`，分支 commit 依次 c938ae6 → cc62afe，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[01-source-extraction.md](../../references/01-source-extraction.md) C 型「八、验收」首条在 `verify` FAIL 0 后插入括注（只覆盖 `research/sources.toml` 清单内的条目，本集用了需登录的信源时验收单按「需登录的信源」一节另列一条人工复核，登记行落 `gl-notes.md` 头部、不另开 source-notes），「多章批量取证」第 5 条末行句末追加同一覆盖面说明。回归锚 `tests/test_source_types.py::test_verify_fail0_scope_note_pinned_at_promise_sites`。
 
 **后续防范**：给一条机器验收补覆盖面限定时，同文件内引用同一机器验收的所有验收句一起检索、一起补。
 
