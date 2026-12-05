@@ -605,3 +605,37 @@ def test_spec_fact_corrections_stay_corrected():
         "10-final-render.md 丢了「终名要么不存在、要么仍是上一版完整成片」的现行口径："
         "误拿上一版成片去抽帧 QA 会得到假结论（I-116）"
     )
+
+
+# ── 9. 省略改变断言判级回归锚（I-124） ──────────────────────────────────────
+
+
+def test_dropped_premise_verdict_risky_anchor():
+    """04 规格「省略改变断言」判级的回归锚（I-124）：四处行级共现不得回退。
+
+    A 节规则行（粗体小标题「省略改变断言」与 `RISKY` 同行）、判定级别行 ❌ RISKY
+    括注里指向该规则的短指针、B 节代词指代条目的边界句（指向 A 节该规则）、
+    以及「不误伤」条目（良性省略与换说法照常 VERIFIED，防规则放宽成见省略就拦）。
+    失败形态：规则被改判 VERIFIED、规则行被删、B 节边界句被删，丢前提的句子
+    重新可被读成 VERIFIED。
+    """
+    verify_text = (SKILL_ROOT / "references" / "04-verification.md").read_text(
+        encoding="utf-8"
+    )
+    assert _lines_with(verify_text, "**省略改变断言**", "RISKY"), (
+        "04-verification.md A 节须有「省略改变断言」规则行并同行判 RISKY：省掉条件、"
+        "前提、比较基准或被断言对象而结论范围或成立条件变了的句子，不得读成"
+        " VERIFIED（I-124）"
+    )
+    assert _lines_with(verify_text, "**判定级别**", "❌ RISKY", "省略改变断言"), (
+        "04-verification.md 判定级别行的 ❌ RISKY 括注须指向「省略改变断言」规则"
+        "（读者最先看的一行要能看到这条规则）（I-124）"
+    )
+    assert _lines_with(verify_text, "代词指代是否清晰", "归 A 节", "省略改变断言"), (
+        "04-verification.md B 节代词指代条目须声明边界：省掉对象让结论变了范围或"
+        "条件的归 A 节「省略改变断言」判，不以「指代不清」了结（I-124）"
+    )
+    assert _lines_with(verify_text, "**不误伤**", "VERIFIED"), (
+        "04-verification.md 丢了「不误伤」条目：只省去未被断言的其他事实、或只换"
+        "说法而结论不变的句子须照常判 VERIFIED（I-124）"
+    )
