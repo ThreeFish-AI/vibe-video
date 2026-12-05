@@ -1978,7 +1978,7 @@
 
 **定性**：规约无法判定（运行时证据）· T2（只改 `references/04-verification.md` 加一条回归锚，收益走盲评）。
 
-**处理方式**：PR 待回填（分支 `ThreeFish-AI/rsi-124-dropped-premise-verdict`，原 Steward 提交 a597754 → 7fca6c6，重启后合入 main 的 merge commit 解 `tests/test_skill_spec.py` 末尾双侧追加的冲突、零删除）。04 A 节新增「省略改变断言」与「不误伤」两条，判定级别行加指针，B 节代词指代条目声明边界；回归锚 `test_dropped_premise_verdict_risky_anchor`。收益未量出：2026-12-03 预登记盲评（150 个实例）正式结论按规则记回归，回归来源是 V2 答案键漏收 p2-05（I-131 订正），移出后非回归成立；目标句放行格数旧 10/171 对新 6/171，Fisher 单侧 0.22。以规格澄清合并，PR 正文披露预登记结论是回归、旧版在天花板、文献只支持类别层面。
+**处理方式**：PR [#126](https://github.com/ThreeFish-AI/vibe-video/pull/126)（分支 `ThreeFish-AI/rsi-124-dropped-premise-verdict`，原 Steward 提交 a597754 → 7fca6c6，重启后合入 main 的 merge commit 解 `tests/test_skill_spec.py` 末尾双侧追加的冲突、零删除）。04 A 节新增「省略改变断言」与「不误伤」两条，判定级别行加指针，B 节代词指代条目声明边界；回归锚 `test_dropped_premise_verdict_risky_anchor`。收益未量出：2026-12-03 预登记盲评（150 个实例）正式结论按规则记回归，回归来源是 V2 答案键漏收 p2-05（I-131 订正），移出后非回归成立；目标句放行格数旧 10/171 对新 6/171，Fisher 单侧 0.22。以规格澄清合并，PR 正文披露预登记结论是回归、旧版在天花板、文献只支持类别层面。
 
 **后续防范**：盲评的客观读数用到的答案键，封存前先让不持规格的独立裁定员过一遍；「干净句被标」逐条人工裁定为误报还是素材瑕疵（量具 README 记分节本来就有这条规则）。
 
