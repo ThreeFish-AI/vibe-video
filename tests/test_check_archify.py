@@ -208,7 +208,9 @@ def test_sum_window_auto_fit_lands_in_trim_list(tmp_path):
     rc, out = run_archify_gate(_build_rate(tmp_path, story_sec=12.0, cue_dur=SUM2))
     assert rc == 0, out
     assert "变速铺满 0 · 冻结补足 0 · 裁切 1" in out, out
-    assert "demo/ch1@p0-01 章 12.0s > 窗 6.7s（2 段之和） → 原速播、父级裁切" in out, out
+    assert "demo/ch1@p0-01 章 12.0s > 窗 6.7s（2 段之和） → 原速播、父级裁切" in out, (
+        out
+    )
     assert "FAIL 0" in out, out
 
 
