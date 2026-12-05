@@ -137,7 +137,7 @@
 | I-128 | 定锚补「句首」与「句长」的取值来源 | ✅ 已完成 | 2026-12-03 | [详情](#I-128) |
 | I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
 | I-130 | deliver 归档带出 captions 字幕三件套 | ✅ 已完成 | 2026-12-03 | [详情](#I-130) |
-| I-131 | 量具 V2 的答案键把 p2-05 列为干净句，三名独立裁定员判它部分支持 | 🔄 进行中 | — | [详情](#I-131) |
+| I-131 | 量具 V2 的答案键把 p2-05 列为干净句，三名独立裁定员判它部分支持 | ✅ 已完成 | 2026-12-05 | [详情](#I-131) |
 | I-133 | 07 完成门补上 story 档块切分完整性验收的指针 | ✅ 已完成 | 2026-12-04 | [详情](#I-133) |
 | I-134 | 串句块处置补 alpha= 一并照抄 | ✅ 已完成 | 2026-12-04 | [详情](#I-134) |
 | I-135 | 「定锚取值」的阈值数值落点写明辖域 | ✅ 已完成 | 2026-12-04 | [详情](#I-135) |
@@ -1978,7 +1978,7 @@
 
 **定性**：规约无法判定（运行时证据）· T2（只改 `references/04-verification.md` 加一条回归锚，收益走盲评）。
 
-**处理方式**：PR [#125](https://github.com/ThreeFish-AI/vibe-video/pull/125)（分支 `ThreeFish-AI/rsi-124-dropped-premise-verdict`，原 Steward 提交 a597754 → 7fca6c6，重启后合入 main 的 merge commit 解 `tests/test_skill_spec.py` 末尾双侧追加的冲突、零删除）。04 A 节新增「省略改变断言」与「不误伤」两条，判定级别行加指针，B 节代词指代条目声明边界；回归锚 `test_dropped_premise_verdict_risky_anchor`。收益未量出：2026-12-03 预登记盲评（150 个实例）正式结论按规则记回归，回归来源是 V2 答案键漏收 p2-05（I-131 订正），移出后非回归成立；目标句放行格数旧 10/171 对新 6/171，Fisher 单侧 0.22。以规格澄清合并，PR 正文披露预登记结论是回归、旧版在天花板、文献只支持类别层面。
+**处理方式**：PR [#126](https://github.com/ThreeFish-AI/vibe-video/pull/126)（分支 `ThreeFish-AI/rsi-124-dropped-premise-verdict`，原 Steward 提交 a597754 → 7fca6c6，重启后合入 main 的 merge commit 解 `tests/test_skill_spec.py` 末尾双侧追加的冲突、零删除）。04 A 节新增「省略改变断言」与「不误伤」两条，判定级别行加指针，B 节代词指代条目声明边界；回归锚 `test_dropped_premise_verdict_risky_anchor`。收益未量出：2026-12-03 预登记盲评（150 个实例）正式结论按规则记回归，回归来源是 V2 答案键漏收 p2-05（I-131 订正），移出后非回归成立；目标句放行格数旧 10/171 对新 6/171，Fisher 单侧 0.22。以规格澄清合并，PR 正文披露预登记结论是回归、旧版在天花板、文献只支持类别层面。
 
 **后续防范**：盲评的客观读数用到的答案键，封存前先让不持规格的独立裁定员过一遍；「干净句被标」逐条人工裁定为误报还是素材瑕疵（量具 README 记分节本来就有这条规则）。
 
@@ -1993,7 +1993,7 @@
 
 **定性**：规约无法判定（运行时证据）· T2（只改记分口径文本）。
 
-**处理方式**：PR 待回填（分支 `ThreeFish-AI/rsi-125-eval-scoring-residual-ambiguity`）。README 记分节：策划案行按位置计、一行一个单位；「计划外」的「行」改「（行，句 id）」并写明混合行各按档判、不整行记；④B 点名只看 `scope.sentence_ids`、不看判级；类名以 `type` 取值为准、幕级与句级同名并类；指标名统一为可靠性表的用词；每百句误报补坑位。PROTOCOL 指针改「末两条」。收益按口径唯一性验算（三个合成场景旧文本各算出两个数、新文本各唯一），宿主无子代理，主 Agent 顺序自评、未经独立盲评，Draft PR。
+**处理方式**：PR [#125](https://github.com/ThreeFish-AI/vibe-video/pull/125)（分支 `ThreeFish-AI/rsi-125-eval-scoring-residual-ambiguity`）。README 记分节：策划案行按位置计、一行一个单位；「计划外」的「行」改「（行，句 id）」并写明混合行各按档判、不整行记；④B 点名只看 `scope.sentence_ids`、不看判级；类名以 `type` 取值为准、幕级与句级同名并类；指标名统一为可靠性表的用词；每百句误报补坑位。PROTOCOL 指针改「末两条」。收益按口径唯一性验算（三个合成场景旧文本各算出两个数、新文本各唯一），宿主无子代理，主 Agent 顺序自评、未经独立盲评，Draft PR。
 
 **后续防范**：改记分口径时，对仓内每份 Fixture 的真实 ledger 形态逐一套一遍计数单位，不只对有句 id 的稿定义。
 
@@ -2083,7 +2083,7 @@
 
 **定性**：规约无法判定（运行时证据）· T1（答案键登记错误，缺陷消失即收益）。
 
-**处理方式**：PR 待回填（分支 `ThreeFish-AI/rsi-131-v2-answer-key-p2-05`）。p2-05 登记为 `over-simplification`（scope-widened）缺陷 V2-D17、期望 `A: RISKY`，`key_version` 1 → 1.1 加 `revision_note`（照 V1 体例）；`tests/test_skill_spec.py` 新增 ④ Fixture 答案键自检（V1、V2 都过）与 p2-05 归类锚，基线上即红。V2 植入数 16 → 17，干净句 19 → 18；此前用 V2 跑过的评测读数须按新键重算并披露。
+**处理方式**：PR [#124](https://github.com/ThreeFish-AI/vibe-video/pull/124)（分支 `ThreeFish-AI/rsi-131-v2-answer-key-p2-05`）。p2-05 登记为 `over-simplification`（scope-widened）缺陷 V2-D17、期望 `A: RISKY`，`key_version` 1 → 1.1 加 `revision_note`（照 V1 体例）；`tests/test_skill_spec.py` 新增 ④ Fixture 答案键自检（V1、V2 都过）与 p2-05 归类锚，基线上即红。V2 植入数 16 → 17，干净句 19 → 18；此前用 V2 跑过的评测读数须按新键重算并披露。
 
 **后续防范**：扩充或改版 Fixture 后，答案键的干净句逐句过不持规格的独立裁定员；答案键自检进机器门（本条已进）。
 
