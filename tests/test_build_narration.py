@@ -518,3 +518,202 @@ def test_series_layers_i18n_passthrough(tmp_path):
     assert payload["layers"][0]["titleI18n"] == {"en": "The Loop"}  # 有则透传
     assert "titleI18n" not in payload["layers"][1]  # 无则不加键
     assert "nextI18n" not in payload  # next 无 i18n 同样不加键
+
+
+# ---------------- 未识别的非空行硬失败（I-118）----------------
+#
+# 此前 parse_md 的循环只有幕标题、空行、句行三条分支，其余非空行直接落空：写法
+# 差一点就整句消失、build 仍退出 0，被丢的句不进配音与字幕，事后只能靠听发现。
+# 现在未识别的非空行一律记结构错（三类文案），标题行与 `>` 备注仍识别后跳过。
+
+#: 八种近失句行写法（像句行却不合 LINE_RE）。
+NEAR_MISS_LINES = [
+    ("star", "* [p0-02] 第二句。"),
+    ("nospace", "- [p0-02]第二句。"),
+    ("upper", "- [P0-02] 第二句。"),
+    ("empty", "- [p0-02]"),
+    ("nomarker", "[p0-02] 第二句。"),
+    ("indent", "  - [p0-02] 第二句。"),
+    ("underscore", "- [p0_02] 第二句。"),
+    ("fullwidth", "- 【p0-02】 第二句。"),
+]
+
+
+@pytest.mark.parametrize(
+    "near", [near for _, near in NEAR_MISS_LINES], ids=[n for n, _ in NEAR_MISS_LINES]
+)
+def test_near_miss_sentence_line_fails_naming_lineno(tmp_path, near):
+    """近失句行硬失败：rc 非零、文案点名 `narration.md:3` 与「不合文法」、不落
+    narration.json——此前八种写法全部 rc=0，句 p0-02 静默消失。全角方括号的
+    `- 【p0-02】 第二句。` 也是近失句行：方括号半角、全角都认，不落续行类或
+    未识别类。"""
+    root = make_project(
+        tmp_path, f"## P0\n- [p0-01] 第一句。\n{near}\n- [p0-03] 第三句。\n"
+    )
+    r = run_build(root)
+    assert r.returncode != 0
+    out = r.stderr + r.stdout
+    assert "narration.md:3" in out and "不合文法" in out, out
+    assert not (root / "script" / "narration.json").exists()
+
+
+def test_html_wrapped_sentence_fails(tmp_path):
+    """HTML 注释包住整句：行内出现句 id 形态即判近失句行——注释能整句吞掉一行
+    句行，正是要堵的静默丢句；rc 非零、点名行号。"""
+    root = make_project(
+        tmp_path, "## P0\n- [p0-01] 第一句。\n<!-- - [p0-02] 第二句。 -->\n"
+    )
+    r = run_build(root)
+    assert r.returncode != 0
+    out = r.stderr + r.stdout
+    assert "narration.md:3" in out and "不会被读入" in out, out
+    assert not (root / "script" / "narration.json").exists()
+
+
+def test_folded_continuation_line_fails_naming_lineno(tmp_path):
+    """长句折行、续行不带前缀：点名续行所在的 `narration.md:4` 与「续行」——此前
+    只丢后半句，narration.json 里留一句以逗号收尾的残句。"""
+    root = make_project(
+        tmp_path,
+        "## P0\n- [p0-01] 第一句。\n- [p0-02] 这是一个比较长的句子，模型把后半句折到了下一行，\n"
+        "模型把这一行直接写成了续行。\n- [p0-03] 第三句。\n",
+    )
+    r = run_build(root)
+    assert r.returncode != 0
+    out = r.stderr + r.stdout
+    assert "narration.md:4" in out and "续行" in out, out
+    assert not (root / "script" / "narration.json").exists()
+
+
+@pytest.mark.parametrize(
+    "stray",
+    [
+        "这是没有前缀的一行。",
+        "<!-- 草稿备注 -->",
+        "#没有空格的井号行",
+        "  > 行首缩进的备注",
+    ],
+    ids=["prose", "html_comment", "hash_no_space", "indented_note"],
+)
+def test_unrecognized_nonempty_line_fails(tmp_path, stray):
+    """其余未识别的非空行同样硬失败并点名行号：裸散文、不含句 id 的 HTML 注释、
+    `#` 后无空格（不是 ATX 标题）、行首缩进的备注（备注须顶格）。插在备注行之后，
+    排除「紧跟句行的续行」分支。"""
+    root = make_project(tmp_path, f"## P0\n> 画面：备注\n{stray}\n- [p0-01] 第一句。\n")
+    r = run_build(root)
+    assert r.returncode != 0
+    out = r.stderr + r.stdout
+    assert "narration.md:3" in out and "无法识别的非空行" in out, out
+
+
+@pytest.mark.parametrize(
+    "first",
+    ["#没有空格的井号行", "\ufeff# 逐字稿：片名", "这是没有前缀的一行。"],
+    ids=["hash_no_space", "bom_heading", "prose"],
+)
+def test_unrecognized_first_line_fails_as_unrecognized(tmp_path, first):
+    """第 1 行就是未识别的非空行时报「无法识别的非空行」，不报「续行」：首行之前
+    没有句行可续（`last_line_no` 的哨兵值 0 曾与「上一条句行在第 0 行」相撞，任何
+    未识别的首行都误落续行类）。`#` 后无空格、BOM 开头的标题（BOM 挡住列 0 的
+    `#`，不是 ATX 标题）、裸散文各一例，都点名 `narration.md:1`，不落 narration.json。"""
+    root = make_project(tmp_path, f"{first}\n## P0 开场\n- [p0-01] 第一句。\n")
+    r = run_build(root)
+    assert r.returncode != 0
+    out = r.stderr + r.stdout
+    assert "narration.md:1" in out and "无法识别的非空行" in out, out
+    assert "续行" not in out, out
+    assert not (root / "script" / "narration.json").exists()
+
+
+def test_headings_and_notes_skipped_without_breaking_beats(tmp_path):
+    """识别后跳过的行照旧跳过：首行片名（一级标题）、含句行字面的格式约定备注、
+    单独一个 `>`、`###` 小标题、`####` 四级标题、非 Pn 的二级标题都不报错、不入
+    chapters.json，且都不碰 beat（断 beat 只认空行）。ATX 标题一至六级都认。"""
+    md = (
+        "# 逐字稿：片名（v1）\n"
+        "\n"
+        "> **格式约定**：`- [句id] 口播文本`——每行一句。\n"
+        "\n"
+        "## P0 开场\n"
+        "\n"
+        "> 画面：备注\n"
+        "- [p0-01] 甲句。\n"
+        ">\n"
+        "> 角标：Foo\n"
+        "- [p0-02] 乙句。\n"
+        "### 小标题\n"
+        "#### 四级标题\n"
+        "- [p0-03] 丙句。\n"
+        "\n"
+        "## 不相关标题\n"
+    )
+    root = make_project(tmp_path, md)
+    r = run_build(root)
+    assert r.returncode == 0, r.stderr
+    assert "WARN" not in r.stderr
+    data = json.loads((root / "script" / "narration.json").read_text(encoding="utf-8"))
+    assert data == [
+        {"id": "p0-01", "scene": "P0", "text": "甲句。", "beatStart": True},
+        {"id": "p0-02", "scene": "P0", "text": "乙句。"},  # 备注与单独 `>` 不断 beat
+        {"id": "p0-03", "scene": "P0", "text": "丙句。"},  # `###` 小标题不碰 beat_break
+    ]
+    chapters = (root / "video" / "src" / "chapters.json").read_text(encoding="utf-8")
+    assert (
+        "不相关标题" not in chapters
+        and "小标题" not in chapters
+        and "四级标题" not in chapters
+    )
+
+
+def test_compliant_sentence_variants_stay_accepted(tmp_path):
+    """合规句行的既有写法一个不拦：`]` 后制表符、句内含 `[p1-03]` 字面、字母后缀
+    id 加句尾空白、口播文本以 `#` 开头（LINE_RE 先于标题判定）。"""
+    md = (
+        "## P0\n"
+        "- [p0-01]\t这里提到 [p1-03] 的内容。\n"
+        "- [p0-37b] 带字母后缀的句 id。  \n"
+        "- [p0-03] # 以井号开头的口播文本仍是句行\n"
+    )
+    root = make_project(tmp_path, md)
+    r = run_build(root)
+    assert r.returncode == 0, r.stderr
+    data = json.loads((root / "script" / "narration.json").read_text(encoding="utf-8"))
+    assert [(i["id"], i["text"]) for i in data] == [
+        ("p0-01", "这里提到 [p1-03] 的内容。"),
+        ("p0-37b", "带字母后缀的句 id。"),
+        ("p0-03", "# 以井号开头的口播文本仍是句行"),
+    ]
+
+
+def test_en_near_miss_fails_in_en_build_and_degrades_zh_chapters(tmp_path):
+    """译稿近失行：`--lang en` 硬失败并点名 `narration.en.md:2`（此前被硬对齐门
+    间接拦下，文案是「缺句」，作者却在文件里找得到那句）；zh build 照常 rc=0，
+    WARN 降级、chapters.json 暂不带 i18n（与 collect_scene_i18n 既有契约一致）。"""
+    root = make_bi_project(
+        tmp_path, ZH_MD, "## P0 Opening\n* [p0-02] Second sentence.\n", TOML_BI
+    )
+    r = run_build(root, "--lang", "en")
+    assert r.returncode != 0
+    out = r.stderr + r.stdout
+    assert "narration.en.md:2" in out and "不合文法" in out, out
+    assert not (root / "script" / "narration.en.json").exists()
+    assert not (root / "script" / "narration.en.lock.json").exists()
+
+    r2 = run_build(root)
+    assert r2.returncode == 0, r2.stderr
+    assert "WARN" in r2.stderr and "narration.en.md" in r2.stderr
+    assert json.loads(
+        (root / "video" / "src" / "chapters.json").read_text(encoding="utf-8")
+    ) == [{"scene": "P0", "title": "开场"}]
+
+
+def test_en_build_reports_master_near_miss(tmp_path):
+    """主稿含近失行时 en 构建点名真正的原因：`主稿`、`narration.md:2`、「不合文法」
+    ——此前报的是误导性的「多句（译稿有而主稿无）」。"""
+    root = make_bi_project(
+        tmp_path, "## P0 开场\n- [P0-01] 第一句。\n- [p0-02] 第二句。\n", EN_MD_OK
+    )
+    r = run_build(root, "--lang", "en")
+    assert r.returncode != 0
+    out = r.stderr + r.stdout
+    assert "主稿" in out and "narration.md:2" in out and "不合文法" in out, out

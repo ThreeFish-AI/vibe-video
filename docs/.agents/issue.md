@@ -124,10 +124,10 @@
 | I-109 | 研究文档新增本批实测效果一节 | ✅ 已完成 | 2026-11-30 | [详情](#I-109) |
 | I-115 | 评测量具记分节写死四项计数口径与植入查全率的分母，PROTOCOL 的参数复述改成指针 | ✅ 已完成 | 2026-12-02 | [详情](#I-115) |
 | I-116 | MoneyPrinterTurbo 精读机制映射评估：需引入的机制为零，净增量收敛于六处仓内执法残差的登记与两处事实订正 | ✅ 已完成 | 2026-12-02 | [详情](#I-116) |
-| I-118 | 逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0 | ⏸ 暂不处理 | — | [详情](#I-118) |
+| I-118 | 逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0 | ✅ 已完成 | 2026-12-05 | [详情](#I-118) |
 | I-119 | check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报 | ✅ 已完成 | 2026-12-05 | [详情](#I-119) |
 | I-120 | edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成 | ✅ 已完成 | 2026-12-04 | [详情](#I-120) |
-| I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ⏸ 暂不处理 | — | [详情](#I-121) |
+| I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ✅ 已完成 | 2026-12-05 | [详情](#I-121) |
 | I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ✅ 已完成 | 2026-12-04 | [详情](#I-122) |
 | I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
 | I-126 | tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据 | ✅ 已完成 | 2026-12-03 | [详情](#I-126) |
@@ -1878,18 +1878,19 @@
 <a id="I-118"></a>
 ## I-118：逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0
 
-**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 2「规定输出格式并逐项校验」为量尺复核逐字稿边界，发现 narration.md → narration.json 这条 SSOT 边界对行级写法偏差零校验。合成 Fixture（预先构造的固定输入集）实跑：`script/narration.md` 写 `- [p0-02]第二句。`（`]` 后无空格），`build_narration.py --project <工程>` rc=0、无 FAIL 无 WARN，narration.json 只剩 p0-01 与 p0-03；星号项目符号 `* [p0-02] 第二句。`、大写 id `- [P0-02] 第二句。` 同形；长句折行、续行不带前缀时只丢后半句。四种形态对一组全部合规的对照（三句都在）。按改稿流（[SKILL.md](../../SKILL.md) 速查表「改稿迭代」行：`narration.md` → `build` → `check` → `tts` → `render`），这些写法一路零 FAIL：pre-TTS 各门只读已被筛过的句集，被丢的句不进配音、不出字幕，覆盖门只对分镜写到的端点 id 查存在性。
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 2「规定输出格式并逐项校验」为量尺复核逐字稿边界，发现 narration.md → narration.json 这条 SSOT 边界对行级写法偏差零校验。合成 Fixture（预先构造的固定输入集）实跑：`script/narration.md` 写 `- [p0-02]第二句。`（`]` 后无空格），`build_narration.py --project <工程>` rc=0、无 FAIL 无 WARN，narration.json 只剩 p0-01 与 p0-03；星号项目符号 `* [p0-02] 第二句。`、大写 id `- [P0-02] 第二句。` 同形；长句折行、续行不带前缀时只丢后半句。四种形态对一组全部合规的对照（三句都在）。按改稿流（[SKILL.md](../../SKILL.md) 速查表「改稿迭代」行：`narration.md` → `build` → `check` → `tts` → `render`），这些写法一路零 FAIL：pre-TTS 各门只读已被筛过的句集，被丢的句不进配音、不出字幕，覆盖门只对分镜写到的端点 id 查存在性。修复时（2026-12-04）在 `f111043` 上复跑四种形态读数不变；存量普查按内容去重为 35 份（全部是主稿，en 0 份），新判据下零新增报错。
 
-**根因**：`parse_md` 的循环（[build_narration.py:110-156](../../scripts/build_narration.py)）只有幕标题、空行、句行三条分支，没有 else；`LINE_RE`（同文件 64 行）只认列 0 的半角 `- `、全小写 id 与 `]` 后空白，其余非空行直接落空且没有返回通道。硬失败只覆盖 struct_errors 与 mark_errors（同文件 499-514 行），③ 的通过门只看 build 退出码；全仓没有一处把 md 的句行数与 items 数对账，下游对账都是派生物对派生物（[check_script.py:306](../../scripts/check_script.py)）。规格侧 [03-narration.md:30](../../references/03-narration.md) 与 [05-prose-refinement.md:91-92](../../references/05-prose-refinement.md) 只写了空行与 `>` 备注的跳过语义，其余非句行如何处置没有落笔。
+**根因**（行号为修复前位置）：`parse_md` 的循环（[build_narration.py:110-156](../../scripts/build_narration.py)）只有幕标题、空行、句行三条分支，没有 else；`LINE_RE`（同文件 64 行）只认列 0 的半角 `- `、全小写 id 与 `]` 后空白，其余非空行直接落空且没有返回通道。硬失败只覆盖 struct_errors 与 mark_errors（同文件 499-514 行），③ 的通过门只看 build 退出码；全仓没有一处把 md 的句行数与 items 数对账，下游对账都是派生物对派生物（[check_script.py:306](../../scripts/check_script.py)）。规格侧 [03-narration.md:30](../../references/03-narration.md) 与 [05-prose-refinement.md:91-92](../../references/05-prose-refinement.md) 只写了空行与 `>` 备注的跳过语义，其余非句行如何处置没有落笔。
 
-**定性**：非阻断改进 · T2（排队待处理；失败形态是静默丢句，事后只能靠听发现；台账与 CHANGELOG 暂无丢句事故记录）。
+**定性**：非阻断改进 · T2（判据增补：build 对未识别的非空行新增硬失败，只收严、不加豁免；收益走统一协议 §5 G2(b) 的变异检出率通道）。
 
-**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R2）。候选方向：近失行（列表符开头或含 `[p<n>-` 形态却不匹配 `LINE_RE`）记 struct_error 硬失败，或加「md 句行数等于 items 数」计数断言；`tests/test_build_narration.py` 补四种近失形态的负例与合规对照；03 与 05 各补一句处置说明。修法停在行级识别，不碰句内内容（以逗号收尾的硬切句归 05 第 9 条管）。
+**处理方式**：PR：[#120](https://github.com/ThreeFish-AI/vibe-video/pull/120)（分支 `ThreeFish-AI/rsi-118-narration-near-miss-lines`）。① [scripts/build_narration.py](../../scripts/build_narration.py) 的 `parse_md` 逐行判定由三步增为七步：幕标题、空行断 beat、句行（均现行）之后，ATX 标题与 `>` 备注识别后跳过且不碰 beat，其余非空行记 `struct_error` 硬失败，文案分三类（像句行却不合文法、紧跟句行的无前缀续行、无法识别的非空行；半角与全角方括号都认，首行未识别的行不落续行类），都点名 `文件:行号` 并给修法；`LINE_RE`、`SCENE_RE`、函数签名与三个调用点未动。② [scripts/check_series.py](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE` 改借 `LINE_RE.pattern`，句行文法只留一份。③ 回归测试 9 个函数 21 例加 1 条扫描测试，基线 20 红 2 绿、分支全绿；存量 35 份唯一逐字稿结构错 0、逐文件产出与基线一致。④ 收益按变异检出率证明（预登记后运行）：29 份数据侧样本里应红 17 例，基线检出 2 例（都是 en 的硬对齐门，文案是「缺句 / 多句」且不点名行号），分支 17 例且全部点名行号，应绿 12 例两臂全绿；14 个代码侧变异体在分支上全部检出（其中 3 个是合并前核验提示后追加的）。核验：Verifier G1 至 G4a 全过（第 3 轮，修订后的尖端）；machine_checks 1211 passed / 21 skipped。
 
-**后续防范**：SSOT → 派生物的解析边界，未识别行不得静默落空（[PIPELINE.md:92](../../references/PIPELINE.md) 已把「静默跳过」列为被禁止的问题形态）；行文法只保留一份。
+**后续防范**：SSOT → 派生物的解析边界，未识别行不得静默落空（[PIPELINE.md:92](../../references/PIPELINE.md) 已把「静默跳过」列为被禁止的问题形态）；行文法只保留一份，第二份文法正则一律借单一事实源的 pattern，并用扫描测试钉住；坑位是两份正则各自演化时没有测试会红，规则 1 的口播扫描、规则 7 的署源回溯会和 build 的读法分叉（本条之前 `check_series.py` 的 `SPOKEN_LINE_RE` 就是一份手抄副本）。解析边界上的每一行只有两种结局，识别后跳过（并写明是哪几类行）或报错点名行号；给解析器放行一类新的行形态时，同步改跳过清单并补负例，坑位是新跳过的那一类行没有用例钉上界时，多放行几级也不会有测试变红（本条合并时五、六级标题的跳过即无用例钉住）。
 
-**同类问题影响**：句行文法有第二份副本（[check_series.py:177](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE`），修复时评估是否一并归一（[storyboard.py:3-7](../../scripts/storyboard.py) 已为分镜行立下「不得写第二行文法」的纪律），否则规则 1 的口播扫描对畸形句行同样漏扫；分镜行解析对句区间失配的行同样直接跳过（[storyboard.py:40-42](../../scripts/storyboard.py)），修复本条时一并评估。
+**同类问题影响**：句行文法的第二份副本（[check_series.py:182](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE`）已随本条改为借 `LINE_RE.pattern`，[storyboard.py:3-7](../../scripts/storyboard.py) 为分镜行立下的「不得写第二行文法」纪律在这里落实；分镜行解析对句区间失配的行仍直接跳过（[storyboard.py:40-42](../../scripts/storyboard.py)），不同文件不同文法，未并入本条，另行登记。规格正文（03:30、05:91、PIPELINE.md:95）对「其余非空行如何处置」仍无文字，由报错文案兜底，一句话同步另行登记。en 译稿含近失行时 zh 构建打 WARN 且 chapters.json 暂不带 i18n，与 `collect_scene_i18n` 的既有契约一致。游离行的文案类别取决于位置：紧跟句行的报续行类，其余（含首行）报未识别类。
 
+补充（合并前，2026-12-05）：合并前上下文审阅结论「可合并」，八镜头全查，无必须修项；审阅方追加 commit `81fdbdd`（台账「后续防范」两条新规约句各补一处坑位、「处理方式」段末补句号，只动本台账文件），追加后的尖端上 machine_checks 1211 passed / 21 skipped。留痕未修的提示：CHANGELOG 条目未带 en 译稿近失时 zh 构建的行为（主 Agent 已在本提交补上）；报错文案里的「顶格」与「其余非空行报错」在规格正文查不到，规格补句另行登记；图示源里指向 `build_narration.py` 的一处行号锚点是基线既有漂移，本条不动。
 <a id="I-119"></a>
 ## I-119：check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报
 
@@ -1923,17 +1924,17 @@
 <a id="I-121"></a>
 ## I-121：分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧
 
-**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 1「先量真实长度」复核分幕复检，发现规格步骤 1 与它的机械化实现取数源不一致。合成 Fixture 实跑（`tests/fixtures` 的 storyboard.md、narration.json 与 timing.json；四句 mp3 均为 6.0 秒，冒充克隆声；manifest.json 仍是上一版 3.10、2.05、4.77、1.02）：`qa_frames.py --stills-plan` 打印「实测 4/4 句」，两镜帧号 69 与 295；manifest 与 mp3 一致（均 6.0 秒）时帧号为 113 与 520。manifest 缺失而 mp3 已落盘时打印「实测 0/4 句」，帧号 44 与 175。
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 1「先量真实长度」复核分幕复检，发现规格步骤 1 与它的机械化实现取数源不一致。合成 Fixture 实跑（`tests/fixtures` 的 storyboard.md、narration.json 与 timing.json；四句 mp3 均为 6.0 秒，冒充克隆声；manifest.json 仍是上一版 3.10、2.05、4.77、1.02）：`qa_frames.py --stills-plan` 打印「实测 4/4 句」，两镜帧号 69 与 295；manifest 与 mp3 一致（均 6.0 秒）时帧号为 113 与 520。manifest 缺失而 mp3 已落盘时打印「实测 0/4 句」，帧号 44 与 175。修复时（2026-12-05）在 `f111043` 上复跑三组读数不变；本机两处音频目录的 mp3 与 manifest 新旧一致，没有在跑或半成品的集，修后读数不变。
 
-**根因**：[09-render-qa.md:151](../../references/09-render-qa.md) 的步骤 1 写的是「已合成句用 mutagen 读实测时长，未合成句外推」，并称「步骤 1–3 已机械化」（同文件 159 行）；机械化工具的实测口径却只读 `manifest.json`（[qa_frames.py:130-133](../../scripts/qa_frames.py)），而 `tts.py` 只在整集收尾写一次 manifest（[tts.py:1717-1720](../../scripts/tts.py)），mp3 是逐句覆盖的。克隆长跑中途 manifest 要么是上一版、要么不存在，「实测 N/N 句」的声明因此不成立。
+**根因**（行号为修复前位置）：[09-render-qa.md:151](../../references/09-render-qa.md) 的步骤 1 写的是「已合成句用 mutagen 读实测时长，未合成句外推」，并称「步骤 1–3 已机械化」（同文件 159 行）；机械化工具的实测口径却只读 `manifest.json`（[qa_frames.py:130-133](../../scripts/qa_frames.py)），而 `tts.py` 只在整集收尾写一次 manifest（[tts.py:1717-1720](../../scripts/tts.py)），mp3 是逐句覆盖的。克隆长跑中途 manifest 要么是上一版、要么不存在，「实测 N/N 句」的声明因此不成立。
 
-**定性**：非阻断改进 · T2（排队待处理；终渲前的全片复检按末次 TTS 之后的 manifest 另做一遍，残差只影响克隆长跑中途的分幕复检）。
+**定性**：错误修正 · T1（规格写「已合成句用 mutagen 读实测时长」「步骤 1–3 已机械化」，工具实际只读收尾才写的 manifest，属文档承诺与实际行为相反；登记时记 T2，修复时改判，本仓脚本级 T1 先例见 I-120、I-083、I-091）。
 
-**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R1）。候选方向：`--stills-plan` 的实测口径改为逐句读音频目录下的 mp3（与规格步骤 1 一致），manifest 只作兜底；补「mp3 比 manifest 新」的合成 Fixture 测试（现有 blend 测试的部分 manifest 字典由测试手工构造）。
+**处理方式**：PR：[#121](https://github.com/ThreeFish-AI/vibe-video/pull/121)（分支 `ThreeFish-AI/rsi-121-stills-mp3-duration`）。① [scripts/qa_frames.py](../../scripts/qa_frames.py) 的 `--stills-plan` 实测口径改读逐句 mp3（mutagen 在函数内惰性导入，缺则点名退出），mp3 缺失或读不出时长的句回落 manifest 的同句时长，再缺才外推；表头写明来源并点名回落句与外推句；`manifest.json` 缺失时提示 `remotion still` 会拒渲，mp3 与 manifest 不一致时提示渲染侧仍按 manifest 排轴、帧号按盘上音频实测（mp3 缺失的句仍是估计值）。② [09-render-qa.md](../../references/09-render-qa.md) 分幕复检一节三处按事实订正：取数源、命令行补 `--with mutagen`、依赖与可执行性的表述及限制说明。③ 回归测试 10 条（9 条用 soundfile 现场编码的真 MP3 字节，1 条钉「只有 manifest 时不依赖 mutagen」），其中 9 条基线红、分支全绿；黄金输出 `test_stills_plan_golden_output` 一个字节不变；变异矩阵 17 条，应红 14 全红、应绿 3 全绿。核验：Verifier G1 至 G4a 全过（第 2 轮，修订后的尖端）；machine_checks 1199 passed / 21 skipped
 
-**后续防范**：规格声称「已机械化」的步骤，实现须与规格步骤取同一个数据源；改规格时点名机械化工具。
+**后续防范**：规格声称「已机械化」的步骤，实现须与规格步骤取同一个数据源；改规格时点名机械化工具。工具的自述（依赖、可执行条件）随实现同步改，排期器这类只打印计划的工具也要在输出里说明渲染侧的前提。
 
-**同类问题影响**：`remotion still` 的 `calculateMetadata` 同样只认 manifest（[Root.tsx:22-34](../../assets/video-skeleton/video/src/Root.tsx)），manifest 缺失即拒渲；本条候选方向只动排期器，渲染侧取数不变。
+**同类问题影响**：渲染侧（`Root.tsx` 的 `calculateMetadata`，见 [Root.tsx:22-34](../../assets/video-skeleton/video/src/Root.tsx)，与 `check_archify.py` 的 `emit_stills`）仍只认 manifest，`remotion still` 的画面位置只取决于盘上 manifest，manifest 是上一版时按真实时长算出的帧号落在旧时间轴之外、缺失时拒渲，本条不动，另行登记（候选方向要么让 tts 逐句落 manifest，要么给排期器加混合 manifest 的显式写出开关，都要回答外推值进了 manifest 会不会被预算门当成实测）。半截 mp3 识别不了（VBR 截断后仍报全长、CBR 按剩余字节报短）；三位小数取整无刀锋用例。
 
 <a id="I-122"></a>
 ## I-122：pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下
