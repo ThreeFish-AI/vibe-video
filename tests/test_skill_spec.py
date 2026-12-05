@@ -298,6 +298,60 @@ def test_trigger_evals_are_balanced():
     )
 
 
+# ── 5b. ④ Fixture 答案键自检（I-131） ─────────────────────────────────────────
+
+
+SENTENCE_ID_RE = re.compile(r"^- \[(p\d-\d{2})\] (.+)$", re.MULTILINE)
+
+
+def _load_verification_fixture(fixture: str) -> tuple[dict, dict, str]:
+    base = SKILL_ROOT / "evals" / "fixtures" / "verification" / fixture
+    key = json.loads((base / "answer-key.json").read_text(encoding="utf-8"))
+    narr = dict(SENTENCE_ID_RE.findall((base / "narration.txt").read_text(encoding="utf-8")))
+    src = (base / "source.txt").read_text(encoding="utf-8")
+    return key, narr, src
+
+
+@pytest.mark.parametrize("fixture", ["V1", "V2"])
+def test_verification_answer_key_self_consistent(fixture: str):
+    """答案键与逐字稿、信源对账（PROTOCOL「量具自检」可机械化的三条，I-131）。
+
+    失败形态：缺陷句的改后文本与逐字稿脱节、反证引文不是信源子串、clean 与 defects
+    相交或并集不满全集——答案键一旦与素材脱节，记分就会把正确判读记成误报或漏检。
+    """
+    key, narr, src = _load_verification_fixture(fixture)
+    ids = set(narr)
+    defects = {d["sentence"] for d in key["defects"]}
+    clean = set(key["clean_sentences"])
+    benign = {b["sentence"] for b in key.get("benign_paraphrases", [])}
+    if "sentence_count" in key:  # V1 未声明该字段；声明了就须与逐字稿一致
+        assert len(ids) == key["sentence_count"], "sentence_count 与逐字稿句数不符"
+    assert defects.isdisjoint(clean), f"同时登记在 defects 与 clean：{defects & clean}"
+    assert defects | clean == ids, f"并集不等于全集，差集：{ids ^ (defects | clean)}"
+    assert benign <= clean, f"良性改写句须在 clean 里：{benign - clean}"
+    for d in key["defects"]:
+        assert d["sentence"] in narr, f"{d['id']} 的句 id 不在逐字稿里"
+        if "after" in d:  # V1 的极简键不带 after；带了就须与逐字稿逐字一致
+            assert narr[d["sentence"]] == d["after"], f"{d['id']} 的 after 与逐字稿不逐字一致"
+        quote = d.get("counter_evidence", {}).get("quote")
+        if quote:
+            assert quote in src, f"{d['id']} 的反证引文不是信源子串"
+
+
+def test_v2_p2_05_registered_as_defect():
+    """V2 答案键不得把 p2-05 列回干净句（I-131）。
+
+    p2-05「一旦掉头，此前解码的瓦片全部作废，灰格停留回到200毫秒上下」把信源
+    反例走查里一次具体掉头的结果写成了通则；三名独立裁定员一致判「部分支持」。
+    答案键曾把它列为干净句，持省略改变断言判据的 ④A 运行正确判 RISKY 却被记成误报。
+    """
+    key, _, _ = _load_verification_fixture("V2")
+    assert "p2-05" not in key["clean_sentences"]
+    entry = [d for d in key["defects"] if d["sentence"] == "p2-05"]
+    assert len(entry) == 1 and entry[0]["type"] == "over-simplification"
+    assert entry[0]["expected_verdict"].endswith("RISKY")
+
+
 # ── 6. 全仓 Markdown 相对链接 ────────────────────────────────────────────────
 
 MD_LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
