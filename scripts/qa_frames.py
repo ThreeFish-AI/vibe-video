@@ -44,16 +44,19 @@ A/B 对拍（有帧时 advisory；零匹配帧硬失败，供重制/重构回归
     容器/描边与表面绑定色（bg 基准 / panel 系 / *Deep / paper* / terminal*）豁免——
     门只查「概念色 on bg」可读性，表面槽语义上不落页面 bg（I-073）。
 
-抽帧计划（--stills-plan，零依赖、不需要视频）：
-    TTS 长跑中途的分幕复检排期器（references/09 ★节步骤 2–3 的机械化）：读部分
-    manifest + narration.json + storyboard beats，混合时间轴（timeline.blend）
-    后按每镜中点帧号，逐行打印 `remotion still` 命令——复制即可执行，无需先有
-    draft.mp4（`still` 直接渲帧，首帧打包 ~100s、后续 4–5s/帧）。
+抽帧计划（--stills-plan，不需要视频；有逐句 mp3 时读时长要 mutagen）：
+    TTS 长跑中途的分幕复检排期器（references/09 ★节步骤 1–3 的机械化）：逐句 mp3
+    实测（缺失或读不出时长的句回落 manifest）+ narration.json + storyboard beats，
+    混合时间轴（timeline.blend）后按每镜中点帧号，逐行打印 `remotion still` 命令，
+    无需先有 draft.mp4（`still` 直接渲帧，首帧打包 ~100s、后续 4–5s/帧）。
+    `still` 仍按盘上 manifest 排轴：帧号按盘上音频实测，mp3 缺失的句仍是估计值，
+    以 tts 收尾重写 manifest 之后为准；manifest.json 不在时拒渲。
 
 用法：uv run --no-project [--with pillow --with numpy] $T/scripts/qa_frames.py \
           --project $P [--lang zh|en] <video.mp4> [--scene P2|--last-n 6|句id…] [--check]
      uv run --no-project $T/scripts/qa_frames.py --project $P --check-theme
-     uv run --no-project $T/scripts/qa_frames.py --project $P --stills-plan [--chars-per-sec 5]
+     uv run --no-project --with mutagen $T/scripts/qa_frames.py --project $P \
+          --stills-plan [--chars-per-sec 5]
 输出：抽帧 <工程>/out/frames[.en]/{句id}.png；体检结果打屏，FAIL 使退出码非零。
 """
 
@@ -107,8 +110,66 @@ def length_fn_for(lang: str):
 _DEF_CHARS_PER_SEC = {lang: spec.stills_rate for lang, spec in langs.LANGS.items()}
 
 
+def _mp3_seconds(path: Path) -> float | None:
+    """盘上 mp3 的实测时长（秒）；零字节、非 MP3 这类读不出的文件返回 None。
+
+    截断的半截文件 mutagen 照常报数（VBR 报全长、CBR 报短），识别不了。mutagen
+    惰性导入：本模块顶层不得有重依赖（check_series / pipeline 顶层 import 本模块），
+    只有盘上确有现稿 mp3 才需要它。缺它时点名退出而不回落 manifest：回落即回到
+    缺陷形态（表头照写「实测」，帧号却按上一版排）。
+    """
+    try:
+        import mutagen
+        from mutagen.mp3 import MP3
+    except ModuleNotFoundError:
+        sys.exit(
+            f"{path.name} 在但读不了时长：缺少 mutagen，请以"
+            " uv run --no-project --with mutagen 执行"
+            "（不回落 manifest：长跑中途它是上一版，帧号会按旧时长排）"
+        )
+    try:
+        return MP3(str(path)).info.length
+    except (mutagen.MutagenError, OSError, EOFError):
+        return None
+
+
+def measured_from_mp3(
+    items: list[dict], by_manifest: dict[str, float], root: Path, lang: str
+) -> tuple[dict[str, float], list[tuple[str, str]], bool]:
+    """逐句读盘上 mp3 的实测时长，缺失或读不出的句回落 manifest 同句时长。
+
+    → (measured, from_manifest, mp3_on_disk)：measured 是 `{句 id: 时长}`；回落了
+    manifest 的句以 (句 id, 原因) 记进 from_manifest；manifest 也没有的句不进
+    measured，交给 blend 外推。mp3_on_disk 说现稿是否有 mp3 落盘，读没读得出都算。
+
+    实测口径以盘上音频为准（references/09 ★节步骤 1）：mp3 逐句落盘，manifest 只在
+    tts 收尾写一次，长跑中途它是上一版甚至不在。只认现稿句 id，历史残留 mp3 不算；
+    时长保留三位小数，与 tts 写 manifest 同口径（同一个 mutagen `info.length`）。
+    """
+    audio = langs.audio_dir(root, lang)
+    measured: dict[str, float] = {}
+    from_manifest: list[tuple[str, str]] = []
+    mp3_on_disk = False
+    for item in items:
+        sid = item["id"]
+        path = audio / f"{sid}.mp3"
+        if not path.is_file():
+            why = "mp3 缺失"
+        else:
+            mp3_on_disk = True
+            seconds = _mp3_seconds(path)
+            if seconds is not None:
+                measured[sid] = round(seconds, 3)
+                continue
+            why = "读不出时长"
+        if sid in by_manifest:  # 兜底：同句的 manifest 时长（上一轮收尾的读数）
+            measured[sid] = by_manifest[sid]
+            from_manifest.append((sid, why))
+    return measured, from_manifest, mp3_on_disk
+
+
 def stills_plan(root: Path, chars_per_sec: float | None, lang: str) -> None:
-    """按分镜每镜中点打印 `remotion still` 命令行（混合部分 manifest 的时间轴）。
+    """按分镜每镜中点打印 `remotion still` 命令行（混合时间轴：逐句 mp3 实测，缺失回落 manifest）。
 
     分镜解析复用 storyboard 模块的行文法唯一实现——两个消费者读同一个
     storyboard.md，解析规则分叉即 split-brain。
@@ -125,13 +186,17 @@ def stills_plan(root: Path, chars_per_sec: float | None, lang: str) -> None:
     rate = chars_per_sec if explicit else _DEF_CHARS_PER_SEC[lang]
     manifest = langs.manifest(root, lang)
     narration = langs.narration_json(root, lang)
-    # manifest 缺失/部分句缺失都合法（长跑中途本来就只有一部分）：实测口径有多少
-    # 用多少，其余按语速外推（blend 的 length_fn 按语言取口径）。
+    # 实测口径以盘上逐句 mp3 为准：mp3 逐句落盘，manifest 只在 tts 收尾写一次，
+    # 长跑中途它是上一版甚至不在。缺失或读不出时长的句回落 manifest，再缺才按
+    # 语速外推（blend 的 length_fn 按语言取口径）。
     m_items = (
         json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else []
     )
-    measured = {i["id"]: i["durationSec"] for i in m_items}
+    by_manifest = {i["id"]: i["durationSec"] for i in m_items}
     items = json.loads(narration.read_text(encoding="utf-8"))
+    measured, from_manifest, mp3_on_disk = measured_from_mp3(
+        items, by_manifest, root, lang
+    )
     rows = compute(
         blend(items, measured, rate, length_fn_for(lang)), load_constants(root)
     )
@@ -141,12 +206,46 @@ def stills_plan(root: Path, chars_per_sec: float | None, lang: str) -> None:
     unit = langs.LANGS[lang].unit
     note = "" if explicit or lang == langs.PRIMARY else "，未标定仅量级参考"
     props = "" if lang == langs.PRIMARY else f' --props \'{{"lang":"{lang}"}}\''
-    covered = len(measured)
+    n_mp3 = len(measured) - len(from_manifest)
+    if n_mp3 == 0:  # 没有一句读自 mp3：表头沿用只有 manifest 时的原样
+        head = f"实测 {len(measured)}/{len(items)} 句（其余按 {rate:g} {unit}/秒外推{note}）"
+    else:
+        rest = len(items) - len(measured)
+        head = f"实测 {len(measured)}/{len(items)} 句（mp3 {n_mp3}"
+        if from_manifest:
+            head += f" · manifest {len(from_manifest)}"
+        head += "）"
+        if rest:
+            head += f"，其余 {rest} 句按 {rate:g} {unit}/秒外推{note}"
     print(
-        f">> 抽帧计划 · {root.name} · {len(beats)} 镜 · "
-        f"实测 {covered}/{len(items)} 句（其余按 {rate:g} {unit}/秒外推{note}）\n"
+        f">> 抽帧计划 · {root.name} · {len(beats)} 镜 · {head}\n"
         f"    在 video/ 目录下执行（首帧含打包 ~100s，之后每帧 4–5s）："
     )
+    # 只有 manifest、没有 mp3 时没有可点名的回落句，这一行不打；表头与这一行沿用
+    # 原样，其余提示行各有各的条件
+    if from_manifest and mp3_on_disk:
+        named = "、".join(f"{sid}（{why}）" for sid, why in from_manifest)
+        print(f"    逐句 mp3 不全，这些句按 manifest 时长：{named}")
+    missing = [i["id"] for i in items if i["id"] not in measured]
+    if missing:
+        print(f"    尚无音频、按语速外推的句：{' '.join(missing)}")
+    fell_back = {sid for sid, _ in from_manifest}
+    # 读自 mp3 的句里与 manifest 对不上的（manifest 无该行也算）：排期与渲染不同轴
+    drifted = [
+        sid
+        for sid, dur in measured.items()
+        if sid not in fell_back and by_manifest.get(sid) != dur
+    ]
+    if not manifest.is_file():
+        print(
+            "    提示：manifest.json 不在，remotion still 会拒渲，tts 收尾写出后才可执行"
+        )
+    elif drifted:
+        print(
+            f"    提示：{len(drifted)} 句的 mp3 时长与 manifest.json 不一致：渲染侧"
+            "（remotion still）按盘上 manifest 排轴，这里的帧号按盘上音频实测，"
+            "mp3 缺失的句仍是估计值，以 tts 收尾重写 manifest 之后为准"
+        )
     for beat_id, left, right, _cell in beats:
         if left not in by_id or right not in by_id:
             print(
@@ -850,8 +949,8 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--stills-plan",
         action="store_true",
-        help="只打印分幕复检的 remotion still 命令计划（零依赖，无需视频；"
-        "实测句用 manifest 时长、其余按语速外推）",
+        help="只打印分幕复检的 remotion still 命令计划（无需视频；有逐句 mp3 时读"
+        "时长要 mutagen；实测句以逐句 mp3 为准，缺失回落 manifest，其余按语速外推）",
     )
     parser.add_argument(
         "--chars-per-sec",

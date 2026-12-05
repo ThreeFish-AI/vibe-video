@@ -127,7 +127,7 @@
 | I-118 | 逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0 | ✅ 已完成 | 2026-12-05 | [详情](#I-118) |
 | I-119 | check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报 | ⏸ 暂不处理 | — | [详情](#I-119) |
 | I-120 | edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成 | ✅ 已完成 | 2026-12-04 | [详情](#I-120) |
-| I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ⏸ 暂不处理 | — | [详情](#I-121) |
+| I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ✅ 已完成 | 2026-12-05 | [详情](#I-121) |
 | I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ✅ 已完成 | 2026-12-04 | [详情](#I-122) |
 | I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ⏸ 暂不处理 | — | [详情](#I-123) |
 | I-126 | tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据 | ✅ 已完成 | 2026-12-03 | [详情](#I-126) |
@@ -1924,17 +1924,17 @@
 <a id="I-121"></a>
 ## I-121：分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧
 
-**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 1「先量真实长度」复核分幕复检，发现规格步骤 1 与它的机械化实现取数源不一致。合成 Fixture 实跑（`tests/fixtures` 的 storyboard.md、narration.json 与 timing.json；四句 mp3 均为 6.0 秒，冒充克隆声；manifest.json 仍是上一版 3.10、2.05、4.77、1.02）：`qa_frames.py --stills-plan` 打印「实测 4/4 句」，两镜帧号 69 与 295；manifest 与 mp3 一致（均 6.0 秒）时帧号为 113 与 520。manifest 缺失而 mp3 已落盘时打印「实测 0/4 句」，帧号 44 与 175。
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 1「先量真实长度」复核分幕复检，发现规格步骤 1 与它的机械化实现取数源不一致。合成 Fixture 实跑（`tests/fixtures` 的 storyboard.md、narration.json 与 timing.json；四句 mp3 均为 6.0 秒，冒充克隆声；manifest.json 仍是上一版 3.10、2.05、4.77、1.02）：`qa_frames.py --stills-plan` 打印「实测 4/4 句」，两镜帧号 69 与 295；manifest 与 mp3 一致（均 6.0 秒）时帧号为 113 与 520。manifest 缺失而 mp3 已落盘时打印「实测 0/4 句」，帧号 44 与 175。修复时（2026-12-05）在 `f111043` 上复跑三组读数不变；本机两处音频目录的 mp3 与 manifest 新旧一致，没有在跑或半成品的集，修后读数不变。
 
-**根因**：[09-render-qa.md:151](../../references/09-render-qa.md) 的步骤 1 写的是「已合成句用 mutagen 读实测时长，未合成句外推」，并称「步骤 1–3 已机械化」（同文件 159 行）；机械化工具的实测口径却只读 `manifest.json`（[qa_frames.py:130-133](../../scripts/qa_frames.py)），而 `tts.py` 只在整集收尾写一次 manifest（[tts.py:1717-1720](../../scripts/tts.py)），mp3 是逐句覆盖的。克隆长跑中途 manifest 要么是上一版、要么不存在，「实测 N/N 句」的声明因此不成立。
+**根因**（行号为修复前位置）：[09-render-qa.md:151](../../references/09-render-qa.md) 的步骤 1 写的是「已合成句用 mutagen 读实测时长，未合成句外推」，并称「步骤 1–3 已机械化」（同文件 159 行）；机械化工具的实测口径却只读 `manifest.json`（[qa_frames.py:130-133](../../scripts/qa_frames.py)），而 `tts.py` 只在整集收尾写一次 manifest（[tts.py:1717-1720](../../scripts/tts.py)），mp3 是逐句覆盖的。克隆长跑中途 manifest 要么是上一版、要么不存在，「实测 N/N 句」的声明因此不成立。
 
-**定性**：非阻断改进 · T2（排队待处理；终渲前的全片复检按末次 TTS 之后的 manifest 另做一遍，残差只影响克隆长跑中途的分幕复检）。
+**定性**：错误修正 · T1（规格写「已合成句用 mutagen 读实测时长」「步骤 1–3 已机械化」，工具实际只读收尾才写的 manifest，属文档承诺与实际行为相反；登记时记 T2，修复时改判，本仓脚本级 T1 先例见 I-120、I-083、I-091）。
 
-**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) R1）。候选方向：`--stills-plan` 的实测口径改为逐句读音频目录下的 mp3（与规格步骤 1 一致），manifest 只作兜底；补「mp3 比 manifest 新」的合成 Fixture 测试（现有 blend 测试的部分 manifest 字典由测试手工构造）。
+**处理方式**：PR：[#121](https://github.com/ThreeFish-AI/vibe-video/pull/121)（分支 `ThreeFish-AI/rsi-121-stills-mp3-duration`）。① [scripts/qa_frames.py](../../scripts/qa_frames.py) 的 `--stills-plan` 实测口径改读逐句 mp3（mutagen 在函数内惰性导入，缺则点名退出），mp3 缺失或读不出时长的句回落 manifest 的同句时长，再缺才外推；表头写明来源并点名回落句与外推句；`manifest.json` 缺失时提示 `remotion still` 会拒渲，mp3 与 manifest 不一致时提示渲染侧仍按 manifest 排轴、帧号按盘上音频实测（mp3 缺失的句仍是估计值）。② [09-render-qa.md](../../references/09-render-qa.md) 分幕复检一节三处按事实订正：取数源、命令行补 `--with mutagen`、依赖与可执行性的表述及限制说明。③ 回归测试 10 条（9 条用 soundfile 现场编码的真 MP3 字节，1 条钉「只有 manifest 时不依赖 mutagen」），其中 9 条基线红、分支全绿；黄金输出 `test_stills_plan_golden_output` 一个字节不变；变异矩阵 17 条，应红 14 全红、应绿 3 全绿。核验：Verifier G1 至 G4a 全过（第 2 轮，修订后的尖端）；machine_checks 1199 passed / 21 skipped
 
-**后续防范**：规格声称「已机械化」的步骤，实现须与规格步骤取同一个数据源；改规格时点名机械化工具。
+**后续防范**：规格声称「已机械化」的步骤，实现须与规格步骤取同一个数据源；改规格时点名机械化工具。工具的自述（依赖、可执行条件）随实现同步改，排期器这类只打印计划的工具也要在输出里说明渲染侧的前提。
 
-**同类问题影响**：`remotion still` 的 `calculateMetadata` 同样只认 manifest（[Root.tsx:22-34](../../assets/video-skeleton/video/src/Root.tsx)），manifest 缺失即拒渲；本条候选方向只动排期器，渲染侧取数不变。
+**同类问题影响**：渲染侧（`Root.tsx` 的 `calculateMetadata`，见 [Root.tsx:22-34](../../assets/video-skeleton/video/src/Root.tsx)，与 `check_archify.py` 的 `emit_stills`）仍只认 manifest，`remotion still` 的画面位置只取决于盘上 manifest，manifest 是上一版时按真实时长算出的帧号落在旧时间轴之外、缺失时拒渲，本条不动，另行登记（候选方向要么让 tts 逐句落 manifest，要么给排期器加混合 manifest 的显式写出开关，都要回答外推值进了 manifest 会不会被预算门当成实测）。半截 mp3 识别不了（VBR 截断后仍报全长、CBR 按剩余字节报短）；三位小数取整无刀锋用例。
 
 <a id="I-122"></a>
 ## I-122：pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下
