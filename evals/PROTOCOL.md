@@ -94,7 +94,7 @@ A 指 [04](../references/04-verification.md) A 节真实性校验，B 指 04 B �
 量具自检（每次扩充或改版 Fixture 后人工过一遍，结果贴进条目 PR）：
 
 - 全部 JSON 可解析；schema 文件声明 draft 2020-12。
-- 答案键的句 id 都在对应逐字稿里；clean 与 defects 不相交，并集等于全部句 id；良性改写句与干净句都在 clean。
+- 答案键的句 id 都在对应逐字稿里；clean、defects 与 analogy（`analogy_sentences`，未声明视为空）两两不相交，三者并集等于全部句 id；良性改写句与干净句都在 clean。
 - 答案键登记的改后文本与逐字稿对应句逐字一致；登记了反证引文的缺陷，引文是信源原文的子串。
 - 成文 ledger 的句 id 都在对应稿里；冻结事实清单的字符串在该句里逐字存在。
 - `evals/` 下没有可执行文件；文内没有真实分集内容、集名、工作区名与本机路径。

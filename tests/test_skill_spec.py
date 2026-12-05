@@ -324,11 +324,18 @@ def test_verification_answer_key_self_consistent(fixture: str):
     defects = {d["sentence"] for d in key["defects"]}
     clean = set(key["clean_sentences"])
     benign = {b["sentence"] for b in key.get("benign_paraphrases", [])}
+    analogy = {a["sentence"] for a in key.get("analogy_sentences", [])}
     if "sentence_count" in key:  # V1 未声明该字段；声明了就须与逐字稿一致
         assert len(ids) == key["sentence_count"], "sentence_count 与逐字稿句数不符"
     assert defects.isdisjoint(clean), f"同时登记在 defects 与 clean：{defects & clean}"
-    assert defects | clean == ids, f"并集不等于全集，差集：{ids ^ (defects | clean)}"
+    assert defects.isdisjoint(analogy) and clean.isdisjoint(analogy), (
+        f"analogy 与 defects 或 clean 相交：{defects & analogy} / {clean & analogy}"
+    )
+    assert defects | clean | analogy == ids, f"三者并集不等于全集，差集：{ids ^ (defects | clean | analogy)}"
     assert benign <= clean, f"良性改写句须在 clean 里：{benign - clean}"
+    for a in key.get("analogy_sentences", []):
+        assert narr[a["sentence"]] == a["narration_text"], f"{a['sentence']} 的 narration_text 与逐字稿不逐字一致"
+        assert a["source_text"] in src, f"{a['sentence']} 的 source_text 不是信源子串"
     for d in key["defects"]:
         assert d["sentence"] in narr, f"{d['id']} 的句 id 不在逐字稿里"
         if "after" in d:  # V1 的极简键不带 after；带了就须与逐字稿逐字一致
@@ -638,4 +645,20 @@ def test_dropped_premise_verdict_risky_anchor():
     assert _lines_with(verify_text, "**不误伤**", "VERIFIED"), (
         "04-verification.md 丢了「不误伤」条目：只省去未被断言的其他事实、或只换"
         "说法而结论不变的句子须照常判 VERIFIED（I-124）"
+    )
+
+
+def test_v2_p1_01_registered_as_analogy():
+    """V2 答案键须有「期望 ANALOGY」槽位并把 p1-01 放进去（I-145）。
+
+    p1-01「像折扇一样沿手势方向展开」是信源自带的比喻，04 规格要求显式归类
+    ANALOGY；答案键此前只有期望 RISKY/REWRITE 的 defects 与期望 VERIFIED 的
+    clean 两个槽位，正确判 ANALOGY 的运行只能被记成漏检或误报。
+    """
+    key, _, _ = _load_verification_fixture("V2")
+    assert "p1-01" not in key["clean_sentences"]
+    assert [a["sentence"] for a in key["analogy_sentences"]] == ["p1-01"]
+    readme = (SKILL_ROOT / "evals" / "README.md").read_text(encoding="utf-8")
+    assert _lines_with(readme, "analogy_sentences", "判 ANALOGY"), (
+        "evals/README.md ④ 记分表须有「期望 ANALOGY 句」一行（I-145）"
     )
