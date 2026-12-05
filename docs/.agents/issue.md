@@ -1168,7 +1168,7 @@
 
 **定性**：非阻断改进 · T3（排队待议；现状由特征测试显式钉住——or 链行为是已声明的现状而非无意识 bug，统一为 is-None 属行为变更（0.0 章将触发告警而非静默回退），需单独裁决；风险面仅在「录制器构造性保证被绕过」的手改 sidecar 场景）。
 
-**处理方式**：已复现（锚点 `scripts/check_archify.py:151` 的 or 链，对照 `scripts/record_archify.py:904` 的 is-None 链与 `scripts/record_archify_all.py:181` 的同款 or 链（chapter_fps）；特征测试钉现状于 [PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支 `tests/test_check_archify.py`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：统一 is-None 语义（行为变更），建议随 I-056 的门档位裁决一并走——`:135`、`:181` 与 I-056 三处同批改，一次真树误报面实测，省一轮重复验证。
+**处理方式**：已复现（锚点 `scripts/check_archify.py:151` 的 or 链，对照 `scripts/record_archify.py:904` 的 is-None 链与 `scripts/record_archify_all.py:181` 的同款 or 链（chapter_fps）；特征测试钉现状于 [PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支 `tests/test_check_archify.py`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：统一 is-None 语义（行为变更），建议随 I-056 的门档位裁决一并走——`:151`、`:181` 与 I-056 三处同批改，一次真树误报面实测，省一轮重复验证。
 
 **后续防范**：回退链语义（falsy-vs-is-None）作为可数口径显式对账——同一字段的门侧、基线与写入侧回退必须同源；特征测试钉住的是「现状」不是「正确」，钉住只为让裁决显式。
 
@@ -1899,7 +1899,7 @@
 
 **定性**：非阻断改进 · T2（判据增补：门误报与漏报，不影响成片；修后只收严，不加豁免；收益走统一协议 §5 G2(b) 的变异检出率通道）。
 
-**处理方式**：PR：[#122](https://github.com/ThreeFish-AI/vibe-video/pull/122)（分支 `ThreeFish-AI/rsi-119-archify-rate-sum-window`）。① [check_archify_coverage.py](../../scripts/check_archify_coverage.py) 的 `Cue` 元组末位加窗内全部 dur 段句 id，`CUE_DUR_RE` 加续段捕获组（只认 ` + dur('句id')`，首段语义不变），新增 `cue_window_frames` 供两道门共用，14 处位置解包同步；覆盖门的全部断言与输出不变。② [check_archify.py](../../scripts/check_archify.py) 的 rate 预演、越界建议文案、冻结与裁切清单、`--stills` 的 K4 退场帧按各段之和取窗；求和窗有段不在 audio manifest 时 rate 预演报 FAIL 点名、`--stills` 打 WARN 并跳过；单句窗与带常数偏移写法的输出逐字节不变。③ 回归测试 15 例，基线 9 红、分支全绿。④ 收益按变异检出率证明（预登记后运行）：11 份数据侧样本里应红 4 例，基线检出 3 例、分支 4 例，应绿 7 例基线误拦 1 例、分支全绿；12 个代码侧变异体在分支上全部检出、与预登记逐名相符。核验：Verifier G1 至 G4a 全过（第 1 轮）；machine_checks 1204 passed / 21 skipped。
+**处理方式**：PR：[#122](https://github.com/ThreeFish-AI/vibe-video/pull/122)（分支 `ThreeFish-AI/rsi-119-archify-rate-sum-window`）。① [check_archify_coverage.py](../../scripts/check_archify_coverage.py) 的 `Cue` 元组末位加窗内全部 dur 段句 id，`CUE_DUR_RE` 加续段捕获组（只认 ` + dur('句id')`，首段语义不变），新增 `cue_window_frames` 供两道门共用，14 处位置解包同步；覆盖门的全部断言与输出不变。② [check_archify.py](../../scripts/check_archify.py) 的 rate 预演、越界建议文案、冻结与裁切清单、`--stills` 的 K4 退场帧按各段之和取窗；求和窗有段不在 audio manifest 时 rate 预演报 FAIL 点名、`--stills` 打 WARN 并跳过；单句窗与带常数偏移写法的输出逐字节不变。③ 回归测试 17 例：PR 前的 15 例基线 9 红、分支全绿；上下文审阅补 2 例（PR #122），钉住裁切清单行的窗秒数与三段窗缺中间段时的段序号点名，两支探针变异体由存活变检出。④ 收益按变异检出率证明（预登记后运行）：11 份数据侧样本里应红 4 例，基线检出 3 例、分支 4 例，应绿 7 例基线误拦 1 例、分支全绿；12 个代码侧变异体在分支上全部检出、与预登记逐名相符。核验：Verifier G1 至 G4a 全过（第 1 轮）；machine_checks 1204 passed / 21 skipped，上下文审阅补测后分支上 1206 passed。
 
 **后续防范**：放行一种新的合法拼写时，逐个核对消费同一数据的兄弟门与派生输出，不只在放行的那道门里自洽。同一份数据的多个消费者经同一个取数函数拿值（本条的 `cue_window_frames`），缺数据时点名而不回落到近似值。
 
