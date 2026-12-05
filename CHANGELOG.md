@@ -108,6 +108,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **信源台账对 HTTP 空体不再登记**（I-123，PR [#123](https://github.com/ThreeFish-AI/vibe-video/pull/123)）：[source_ledger.py](scripts/source_ledger.py) 的 `fetch` 与 `sync` 遇到空体（零字节、只含空白、site 归一后正文为空）打 ❌ 并以 rc=1 退出，不再写入 0 bytes 的条目；已有的 0 bytes 条目不再被幂等跳过，`audit` 与 `verify` 对其点名。背景见 [台账](docs/.agents/issue.md)。
 - **archify 回放门对求和扩窗 cue 按整窗算倍率**（I-119，PR [#122](https://github.com/ThreeFish-AI/vibe-video/pull/122)）：`check_archify.py` 的 rate 预演、越界建议与 `--stills` 的 K4 退场帧改按 `dur('a') + dur('b')` 的各段之和取窗，合法的显式 stretch 不再被误拦、该冻结的进冻结清单；求和窗有段不在 audio manifest 时点名报错。背景见 [台账](docs/.agents/issue.md)。
 - **分幕复检排期器的实测口径改读逐句 mp3**（I-121，PR [#121](https://github.com/ThreeFish-AI/vibe-video/pull/121)）：克隆长跑中途 manifest 还是上一版或尚未写出时，帧号不再按旧时长或纯外推算；音频目录有现稿 mp3 而缺 mutagen 时点名退出；规格里的命令行补上 `--with mutagen`。渲染侧仍按盘上 manifest 排轴，排期器会在不一致时提示。背景见 [台账](docs/.agents/issue.md)。
 - **CHANGELOG Added 节 I-069 挪到 I-066 之前**（I-141，PR [#115](https://github.com/ThreeFish-AI/vibe-video/pull/115)）：Added 节此前 I-066（PR #49）排在 I-069（PR #51）之前，而 #51 晚于 #49 合并，节首按合并先后新的在上（节首即最新合并的一条），I-069 应在前。错位起于 PR #51 补登条目时没插到节首，而是紧接着插在 PR #50 刚补登的 I-066 下方；本条把 I-069 挪回该段最前、排在 I-068 之上，其余条目不动，条目文字零改动。背景见 [台账](docs/.agents/issue.md)。

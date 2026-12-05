@@ -88,6 +88,26 @@ def digests(raw: bytes) -> tuple[str, str]:
     )
 
 
+def empty_body_reason(kind: str, raw: bytes) -> str | None:
+    """登记前的空体判据：→ 拒收原因，有内容返回 None（fetch 与 sync 共用）。
+
+    raw 零字节或只含空白，两类同判；site 的指纹对象是归一正文，归一后为空同样
+    无从追溯。repo 的指纹对象就是 raw，raw 有内容即照常登记，不看归一正文。
+    """
+    if not raw:
+        return "0 bytes"
+    if not raw.strip():
+        return f"只含空白 · {len(raw)} bytes"
+    if kind == "site" and not normalize_text(raw):
+        return f"剥标签归一后正文为空 · {len(raw)} bytes"
+    return None
+
+
+def is_empty_entry(e: dict) -> bool:
+    """台账既有条目是空体登记（0 bytes，修复前的 fetch 与 sync 会照常写入）。"""
+    return e.get("bytes") == 0
+
+
 def http_get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
@@ -136,6 +156,11 @@ def cmd_fetch(project: Path, args: argparse.Namespace) -> int:
             "——repo 类信源的 URL 必须是不可变引用（含 commit sha）"
         )
         return 1
+    reason = empty_body_reason(args.kind, raw)
+    if reason:
+        kept = "，台账既有条目保持原值" if args.name in entries else ""
+        print(f"❌ {args.name}: 空体（{reason}），不登记{kept}")
+        return 1
     entries[args.name] = {
         "url": args.url,
         "kind": args.kind,
@@ -181,6 +206,11 @@ def cmd_verify(entries: dict, args: argparse.Namespace) -> int:
             raw = http_get(e["url"])
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
             print(f"❌ {name}: 抓取失败 {exc}")
+            fails += 1
+            continue
+        reason = empty_body_reason(e["kind"], raw) if is_empty_entry(e) else None
+        if reason:
+            print(f"❌ {name}: 重抓仍是空体（{reason}），台账条目是 0 bytes 的空体登记")
             fails += 1
             continue
         raw_sha, text_sha = digests(raw)
@@ -283,7 +313,11 @@ def derived_entries(smap: dict, episode: int) -> dict[str, dict]:
 
 
 def cmd_sync(project: Path, args: argparse.Namespace) -> int:
-    """按地图批量登记某集条目。幂等：URL 相同的既有条目跳过（--refetch 强制重抓）。"""
+    """按地图批量登记某集条目。幂等：URL 相同的既有条目跳过（--refetch 强制重抓）。
+
+    幂等跳过的前提是上次真的取到了内容：0 bytes 的既有条目照常重抓；取回空体
+    （判据见 empty_body_reason）不登记、计 FAIL，下次 sync 仍会重抓。
+    """
     smap = load_source_map(Path(args.map))
     want = derived_entries(smap, args.episode)
     p = ledger_path(project)
@@ -292,7 +326,12 @@ def cmd_sync(project: Path, args: argparse.Namespace) -> int:
     plan: list[str] = []
     for name, spec in want.items():
         old = entries.get(name)
-        if old and old.get("url") == spec["url"] and not args.refetch:
+        if (
+            old
+            and old.get("url") == spec["url"]
+            and not args.refetch
+            and not is_empty_entry(old)
+        ):
             print(f"⏭️  {name}: 已登记且 URL 一致，跳过（幂等）")
             continue
         plan.append(name)
@@ -314,6 +353,12 @@ def cmd_sync(project: Path, args: argparse.Namespace) -> int:
             raw = http_get(spec["url"])
         except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as exc:
             print(f"❌ {name}: 抓取失败 {exc}")
+            fails += 1
+            continue
+        reason = empty_body_reason(spec["kind"], raw)
+        if reason:
+            kept = "，台账既有条目保持原值" if name in entries else ""
+            print(f"❌ {name}: 空体（{reason}），不登记{kept}")
             fails += 1
             continue
         raw_sha, text_sha = digests(raw)
@@ -347,6 +392,7 @@ def cmd_audit(project: Path, args: argparse.Namespace) -> int:
 
     三断言：a) 该集派生条目全部在册；b) 册上无「归属他集的章」的条目（防跨集
     混入）；c) repo 条目的 pinned_ref == 该集 pin 的 ref。
+    a) 的「在册」不含 0 bytes 的空体条目：空体没有可追溯的指纹，计 FAIL 并点名。
     """
     smap = load_source_map(Path(args.map))
     want = derived_entries(smap, args.episode)
@@ -358,6 +404,12 @@ def cmd_audit(project: Path, args: argparse.Namespace) -> int:
     for name in sorted(want):
         if name not in entries:
             print(f"❌ [a] {name}: 台账缺该条目（先 sync --episode {args.episode}）")
+            fails += 1
+        elif is_empty_entry(entries[name]):
+            print(
+                f"❌ [a] {name}: 台账条目是空体（0 bytes），不算在册"
+                f"（重跑 sync --episode {args.episode} 重抓）"
+            )
             fails += 1
         else:
             print(f"✅ [a] {name}: 在册")
@@ -381,7 +433,7 @@ def cmd_audit(project: Path, args: argparse.Namespace) -> int:
                 f"地图 pin {pin['ref']}"
             )
             fails += 1
-    ok_a = sum(1 for n in want if n in entries)
+    ok_a = sum(1 for n in want if n in entries and not is_empty_entry(entries[n]))
     print(
         f">> 地图审计 · episode {args.episode} · 期望 {len(want)} 在册 {ok_a} · "
         f"FAIL {fails}"

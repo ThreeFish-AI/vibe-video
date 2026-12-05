@@ -385,6 +385,189 @@ def test_audit_accepts_unrelated_entry_names(tmp_path, monkeypatch):
     assert sl.cmd_audit(p, audit_args(m, 2)) == 0
 
 
+# ------------------------------------------------------------ 空体拒收（I-123）
+# 修复前：HTTP 200 空体照常登记并打 ✅，之后同 URL 被幂等跳过、永不重抓。
+
+SHELL_PAGE = b"<html><script>boot()</script><div id='app'></div></html>"
+
+
+def zero_byte_entry(url: str, kind: str, pinned: str = "") -> dict:
+    """修复前 fetch 与 sync 会写入的空体条目。"""
+    raw_sha, text_sha = sl.digests(b"")
+    return {
+        "url": url,
+        "kind": kind,
+        "pinned_ref": pinned,
+        "accessed": "2026-08-21",
+        "raw_sha256": raw_sha,
+        "text_sha256": text_sha,
+        "bytes": 0,
+        "lines": 0,
+        "via": "",
+    }
+
+
+@pytest.mark.parametrize(
+    ("kind", "payload"),
+    [
+        ("repo", b""),
+        ("site", b""),
+        ("repo", b" \n\t\n"),
+        ("site", b" \n\t\n"),
+        ("site", SHELL_PAGE),
+    ],
+)
+def test_fetch_rejects_empty_body(tmp_path, monkeypatch, capsys, kind, payload):
+    """空体（0 字节、只含空白、site 归一后正文为空）拒收：rc=1、点名、不落盘。"""
+    fake_http(monkeypatch, payload)
+    p = tmp_path / "proj"
+    assert fetch(p, "a", kind, f"https://raw/o/r/{SHA}/f.py") == 1
+    assert "❌ a: 空体（" in capsys.readouterr().out
+    assert not sl.ledger_path(p).exists()
+
+
+def test_fetch_empty_body_keeps_existing_entry(tmp_path, monkeypatch, capsys):
+    """同名既有条目不被空体覆盖：台账字节不动。"""
+    p = tmp_path / "proj"
+    url = f"https://raw/o/r/{SHA}/f.py"
+    fake_http(monkeypatch, b"v1\n")
+    assert fetch(p, "a", "repo", url, pinned=SHA) == 0
+    before = sl.ledger_path(p).read_bytes()
+    fake_http(monkeypatch, b"")
+    assert fetch(p, "a", "repo", url, pinned=SHA) == 1
+    assert "台账既有条目保持原值" in capsys.readouterr().out
+    assert sl.ledger_path(p).read_bytes() == before
+
+
+def test_repo_registers_markup_only_raw(tmp_path, monkeypatch):
+    """repo 的指纹对象是 raw：归一后正文为空但 raw 有内容，照常登记。"""
+    fake_http(monkeypatch, SHELL_PAGE)
+    p = tmp_path / "proj"
+    assert fetch(p, "a", "repo", f"https://raw/o/r/{SHA}/f.html", pinned=SHA) == 0
+    e = tomllib.loads(sl.ledger_path(p).read_text(encoding="utf-8"))["a"]
+    assert e["bytes"] == len(SHELL_PAGE)
+
+
+def test_minimal_payload_still_registers(tmp_path, monkeypatch):
+    """非空最小载荷对照：单字节 b"x" 在 fetch 与 sync 上照常登记。"""
+    fake_http(monkeypatch, b"x")
+    p = tmp_path / "proj"
+    assert fetch(p, "r", "repo", f"https://raw/o/r/{SHA}/f.py", pinned=SHA) == 0
+    assert fetch(p, "s", "site", "https://x/zh/s01/") == 0
+    q = tmp_path / "proj2"
+    assert sl.cmd_sync(q, sync_args(write_map(tmp_path), 1)) == 0
+    for project in (p, q):
+        entries = tomllib.loads(sl.ledger_path(project).read_text(encoding="utf-8"))
+        assert {e["bytes"] for e in entries.values()} == {1}
+
+
+def test_sync_rejects_empty_body(tmp_path, monkeypatch, capsys):
+    """每个 URL 都回空体：逐条点名、计 FAIL、rc=1，台账不落条目。"""
+    m = write_map(tmp_path)
+    p = tmp_path / "proj"
+    fake_http(monkeypatch, b"")
+    assert sl.cmd_sync(p, sync_args(m, 1)) == 1
+    out = capsys.readouterr().out
+    for name in ("s01-readme", "s01-code", "s01-site"):
+        assert f"❌ {name}: 空体（0 bytes），不登记" in out
+    assert "新登记 0 / 3 · FAIL 3" in out and "✅" not in out
+    assert not sl.ledger_path(p).exists()
+
+
+def test_sync_retries_after_empty_body(tmp_path, monkeypatch):
+    """空体没有登记就不算幂等：内容恢复后的下一次 sync 照常重抓并登记。"""
+    m = write_map(tmp_path)
+    p = tmp_path / "proj"
+    fake_http(monkeypatch, b"")
+    assert sl.cmd_sync(p, sync_args(m, 1)) == 1
+    calls = []
+
+    def counting_get(url):
+        calls.append(url)
+        return b"v1\n"
+
+    monkeypatch.setattr(sl, "http_get", counting_get)
+    assert sl.cmd_sync(p, sync_args(m, 1)) == 0
+    assert len(calls) == 3
+    entries = tomllib.loads(sl.ledger_path(p).read_text(encoding="utf-8"))
+    assert {e["bytes"] for e in entries.values()} == {3}
+
+
+def test_sync_refetches_zero_byte_entry(tmp_path, monkeypatch, capsys):
+    """既有 0 bytes 条目不走幂等跳过：重抓仍空则点名 FAIL，有内容即覆盖。"""
+    m = write_map(tmp_path)
+    p = tmp_path / "proj"
+    fake_http(monkeypatch, b"v1\n")
+    assert sl.cmd_sync(p, sync_args(m, 1)) == 0
+    entries = tomllib.loads(sl.ledger_path(p).read_text(encoding="utf-8"))
+    code_url = entries["s01-code"]["url"]
+    entries["s01-code"] = zero_byte_entry(code_url, "repo", SHA)
+    sl.ledger_path(p).write_text(sl.render_ledger(entries), encoding="utf-8")
+    calls = []
+
+    def empty_get(url):
+        calls.append(url)
+        return b""
+
+    monkeypatch.setattr(sl, "http_get", empty_get)
+    assert sl.cmd_sync(p, sync_args(m, 1)) == 1
+    assert calls == [code_url]
+    out = capsys.readouterr().out
+    assert "❌ s01-code: 空体（0 bytes），不登记，台账既有条目保持原值" in out
+    assert "s01-readme: 已登记且 URL 一致，跳过（幂等）" in out
+    fake_http(monkeypatch, b"code\n")
+    assert sl.cmd_sync(p, sync_args(m, 1)) == 0
+    e = tomllib.loads(sl.ledger_path(p).read_text(encoding="utf-8"))["s01-code"]
+    assert e["bytes"] == 5
+
+
+def test_sync_rejects_site_with_empty_normalized_text(tmp_path, monkeypatch, capsys):
+    """空壳页（只有脚本与骨架标签）：site 拒收，repo 照常登记。"""
+    m = write_map(tmp_path)
+    p = tmp_path / "proj"
+    fake_http(monkeypatch, SHELL_PAGE)
+    assert sl.cmd_sync(p, sync_args(m, 1)) == 1
+    out = capsys.readouterr().out
+    assert "❌ s01-site: 空体（剥标签归一后正文为空" in out
+    assert "新登记 2 / 3 · FAIL 1" in out
+    entries = tomllib.loads(sl.ledger_path(p).read_text(encoding="utf-8"))
+    assert set(entries) == {"s01-readme", "s01-code"}
+
+
+def test_audit_flags_zero_byte_entry(tmp_path, monkeypatch, capsys):
+    """离线 audit 对 0 bytes 的空体条目点名 FAIL，不算在册。"""
+    m = write_map(tmp_path)
+    p = tmp_path / "proj"
+    fake_http(monkeypatch, b"x")
+    sl.cmd_sync(p, sync_args(m, 2))
+    entries = tomllib.loads(sl.ledger_path(p).read_text(encoding="utf-8"))
+    entries["s06-site"] = zero_byte_entry(entries["s06-site"]["url"], "site")
+    sl.ledger_path(p).write_text(sl.render_ledger(entries), encoding="utf-8")
+    monkeypatch.setattr(
+        sl,
+        "http_get",
+        lambda url: (_ for _ in ()).throw(AssertionError("audit 碰了网络")),
+    )
+    assert sl.cmd_audit(p, audit_args(m, 2)) == 1
+    out = capsys.readouterr().out
+    assert "❌ [a] s06-site: 台账条目是空体（0 bytes）" in out
+    assert "期望 7 在册 6 · FAIL 1" in out
+
+
+def test_verify_flags_zero_byte_entry_still_empty(tmp_path, monkeypatch, capsys):
+    """verify 重抓：0 bytes 条目重抓仍空，空对空的指纹相同也不报未变。"""
+    entries = {
+        "a": zero_byte_entry(f"https://raw/o/r/{SHA}/f.py", "repo", SHA),
+        "b": zero_byte_entry("https://x/zh/s01/", "site"),
+    }
+    fake_http(monkeypatch, b"")
+    assert sl.cmd_verify(entries, Namespace(name=None)) == 2
+    out = capsys.readouterr().out
+    assert "❌ a: 重抓仍是空体（0 bytes）" in out
+    assert "❌ b: 重抓仍是空体（0 bytes）" in out
+    assert "未变" not in out
+
+
 # --------------------- ep1 已交付台账的命名字节兼容（真实树，只读，env 门控）
 
 
