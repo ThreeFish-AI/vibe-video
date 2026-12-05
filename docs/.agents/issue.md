@@ -2264,7 +2264,7 @@
 
 **定性**：模板缺位（运行时证据）· T2（牵动记分口径与答案键结构）。
 
-**处理方式**：PR 待回填（分支 `ThreeFish-AI/rsi-145-answer-key-analogy-slot`）。答案键新增 `analogy_sentences`（句 id、kind、source_text、narration_text、note），V2 把 p1-01 移入，`key_version` 1.1 → 1.2；README ④ 记分表加「期望 ANALOGY 句」一行，植入查全率与每百句误报注明不计入；PROTOCOL 量具自检改为三分不相交、并集等于全集；`tests/test_skill_spec.py` 自检同步覆盖并钉住 p1-01。宿主无子代理，收益以口径唯一性验算顺序自评（旧文本对判 ANALOGY 的 p1-01 有「部分检出」「误标」两个读数，新文本唯一「记对」）。
+**处理方式**：PR [#128](https://github.com/ThreeFish-AI/vibe-video/pull/128)（分支 `ThreeFish-AI/rsi-145-answer-key-analogy-slot`）。答案键新增 `analogy_sentences`（句 id、kind、source_text、narration_text、note），V2 把 p1-01 移入，`key_version` 1.1 → 1.2；README ④ 记分表加「期望 ANALOGY 句」一行，植入查全率与每百句误报注明不计入；PROTOCOL 量具自检改为三分不相交、并集等于全集；`tests/test_skill_spec.py` 自检同步覆盖并钉住 p1-01。宿主无子代理，收益以口径唯一性验算顺序自评（旧文本对判 ANALOGY 的 p1-01 有「部分检出」「误标」两个读数，新文本唯一「记对」）。
 
 **后续防范**：给规格的某个判定级别加Fixture 覆盖时，先查答案键有没有对应的期望槽位；记分表每一行都要能在答案键里找到字段。
 
