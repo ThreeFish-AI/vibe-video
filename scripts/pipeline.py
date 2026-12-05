@@ -55,6 +55,7 @@ import paths  # noqa: E402 - WORKSPACE/PROJECT 惰性解析，stages 子命令�
 # 函数体内需要的模块符号走别名引入。
 from langs import PRIMARY as LANG_PRIMARY  # noqa: E402
 from langs import suffix as lang_suffix  # noqa: E402
+from langs import narration_json as lang_narration_json  # noqa: E402
 
 MANUAL = str(paths.SKILL / "references" / "VOICE-CLONING.md")  # skill 根哨兵派生
 
@@ -226,6 +227,40 @@ def run(cmd: list[str], cwd: Path | None = None) -> int:
     return subprocess.run(cmd, cwd=cwd, check=False).returncode
 
 
+def run_capture(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
+    """同 run()，但捕获子进程 stdout 供调用方读机读面（check_script --json 的失败项）。
+
+    stdout / stderr 原样回显：人读输出形态与 run() 一致，不吞 traceback。"""
+    print(f"\n$ {' '.join(cmd)}" + (f"   (cwd={cwd})" if cwd else ""))
+    p = subprocess.run(
+        cmd,
+        cwd=cwd,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    sys.stdout.write(p.stdout)
+    sys.stderr.write(p.stderr)
+    return p.returncode, p.stdout
+
+
+def last_json_object(out: str) -> dict:
+    """stdout 末尾的顶层 JSON 对象（check_script --json 以 indent=1 直印一个对象，其前是
+    各门直印的人读行；顶层的 `{` / `}` 独占一行）。解析不出或不是对象 → 空字典，
+    调用方据此走「未产出失败项清单」兜底。"""
+    lines = out.splitlines()
+    start = next((k for k in range(len(lines) - 1, -1, -1) if lines[k] == "{"), None)
+    if start is None:
+        return {}
+    try:
+        obj, _ = json.JSONDecoder().raw_decode("\n".join(lines[start:]))
+    except json.JSONDecodeError:
+        return {}
+    return obj if isinstance(obj, dict) else {}
+
+
 def uv_no_project(script: str, *extra: str, project: Path) -> list[str]:
     cmd = ["uv", "run", "--no-project"]
     cmd += [str(SCRIPTS / script), "--project", str(project), *extra]
@@ -264,13 +299,32 @@ def _lock_freshness(root: Path, lang: str) -> str:
     )
 
 
+def stale_inputs(target: Path, *deps: Path) -> list[str]:
+    """→ mtime 比 target 新的输入文件名（空表 = 新鲜，或 target 尚未产出）。
+
+    mtime 判据的唯一定义处：status 的 ③⑦⑨⑩ 新鲜度行与 tts 入口护栏共用，两边对
+    「narration.json 是否过期」的判定因此不会分叉。target 未产出不判过期——存在性
+    由各消费方自报（status 打「待产出」，tts.py 报「不存在 —— 先运行 build_narration.py」）；
+    缺席的输入自跳过（无台本的集不因 cues.toml 缺席而恒报过期）。"""
+    if not target.is_file():
+        return []
+    tt = target.stat().st_mtime
+    return [d.name for d in deps if d.is_file() and d.stat().st_mtime > tt]
+
+
+def narration_inputs(root: Path, lang: str) -> list[Path]:
+    """→ narration.<lang>.json 的派生输入（唯一定义处）：本语言的 narration.<lang>.md；
+    主稿另含配音台本 cues.toml（build_narration.apply_cues 只在主稿消费，译稿构建不读）。"""
+    cues = [root / "script" / "narration.cues.toml"] if lang == langs.PRIMARY else []
+    return [langs.narration_md(root, lang), *cues]
+
+
 def _status_lang(root: Path, lang: str, multi: bool) -> None:
     """单语言的新鲜度行（多语言时标题带语言名；zh 单语言语义同旧——⑦ 行
     由「audio/manifest」标签改为显示 manifest 实际相对路径，属显示更明确）。"""
     from timeline import load_constants
 
     sfx = langs.suffix(lang)
-    narr_md = langs.narration_md(root, lang)
     narr_json = langs.narration_json(root, lang)
     board = root / "script" / "storyboard.md"
     manifest = langs.manifest(root, lang)
@@ -281,15 +335,14 @@ def _status_lang(root: Path, lang: str, multi: bool) -> None:
     def fresh(target: Path, *deps: Path) -> str:
         if not target.is_file():
             return "待产出"
-        tt = target.stat().st_mtime
-        stale = [d.name for d in deps if d.is_file() and d.stat().st_mtime > tt]
+        stale = stale_inputs(target, *deps)
         return f"⚠️ 输入已更新（{', '.join(stale)}）" if stale else "✅ 新鲜"
 
     head = f"（{lang}，实时派生，无状态文件）" if multi else "（实时派生，无状态文件）"
     print(f">> {root.name} 阶段新鲜度{head}")
-    # 主稿 narration.json 还派生自配音台本 cues.toml（build_narration.apply_cues；缺文件 fresh 自跳过）
-    cues = [root / "script" / "narration.cues.toml"] if lang == langs.PRIMARY else []
-    print(f"  ③ narration{sfx}.json    {fresh(narr_json, narr_md, *cues)}")
+    print(
+        f"  ③ narration{sfx}.json    {fresh(narr_json, *narration_inputs(root, lang))}"
+    )
     print(f"  ⑦ {manifest.relative_to(root)}    {fresh(manifest, narr_json)}")
     if manifest.is_file():
         items = json.loads(manifest.read_text(encoding="utf-8"))
@@ -670,12 +723,25 @@ def cmd_tts(
     langs: list[str] | None = None,
 ) -> int:
     def per(lang: str) -> int:
+        # 新鲜度护栏先于 pre-TTS 前置门：门与 tts.py 读的都是 narration.json，逐字稿 /
+        # 台本比它新时继续，就是拿旧台本合成、--plan 误报零待合成（I-126）。判据与
+        # status ③ 行同源；--plan 同拦——它是纯本地只读预演，替用户 build 即写派生物。
+        narr = lang_narration_json(root, lang)
+        if stale := stale_inputs(narr, *narration_inputs(root, lang)):
+            print(
+                f"\n❌ narration{lang_suffix(lang)}.json 比输入旧（已更新：{', '.join(stale)}）"
+                "——tts 与 --plan 读的都是它，继续会拿旧台本合成或误报零待合成。"
+                "先跑 `pipeline.py --project <工程根> build` 再重跑（判据与 `status` 的 ③ 行同源）。"
+            )
+            return 1
         if not skip_pre_tts:
             # TTS 前置门：预算/读法陷阱/标注合法性都是「合成前可判定的文本门」——
             # 长跑 2 小时量级、mp3 单槽位，读法错误事后只能靠听发现（ISSUE-164 教训：
             # 8 句年份空格错误进了三集成片）。与 cmd_check 同一调用形态（uv 子进程，
             # check_script 的 import 面不被本编排器绑死）。
-            rc = run(
+            # 失败文案从门的 --json 输出派生（实际失败项逐条点名），不手抄成因清单：
+            # 手抄清单必然滞后于门集，处方也会指错方向（I-122）。
+            rc, out = run_capture(
                 uv_no_project(
                     "check_script.py",
                     "--pre-tts",
@@ -686,10 +752,24 @@ def cmd_tts(
                 )
             )
             if rc:
-                print(
-                    "\n❌ pre-TTS 前置门未过——预算超窗/读法陷阱/非法标注任一命中都会在此拦截，"
-                    "详情见上方 JSON。修复 narration.md 后重跑 build，或确认无误后加 --skip-pre-tts。"
-                )
+                fails = [
+                    f
+                    for f in last_json_object(out).get("fails", [])
+                    if isinstance(f, str)
+                ]
+                if fails:
+                    print(f"\n❌ pre-TTS 前置门未过（{len(fails)} 项）：")
+                    for f in fails:
+                        print(f"   · {f}")
+                    print(
+                        "   按失败项修复后重跑本命令（改过 narration.md 先 build）。"
+                        "--skip-pre-tts 会跳过本步全部前置门，仅在逐项确认失败项为误报时使用。"
+                    )
+                else:
+                    print(
+                        f"\n❌ pre-TTS 前置门未过（退出码 {rc}，未产出失败项清单）"
+                        "——见上方输出。"
+                    )
                 return rc
         tts = tts_view(cfg, lang)
         engine = tts.get("engine", config.default("tts.engine"))
@@ -1220,7 +1300,8 @@ def main() -> None:
     p.add_argument(
         "--skip-pre-tts",
         action="store_true",
-        help="跳过 pre-TTS 前置门（预算/读法陷阱/标注合法性）。直调 $P/scripts/tts.py"
+        help="跳过 pre-TTS 前置门（本步全部合成前文本门，清单以 check_script.py --pre-tts 为准）。"
+        "直调 $P/scripts/tts.py"
         " 薄包装不走本入口、天然无此门——那不是绕过的设计，是 tts.py 的导入边界"
         "（不可 import check_script，见 paths.py 文件头）使然；要门就走本入口",
     )

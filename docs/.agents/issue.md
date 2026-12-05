@@ -123,6 +123,29 @@
 | I-107 | 旧编号扫描门的目录跳过判定改用相对 skill 根的分量，加非空转自证 | ✅ 已完成 | 2026-11-30 | [详情](#I-107) |
 | I-109 | 研究文档新增本批实测效果一节 | ✅ 已完成 | 2026-11-30 | [详情](#I-109) |
 | I-115 | 评测量具记分节写死四项计数口径与植入查全率的分母，PROTOCOL 的参数复述改成指针 | ✅ 已完成 | 2026-12-02 | [详情](#I-115) |
+| I-116 | MoneyPrinterTurbo 精读机制映射评估：需引入的机制为零，净增量收敛于六处仓内执法残差的登记与两处事实订正 | ✅ 已完成 | 2026-12-02 | [详情](#I-116) |
+| I-118 | 逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0 | ✅ 已完成 | 2026-12-05 | [详情](#I-118) |
+| I-119 | check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报 | ✅ 已完成 | 2026-12-05 | [详情](#I-119) |
+| I-120 | edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成 | ✅ 已完成 | 2026-12-04 | [详情](#I-120) |
+| I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ✅ 已完成 | 2026-12-05 | [详情](#I-121) |
+| I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ✅ 已完成 | 2026-12-04 | [详情](#I-122) |
+| I-123 | 信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓 | ✅ 已完成 | 2026-12-05 | [详情](#I-123) |
+| I-126 | tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据 | ✅ 已完成 | 2026-12-03 | [详情](#I-126) |
+| I-127 | story 块切分完整性验收与串句块的处置成文 | ✅ 已完成 | 2026-12-03 | [详情](#I-127) |
+| I-128 | 定锚补「句首」与「句长」的取值来源 | ✅ 已完成 | 2026-12-03 | [详情](#I-128) |
+| I-129 | 需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明 | ✅ 已完成 | 2026-12-03 | [详情](#I-129) |
+| I-130 | deliver 归档带出 captions 字幕三件套 | ✅ 已完成 | 2026-12-03 | [详情](#I-130) |
+| I-133 | 07 完成门补上 story 档块切分完整性验收的指针 | ✅ 已完成 | 2026-12-04 | [详情](#I-133) |
+| I-134 | 串句块处置补 alpha= 一并照抄 | ✅ 已完成 | 2026-12-04 | [详情](#I-134) |
+| I-135 | 「定锚取值」的阈值数值落点写明辖域 | ✅ 已完成 | 2026-12-04 | [详情](#I-135) |
+| I-136 | 「定锚」的「整体偏早」收窄为中位读数并补逐句偏差方向 | ✅ 已完成 | 2026-12-04 | [详情](#I-136) |
+| I-137 | 两条无条件禁令补「无条件全局规则」声明 | ✅ 已完成 | 2026-12-04 | [详情](#I-137) |
+| I-138 | verify FAIL 0 的覆盖面说明补到 C 型验收与多章验收追加条 | ✅ 已完成 | 2026-12-04 | [详情](#I-138) |
+| I-139 | README 前置依赖表补 gh 行 | ✅ 已完成 | 2026-12-04 | [详情](#I-139) |
+| I-140 | 需登录的信源小节补上 PR 行内评论端点 | ✅ 已完成 | 2026-12-04 | [详情](#I-140) |
+| I-141 | CHANGELOG Added 节 I-069 挪到 I-066 之前 | ✅ 已完成 | 2026-12-04 | [详情](#I-141) |
+| I-143 | 词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点） | ✅ 已完成 | 2026-12-04 | [详情](#I-143) |
+| I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | ✅ 已完成 | 2026-12-04 | [详情](#I-144) |
 
 ---
 
@@ -638,7 +661,7 @@
 <a id="I-031"></a>
 ## I-031：录制器异常路径泄漏整套系统 Chrome：browser.close 是顺序语句非结构保证，全仓无浏览器纪律成文
 
-**表因**：用户提出（2026-09-29）——要求「能用 Headless Chrome 就用 Headless、用完的孤儿浏览器进程及时清理、能复用则复用」。核查：record_archify.py 是全仓唯一程序化驱动浏览器的脚本（Playwright channel="chrome" headless=True，:616-621，跨章复用单 browser——headless 与复用已达标），但 `browser.close()`（:628）只在正常返回路径执行：pump_until 超时 sys.exit（:684）、encode_frames 三处 sys.exit（:226/:230/:292）、wait_for_selector/wait_for_function 15s 超时抛 TimeoutError（:646/:705）、激活失败（:716 仅此一处先关再退）等路径全部跳过——每章 context（new_ctx :643/:698）异常路径同样泄漏；长批次（record_archify_all 逐图独立子进程 ~45 分钟）一次超时即残留整套 headless 系统 Chrome 常驻内存。文档层全仓无「headless 优先/用后清理/复用」任何表述，且 record_archify_all.py:17-19 与 10-final-render.md:88-90 的串行理由「多实例互抢前台焦点会掉帧」与 headless=True 矛盾（真实机理是 CPU/GPU 资源争抢，错误归因会诱导未来错误优化）。
+**表因**：用户提出（2026-09-29）——要求「能用 Headless Chrome 就用 Headless、用完的孤儿浏览器进程及时清理、能复用则复用」。核查：record_archify.py 是全仓唯一程序化驱动浏览器的脚本（Playwright channel="chrome" headless=True，:616-621，跨章复用单 browser——headless 与复用已达标），但 `browser.close()`（:628）只在正常返回路径执行：pump_until 超时 sys.exit（:684）、encode_frames 三处 sys.exit（:226/:230/:292）、wait_for_selector/wait_for_function 15s 超时抛 TimeoutError（:646/:705）、激活失败（:716 仅此一处先关再退）等路径全部跳过——每章 context（new_ctx :643/:698）异常路径同样泄漏；长批次（record_archify_all 逐图独立子进程 ~45 分钟）一次超时即残留整套 headless 系统 Chrome 常驻内存。文档层全仓无「headless 优先/用后清理/复用」任何表述，且 record_archify_all.py:17-19 与 10-final-render.md:94-96 的串行理由「多实例互抢前台焦点会掉帧」与 headless=True 矛盾（真实机理是 CPU/GPU 资源争抢，错误归因会诱导未来错误优化）。
 
 **根因**：浏览器生命周期关闭是顺序语句而非 try/finally 结构不变量；无异常路径兜底；进程生命周期纪律只存在于 TTS 域（07:55-64 按端口 kill + 防误杀）未泛化到浏览器域；PIPELINE.md §三 脚本表漏登 record_archify*.py、README 依赖表漏 playwright/系统 Chrome，浏览器使用面无 SSOT 登记。
 
@@ -1100,7 +1123,7 @@
 
 **定性**：非阻断改进 · T2（排队待议；损坏仅致门以裸 traceback 失败退出，不产生误放行；但裸栈形态违反门脚本输出纪律，且 rc=1 会被上层编排误读为「图不合规」而非「产物损坏」）。
 
-**处理方式**：已复现（锚点 `scripts/check_archify.py:131` 的裸 `json.loads(sc.read_text(...))`，对照 `scripts/record_archify_all.py:174-177` 同场景 `except (json.JSONDecodeError, OSError): return {}` 优雅降级），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：按 record_archify_all 同款降级——损坏 sidecar 输出一行点名 WARN 并跳过该图的帧率判分，让失败形态可读、可归因（原措辞「并入既有 skip 三分」指向有误——「skip 三分」是 check_archify_coverage.py 文件头的 skip 语义，check_archify.py 并无此物；同文件 rate 预演门的「跳过 rate 预演门」点名 WARN 是既有先例）。
+**处理方式**：已复现（锚点 `scripts/check_archify.py:147` 的裸 `json.loads(sc.read_text(...))`，对照 `scripts/record_archify_all.py:174-177` 同场景 `except (json.JSONDecodeError, OSError): return {}` 优雅降级），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：按 record_archify_all 同款降级——损坏 sidecar 输出一行点名 WARN 并跳过该图的帧率判分，让失败形态可读、可归因（原措辞「并入既有 skip 三分」指向有误——「skip 三分」是 check_archify_coverage.py 文件头的 skip 语义，check_archify.py 并无此物；同文件 rate 预演门的「跳过 rate 预演门」点名 WARN 是既有先例）。
 
 **后续防范**：门脚本读外部落盘产物一律容错降级，裸 traceback 视为门自身缺陷；「写路径构造性保证」不得外推为读路径豁免——读面按不可信输入对待。
 
@@ -1115,7 +1138,7 @@
 
 **定性**：非阻断改进 · T2（排队待议；当前资产图名无含「章」实例，触发面为命名约定级；但一旦触发是静默丢字——截断后的图名解析不到任何 slug，`parse_board_annotations` 下游的「图名与章 token 不符」WARN 随之静默失效（该检查是标注 names 的唯一下游），token 驱动的声明对账与计数断言均不受影响——计数断言防的是「行数静默缩小」，字段级静默截断正是它看不见的另一面）。
 
-**处理方式**：已复现（锚点 `scripts/check_archify_coverage.py:158` 的 `body.split("章", 1)[0]`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：改显式分隔——只有紧跟反引号 token 的「章」才视作分隔符，其余「章」一律归图名（原措辞「章 token 首次出现后的完整剩余串归图名」方向写反：`图名 章id+章id` 格式下图名在「章」之前），或标注段引入显式 token 边界符；放宽图名命名约定前须先修解析。
+**处理方式**：已复现（锚点 `scripts/check_archify_coverage.py:182` 的 `body.split("章", 1)[0]`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：改显式分隔——只有紧跟反引号 token 的「章」才视作分隔符，其余「章」一律归图名（原措辞「章 token 首次出现后的完整剩余串归图名」方向写反：`图名 章id+章id` 格式下图名在「章」之前），或标注段引入显式 token 边界符；放宽图名命名约定前须先修解析。
 
 **后续防范**：解析器分隔符不得复用内容字符集中的常用单字；新解析约定落地前先扫「内容含分隔符」反例；对账断言从「条数」扩到「字段完整性」当解析产物参与后续映射时。
 
@@ -1139,17 +1162,17 @@
 <a id="I-064"></a>
 ## I-064：capture_fps 回退用 or 链把 0.0 当缺失：与录制器 is-None 语义分叉
 
-**表因**（2026-10-13，整仓第二轮 preening 测绘/复核发现）：三处回退口径对照——门侧逐章回退用 or 链（`scripts/check_archify.py:135` 的 `capture_fps or measured_fps`），录后基线对比 `record_archify_all.chapter_fps()` 同为 or 链（`scripts/record_archify_all.py:181`），录制器 `eff` 用 is-None 链（`scripts/record_archify.py:904`）；手改 sidecar 章 `capture_fps=0.0` 时，门与基线两处读点都把 0.0 当缺失回退到 measured（CFR 档恒 25 → 放行），录制器写入侧语义下 0.0 是有效值（< min_fps → 低帧率告警）——同一字段三处读点/写入点的回退语义分叉。现状已由特征测试 `test_zero_capture_fps_treated_as_missing_by_or_chain` 钉住（[PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支，main 尚无此测试）。
+**表因**（2026-10-13，整仓第二轮 preening 测绘/复核发现）：三处回退口径对照——门侧逐章回退用 or 链（`scripts/check_archify.py:151` 的 `capture_fps or measured_fps`），录后基线对比 `record_archify_all.chapter_fps()` 同为 or 链（`scripts/record_archify_all.py:181`），录制器 `eff` 用 is-None 链（`scripts/record_archify.py:904`）；手改 sidecar 章 `capture_fps=0.0` 时，门与基线两处读点都把 0.0 当缺失回退到 measured（CFR 档恒 25 → 放行），录制器写入侧语义下 0.0 是有效值（< min_fps → 低帧率告警）——同一字段三处读点/写入点的回退语义分叉。现状已由特征测试 `test_zero_capture_fps_treated_as_missing_by_or_chain` 钉住（[PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支，main 尚无此测试）。
 
 **根因**：or 链是「falsy 即缺失」语义、is-None 链是「显式缺键才缺失」语义——同一字段在三处读点/写入点的回退语义不同源；录制器在 sidecar 构造侧结构性排除 0.0（采集帧率不可能合法为 0），但门读的是外部可手改的落盘产物，「生产者不产生 0.0」不构成读侧安全边界。
 
 **定性**：非阻断改进 · T3（排队待议；现状由特征测试显式钉住——or 链行为是已声明的现状而非无意识 bug，统一为 is-None 属行为变更（0.0 章将触发告警而非静默回退），需单独裁决；风险面仅在「录制器构造性保证被绕过」的手改 sidecar 场景）。
 
-**处理方式**：已复现（锚点 `scripts/check_archify.py:135` 的 or 链，对照 `scripts/record_archify.py:904` 的 is-None 链与 `scripts/record_archify_all.py:181` 的同款 or 链（chapter_fps）；特征测试钉现状于 [PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支 `tests/test_check_archify.py`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：统一 is-None 语义（行为变更），建议随 I-056 的门档位裁决一并走——`:135`、`:181` 与 I-056 三处同批改，一次真树误报面实测，省一轮重复验证。
+**处理方式**：已复现（锚点 `scripts/check_archify.py:151` 的 or 链，对照 `scripts/record_archify.py:904` 的 is-None 链与 `scripts/record_archify_all.py:181` 的同款 or 链（chapter_fps）；特征测试钉现状于 [PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支 `tests/test_check_archify.py`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：统一 is-None 语义（行为变更），建议随 I-056 的门档位裁决一并走——`:151`、`:181` 与 I-056 三处同批改，一次真树误报面实测，省一轮重复验证。
 
 **后续防范**：回退链语义（falsy-vs-is-None）作为可数口径显式对账——同一字段的门侧、基线与写入侧回退必须同源；特征测试钉住的是「现状」不是「正确」，钉住只为让裁决显式。
 
-**同类问题影响**：与 I-002（字段选择）、I-056（门档位）同域不同面——三者在同一判据表达式上叠加，任一改动须三面对账；一切 `x or fallback` 与 `x if x is not None else fallback` 混用的回退链。另有一处既有措辞漂移宜随修复同批勘误：I-002 根因段与 `tests/test_record_archify_all.py:91` 的 docstring 都把录制器 `eff` 写成 `capture_fps or measured_fps`，与实码（`record_archify.py:904`）的 is-None 链不符，`record_archify_all.py:169` 与 `check_archify.py:129` 的「同 eff 口径/同构」注释同病；I-002 历史文字按「复发不新开编号」纪律留原条目，此处只立指针。
+**同类问题影响**：与 I-002（字段选择）、I-056（门档位）同域不同面——三者在同一判据表达式上叠加，任一改动须三面对账；一切 `x or fallback` 与 `x if x is not None else fallback` 混用的回退链。另有一处既有措辞漂移宜随修复同批勘误：I-002 根因段与 `tests/test_record_archify_all.py:91` 的 docstring 都把录制器 `eff` 写成 `capture_fps or measured_fps`，与实码（`record_archify.py:904`）的 is-None 链不符，`record_archify_all.py:169` 与 `check_archify.py:145` 的「同 eff 口径/同构」注释同病；I-002 历史文字按「复发不新开编号」纪律留原条目，此处只立指针。
 
 <a id="I-065"></a>
 ## I-065：配音机制上收独立 Skill dub：本仓 tts.py 内联副本改为委托
@@ -1247,7 +1270,7 @@
 
 **后续防范**：外部 skill 借鉴一律先过四步协议；「已有等价物」判定须 grep -n 实测锚点——本次 M7/M8 两个印象式候选增量即被 [evals/evals.json](../../evals/evals.json) 的过程证据断言与 [test_qa_checks.py](../../tests/test_qa_checks.py) 的合成坏帧负例测试实锚否决（印象式评估会高估净增量）。
 
-**同类问题影响**：暂缓项的唯一跟踪处是下表（Skill 工程文件不留指针；触发条件成立时按 RSI 立项、落规格、在本表标「已立项 I-xxx」）。表中 W5–W8 为 I-068 评估遗留、原以指针形式散落在 09/10/DIRECTING-CRAFT/PIPELINE，本条一并迁回；W9 为同批撤出的 DIRECTING-CRAFT cue 路线图指针；W10–W12 为 I-068 待信号清单中从未铺指针的三项，随本条全量入表（清单原文见 [opus5 §四](../research/opus5-video-techniques.md)）：
+**同类问题影响**：暂缓项的唯一跟踪处是下表（Skill 工程文件不留指针；触发条件成立时按 RSI 立项、落规格、在本表标「已立项 I-xxx」）。表中 W5–W8 为 I-068 评估遗留、原以指针形式散落在 09/10/DIRECTING-CRAFT/PIPELINE，本条一并迁回；W9 为同批撤出的 DIRECTING-CRAFT cue 路线图指针；W10–W12 为 I-068 待信号清单中从未铺指针的三项，随本条全量入表（清单原文见 [opus5 §四](../research/opus5-video-techniques.md)）；W13 为 I-116 评估自 MoneyPrinterTurbo 争议 2 带回的条款判断项：
 
 | # | 暂缓项 | 触发条件 | 预期落位 | 来源 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -1256,13 +1279,14 @@
 | W3 | 编排器分阶段耗时打点与超时上报机器面 | 出现一次生产阶段耗时失控 | [PIPELINE.md](../../references/PIPELINE.md) §三 + `scripts/pipeline.py`（行为学条款已在 [02](../../references/02-planning.md) 成本档位节） | I-071（Anatomy M2） |
 | W4 | Anatomy 产页作视觉信源 | 用户点名制作等距机器图解类集子 | [01-source-extraction.md](../../references/01-source-extraction.md) B 型取证 | I-071（映射报告暂缓④） |
 | W5 | carry score 类语义连续性判据 | 出现「转场交换 vs 物体位移」人工误判 | [09-render-qa.md](../../references/09-render-qa.md) 导演级四维 · 连续性 + `qa_frames --check` | I-068（[opus5 §四](../research/opus5-video-techniques.md)） |
-| W6 | 渲染断点续跑 | 片长增长或中断重跑成本显现 | [10-final-render.md](../../references/10-final-render.md) + render 分块 | I-068 |
+| W6 | 渲染断点续跑 | 片长增长或中断重跑成本显现 | [10-final-render.md](../../references/10-final-render.md) + render 分块 | I-068（[opus5 §四](../research/opus5-video-techniques.md)）、I-116（[moneyprinterturbo-mapping](../research/moneyprinterturbo-mapping.md) 5-4：分块不得引入二次编码） |
 | W7 | 成片旁 breakdown 档案（节拍表/验收分/被否记录） | 交付复盘人工档案成本显现，或相邻集复用节拍结构 | [PIPELINE.md](../../references/PIPELINE.md) 交付归档节 | I-068 |
 | W8 | 表外反模式候选（镜头抖动 / 背景噪声等，清单见 [opus5 §四](../research/opus5-video-techniques.md)） | 成片出现反模式表外病灶 | [DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) §七 | I-068 |
 | W9 | cue 系统（配乐/音效技术路线：CC0 音源/事件驱动音效/画面推导音效与空间属性） | 用户点名制作含 cue 的集子 | [02-planning.md](../../references/02-planning.md)「边界与不做的事」节（BGM 留空轨）+ 新 cue 规格文件 | I-068（[opus5 §五](../research/opus5-video-techniques.md)） |
 | W10 | 风格库（11 节骨架形态） | 首个真实风格化分集需求 | 独立 bounded 手册（对齐 MODELING-PLAYBOOK 治理） | I-068（opus5 §四） |
 | W11 | 循环判据升级为末帧 = 首帧逐像素 | loop 型内容出现指纹误放行 | `qa_frames --loop` 口径 | I-068（opus5 §四） |
 | W12 | contact sheet 逐拍预检（每拍一帧拼图，全量渲染前抽查） | beat 级预检需求（分幕复检粒度不足） | `qa_frames` 抽帧模式扩展 | I-068（opus5 §四） |
+| W13 | edge-tts 调用方式的条款判断（本仓写作「免费接口」「微软在线语音」，机制 SSOT vibe-tts 写作「非官方客户端」；缺一手微软条款文本，未取证） | edge 出现限流类故障，或上游出现批量访问被封禁的记录 | [VOICE-CLONING.md](../../references/VOICE-CLONING.md) edge 义务条与 [PIPELINE.md](../../references/PIPELINE.md) 许可段的措辞对齐 | I-116（[moneyprinterturbo-mapping](../research/moneyprinterturbo-mapping.md) C2） |
 
 <a id="I-072"></a>
 ## I-072：类比条款三型对齐：零类比出口升三型通用 + A-14 悬空指针改指实存节 + 硬律计数副本漂移
@@ -1458,6 +1482,7 @@
 **同类问题影响**：任何用 mean_hash/降采样指纹做冻帧或重复帧判定的管线（静持幕、片尾卡、loading 循环段同族形态）。[I-029](#I-029)（⏸，草渲半分辨率指纹假阳挂起条目）的候选「像素级对账指引」由本条全帧复核机械化覆盖——合并后宜在 I-029 追加带日期复盘点回指本条（同一问题只维护一处）。
 
 **复盘（2026-11-02，I-088/PR #72）**：表因括注「实变落字幕带」系语义实变（换字）的落位表述，非全部像素差异的落位——I-088 亲历重检（四集误报帧非字幕区 extrema 196/196/226/226 全 >0）与 PR #72 评审真实语料只读复跑（章条系列 11 集共 15 对指纹碰撞帧对）均证误报帧对同时携带字幕带外差异（ChapterProgress 顶带前沿推进，bbox 纵贯全帧 y0≈0–1），I-088 三态判别下 15/15 仍全数 INFO、零命中新 WARN——本条误报族不重刷，I-085 修复语义保持。
+
 <a id="I-086"></a>
 ## I-086：accents 可达性门执法点滞后于建档，登记层零预检
 
@@ -1472,6 +1497,7 @@
 **后续防范**：色值可达性执法与登记一致性应同点；新门上线先跑存量对账；算法 import 单源防两套漂移。盲评：内容维新版胜出（场景 1+2 双贡献、answer 自报 WCAG 数值经复算全准）、结构维平局。
 
 **同类问题影响**：任何「登记面与执法面分离」的视觉契约（字号、行高、色板族同族风险）。
+
 <a id="I-087"></a>
 ## I-087：tts_resume 报错路径无透传用法提示，参数面与 pipeline.py tts 不一致
 
@@ -1501,6 +1527,7 @@
 **后续防范**：判据三态修改须同步 references/09；候选「beat 归属判别」在 --check 调用面不可行（两处 freeze_check=False、timeline 可选）；残余边界（无 ChapterProgress+纯静止装置+跨句采样→新 WARN）系保守取舍不影响退出码，随 PR 披露。盲评：内容维胜出双贡献/结构平局。
 
 **同类问题影响**：任何静持装置+烧录字幕层管线的采样帧判别（片尾卡、loading 循环、无章节导航系列同族）。
+
 <a id="I-089"></a>
 ## I-089：check_series 规则 5 死链判据补盲：裸相对链接（仅 .md）+ git 感知留盘假绿 WARN
 
@@ -1515,6 +1542,7 @@
 **后续防范**：链接死链判据的辖域（前缀形态×文件族）与存在性口径（磁盘 vs git 跟踪）变更时须对齐净 clone 语义；「本地留盘文件」不等于「读者可见文件」。
 
 **同类问题影响**：一切以磁盘存在性判定「已交付」的门禁，对 gitignored/未跟踪目标都有同构假绿面。
+
 <a id="I-090"></a>
 ## I-090：孤儿发现遇同名系列组目录不下钻：_orphan_dirs 与 verify_skeleton 判型先行
 
@@ -1529,6 +1557,7 @@
 **后续防范**：布局判型先于名字判重；新增布局形态时孤儿发现的判型契约（scaffold 必落 video/ 或 script/ 之一）须同步入测试。
 
 **同类问题影响**：任何「按名字豁免目录」的扫描逻辑在名字空间与 slug 空间重叠时都会出现同类逃逸。
+
 <a id="I-091"></a>
 ## I-091：source-archive 测试 glob 单层假绿：双档枚举 + 零归档显式 skip + 离线回归钉
 
@@ -1543,16 +1572,17 @@
 **后续防范**：测试的 glob 辖域须与其执法对象的布局契约同步；env-gate 门内的测试族补钉时须落门外独立文件，否则修复在声明门禁中不可观测。
 
 **同类问题影响**：一切「按模块级 env-gate skip」的测试族，其修复若无门外回归钉都会复现「合并后零可执行差异、回退不可检出」形态。
+
 <a id="I-092"></a>
 ## I-092：tts-store 键与集目录改名迁移指引缺位：改名后旧 take 孤立且注释过度承诺
 
-**表因**：tts-store 以集目录叶名为键（scripts/tts.py `slug = root.name`），集目录改名/归组后新键零命中、旧 take 全部孤立，触发克隆声重合成（受人工闸）；`:420` 注释「库根整体搬迁零失效（mv 即迁移）」以偏概全，未覆盖集改名；两系列同叶名集共用同一 store 目录。
+**表因**：tts-store 以集目录叶名为键（scripts/tts.py `slug = root.name`），集目录改名/归组后新键零命中、旧 take 全部孤立，触发克隆声重合成（受人工闸）；`:409` 注释「库根整体搬迁零失效（mv 即迁移）」以偏概全，未覆盖集改名；两系列同叶名集共用同一 store 目录。
 
 **根因**：store 键取叶名系初始设计（f418950，与 scaffold/deliver 的叶名身份约定一致），非缺陷；缺的是改名迁移指引与键语义成文——改名即换键无任何文档与恢复路径（宿主能力不符且无降级路径）。
 
 **定性**：文档缺位类 T2；宿主仓 negentropy #1220 分集两级化迁移审计 fallout（宿主 I-246 审计 TRK-3，宿主曾以 13 个软链临时止血、ep1 57/57 命中）。
 
-**处理方式**：references/07-tts-voice.md 新增「tts-store 键与集目录改名迁移」段（mv 改键 / 软链过渡兼容未拉取改名的旧 checkout / 迁移后 `--plan` 应回零待合成 / 同叶名共用属良性去重——digest 覆盖文本与全部合成参数）；tts.py:420 原句逐字保留 + 追加键语义与指针；回归测试钉失败形态与两条迁移路径。比选否决按 series.json slug 取键（存量集目录名≠slug、键面全变全失配）与 store 别名表（须改 vibe-tts 超界）。落地 [PR #76](https://github.com/ThreeFish-AI/vibe-video/pull/76)：71abd82 实施 → bd418d7 台账转写 → e490f18 CHANGELOG 回填。核验：合并前评审 machine_checks 1079 passed / 21 skipped RC=0（较基线净 +1 = 改名迁移回归钉）、ruff==0.14.5 零告警；评审订正：CHANGELOG 台账尾链补齐（Direct Hyperlinking 同批口径）。
+**处理方式**：references/07-tts-voice.md 新增「tts-store 键与集目录改名迁移」段（mv 改键 / 软链过渡兼容未拉取改名的旧 checkout / 迁移后 `--plan` 应回零待合成 / 同叶名共用属良性去重——digest 覆盖文本与全部合成参数）；tts.py:409 原句逐字保留 + 追加键语义与指针；回归测试钉失败形态与两条迁移路径。比选否决按 series.json slug 取键（存量集目录名≠slug、键面全变全失配）与 store 别名表（须改 vibe-tts 超界）。落地 [PR #76](https://github.com/ThreeFish-AI/vibe-video/pull/76)：71abd82 实施 → bd418d7 台账转写 → e490f18 CHANGELOG 回填。核验：合并前评审 machine_checks 1079 passed / 21 skipped RC=0（较基线净 +1 = 改名迁移回归钉）、ruff==0.14.5 零告警；评审订正：CHANGELOG 台账尾链补齐（Direct Hyperlinking 同批口径）。
 
 **后续防范**：以叶名为键的存储，改名/归组迁移须有成文路径与零待合成对账判据；注释承诺「零失效」时须限定搬迁类型。
 
@@ -1633,7 +1663,7 @@
 
 **后续防范**：补测试时同步回填索引指针；指针只放能解析到在位测试的文件与测试名，不断言「无执法」（会随补测试过期）；索引补全型改动的收益用客观指标量，成对盲判对它不敏感。
 
-**同类问题影响**：第 3、6、14 条的指针只钉该条判由的一部分（第 14 条只钉 pyproject 无 `[project]`）；第 5 条的两个候选测试都不钉这条判由（`test_load_constants_missing_exits` 只钉缺少 timing.json 时退出，`test_golden_frames` 用测试内联的常数钉公式同构），且 [scripts/tts.py](../../scripts/tts.py) 第 645、1426 行在 Python 侧内联了 0.32 回退值，[tests/test_tts_blocks.py](../../tests/test_tts_blocks.py) 有一处存量断言（无 timing.json 时回退默认值）与第 5 条的字面有张力；维护者 2026-11-27 裁决第 5 条暂不挂指针，扫描测试另立条目。
+**同类问题影响**：第 3、6、14 条的指针只钉该条判由的一部分（第 14 条只钉 pyproject 无 `[project]`）；第 5 条的两个候选测试都不钉这条判由（`test_load_constants_missing_exits` 只钉缺少 timing.json 时退出，`test_golden_frames` 用测试内联的常数钉公式同构），且 [scripts/tts.py](../../scripts/tts.py) 第 639、1429 行在 Python 侧内联了 0.32 回退值，[tests/test_tts_blocks.py](../../tests/test_tts_blocks.py) 有一处存量断言（无 timing.json 时回退默认值）与第 5 条的字面有张力；维护者 2026-11-27 裁决第 5 条暂不挂指针，扫描测试另立条目。
 
 <a id="I-098"></a>
 ## I-098：④⑤ 质量门的评测量具：记分口径、Fixture、schema 与预登记模板
@@ -1827,3 +1857,351 @@
 补充（合并前，2026-12-02）：合并前上下文审阅「可合并」（八镜头全查；追加 commit 402dddf，CHANGELOG 条目补写「盲评主端点成立、护栏场景按预登记规则不过，经维护者人工接受后提交」，对齐 I-097 条目披露盲评结果的式样；另 4 项仅提示留痕，见 PR 评论回执）；修复只触碰 2 个登记类文件，不需要第 2 轮复审。量具两份文件自盲评取文的提交 b805d72 起未改；追加 commit 的机械门与 machine_checks 读数记在 PR 评论回执。
 
 补充（合并前，2026-12-02，第二次）：Verifier 的 G1、G3、G4a 通过，G2 记 ❌：无关场景的护栏按两轮预登记规则不过，其余收益面成立；归因诊断同批四臂在原护栏题上都是 2/9，没有检出文本带来的差别，但每臂 9 份的检出功效只有 39%，结论只到「未检出」。维护者在 Verifier 回执之后以合并决策者身份人工接受护栏不过并确认推送，条目不记 ready。合并前干净副本 machine_checks 1105 passed / 21 skipped。上下文审阅的 4 项仅提示：PR 正文的文件数是量具改动的口径；PROTOCOL.md 难度分层一行的指针写「研究文档 7.12 末条」，容易档的条件在相邻的上一条，README 每百句误报一行没有带坑位，两处并入 RSI-I-125；研究文档 7.4 的 F4 行写 2 个用例而 evals.json 有 3 个，并入 RSI-I-114。
+
+<a id="I-116"></a>
+## I-116：MoneyPrinterTurbo 精读机制映射评估：需引入的机制为零，净增量收敛于六处仓内执法残差的登记与两处事实订正
+
+**表因**：用户点名评估开源短视频工具 MoneyPrinterTurbo（harry0703/MoneyPrinterTurbo，commit 86f89116，MIT）精读笔记里的机制五与底层规律、核心争议能否被本仓借鉴，若可经 RSI 沉淀进本仓。
+
+**根因**：外部工具的机制层与本仓「SSOT + 机器门 + 失败沉淀」的范式大面积同构，印象式借鉴会重复引入已有等价物（[I-068](#I-068)、[I-071](#I-071) 两次实证）；更需要的是把它的规则当量尺，逐条去量本仓的执法路径。
+
+**定性**：非阻断改进 · T2（评估类）。
+
+**处理方式**：PR [#93](https://github.com/ThreeFish-AI/vibe-video/pull/93)（分支 `ThreeFish-AI/rsi-116-moneyprinterturbo-mapping`，squash 前的分支 commit 依次 ab1b94a → d1439e3 → e67dd98 → ec48a19 → db184b1 → 7e46d21 → 05ebd46 → 34efa5c → 77822c1 → b46e5ce → 5edd42d → 72818e7）。[moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) 新建：13 个机制点的映射总表与逐条说明，7 条已对齐、3 条只差本仓自身的执法残差、3 条不可迁移，需要引入的机制为零。净增量三类：① 六处仓内残差各立一条待修条目 [I-118](#I-118) 至 [I-123](#I-123)，均实跑复现，状态 ⏸，修复另行派发；② 两处事实订正并钉回归锚（`tests/test_skill_spec.py`）：opus5 §五 cue 路线输入的词级时间戳表述、[10-final-render.md](../../references/10-final-render.md) 的终渲中断残留描述；③ [I-071](#I-071) 暂缓跟踪表 W6 补来源指针、新增 W13。I-054 与 I-061 不追加：成片的原子落位已由钉版依赖承接，MoneyPrinterTurbo 对 I-061 的修复方向零新增。评估流程：映射员逐条查锚，两名核验员分别从「已有覆盖」与「可迁移性」反驳，分歧交终裁；首版映射稿据此修订，撤回了往 I-054、I-061 追加的路线输入。盲评（T2）：7 个场景 × 2 臂 × 3 份作答，3 个判定席；三席 content 各 6 胜 0 负、structure 均无负场，护栏场景 content 持平（第三席 structure 新版低 1，记提示）；客观端点 12 项预登记读数 11 项符合，S1 旧臂 3 高于预登记上限 2；软指标旧 16.0、新 63.0（满分 63）。前两轮 b1、b2 作废（b1 基于首版稿，b2 的工作区因所持文档文件名只差大小写而互相覆盖、缺规格正文），产出不采用；第三轮把所持文件按仓库相对路径落位后重建。
+
+补充（合并前，2026-12-02）：合并前上下文审阅「可合并」（八镜头全查；追加 commit 7e46d21，CHANGELOG 条目补映射报告与两处订正文件的链接、补 W6；05ebd46，I-031 块指向 10 规格的行号锚点随本条压行上移 3 行；34efa5c，回归锚 docstring 的形态计数与正文对齐。三处修复都不在盲评取文面内，映射文档、opus5 第 94 行、10 规格订正段、知识索引行与 I-118 至 I-123、W6、W13 未动；修复横跨 3 个文件，命中升级条件，第 2 轮复审或合并前人工复核这三个 commit 由主 Agent 决定，见 PR 评论回执）。上方 commit 列表补到 34efa5c，补列表的本次提交不再入列。修复后 machine_checks 1105 passed / 21 skipped。第 2 轮增量审阅（2026-12-02）复核了上述三个 commit：05ebd46 的上移 3 行落在「TTS 恢复」两条上（该段落在 I-031 写成后已被 I-040 等改动下移，基线位于 97-99 行），追加 b46e5ce 把 I-031 块的锚点改指现行段落 94-96；docs/research/core-goal-and-evaluability.md 第 417 行的「10-final-render.md 第 71 行」随本条压行失准（现为 68 行），该文件在修复白名单外，由主 Agent 按 protocol §4 授权例外纳入白名单，追加 72818e7 订正为 68 行。本轮追加修复未经独立复审，仅过机械门禁；上方 commit 列表补到 72818e7（补上前两次漏列的 77822c1、5edd42d），补列表的本次提交不再入列。
+
+**后续防范**：外部工具借鉴的评估一律设对抗核验，专门去推翻「已有等价物、净增量为零」这类全称判断；判定定稿前不落台账、不起盲评（本次基于首版稿的盲评在产出阶段停止，不作数）。「已有等价物」的锚点要量到执法路径上（失败路径、新放行的合法拼写、规格与工具的取数源），不能只找到同名机制就算对齐。
+
+**同类问题影响**：六条新登记条目共用一个教训：规则本身早已采纳，缺口都在执法没覆盖到的路径；修复任一条时按这个形态复查同族路径。
+
+<a id="I-118"></a>
+## I-118：逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 2「规定输出格式并逐项校验」为量尺复核逐字稿边界，发现 narration.md → narration.json 这条 SSOT 边界对行级写法偏差零校验。合成 Fixture（预先构造的固定输入集）实跑：`script/narration.md` 写 `- [p0-02]第二句。`（`]` 后无空格），`build_narration.py --project <工程>` rc=0、无 FAIL 无 WARN，narration.json 只剩 p0-01 与 p0-03；星号项目符号 `* [p0-02] 第二句。`、大写 id `- [P0-02] 第二句。` 同形；长句折行、续行不带前缀时只丢后半句。四种形态对一组全部合规的对照（三句都在）。按改稿流（[SKILL.md](../../SKILL.md) 速查表「改稿迭代」行：`narration.md` → `build` → `check` → `tts` → `render`），这些写法一路零 FAIL：pre-TTS 各门只读已被筛过的句集，被丢的句不进配音、不出字幕，覆盖门只对分镜写到的端点 id 查存在性。修复时（2026-12-04）在 `f111043` 上复跑四种形态读数不变；存量普查按内容去重为 35 份（全部是主稿，en 0 份），新判据下零新增报错。
+
+**根因**（行号为修复前位置）：`parse_md` 的循环（[build_narration.py:110-156](../../scripts/build_narration.py)）只有幕标题、空行、句行三条分支，没有 else；`LINE_RE`（同文件 64 行）只认列 0 的半角 `- `、全小写 id 与 `]` 后空白，其余非空行直接落空且没有返回通道。硬失败只覆盖 struct_errors 与 mark_errors（同文件 499-514 行），③ 的通过门只看 build 退出码；全仓没有一处把 md 的句行数与 items 数对账，下游对账都是派生物对派生物（[check_script.py:306](../../scripts/check_script.py)）。规格侧 [03-narration.md:30](../../references/03-narration.md) 与 [05-prose-refinement.md:91-92](../../references/05-prose-refinement.md) 只写了空行与 `>` 备注的跳过语义，其余非句行如何处置没有落笔。
+
+**定性**：非阻断改进 · T2（判据增补：build 对未识别的非空行新增硬失败，只收严、不加豁免；收益走统一协议 §5 G2(b) 的变异检出率通道）。
+
+**处理方式**：PR：[#120](https://github.com/ThreeFish-AI/vibe-video/pull/120)（分支 `ThreeFish-AI/rsi-118-narration-near-miss-lines`）。① [scripts/build_narration.py](../../scripts/build_narration.py) 的 `parse_md` 逐行判定由三步增为七步：幕标题、空行断 beat、句行（均现行）之后，ATX 标题与 `>` 备注识别后跳过且不碰 beat，其余非空行记 `struct_error` 硬失败，文案分三类（像句行却不合文法、紧跟句行的无前缀续行、无法识别的非空行；半角与全角方括号都认，首行未识别的行不落续行类），都点名 `文件:行号` 并给修法；`LINE_RE`、`SCENE_RE`、函数签名与三个调用点未动。② [scripts/check_series.py](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE` 改借 `LINE_RE.pattern`，句行文法只留一份。③ 回归测试 9 个函数 21 例加 1 条扫描测试，基线 20 红 2 绿、分支全绿；存量 35 份唯一逐字稿结构错 0、逐文件产出与基线一致。④ 收益按变异检出率证明（预登记后运行）：29 份数据侧样本里应红 17 例，基线检出 2 例（都是 en 的硬对齐门，文案是「缺句 / 多句」且不点名行号），分支 17 例且全部点名行号，应绿 12 例两臂全绿；14 个代码侧变异体在分支上全部检出（其中 3 个是合并前核验提示后追加的）。核验：Verifier G1 至 G4a 全过（第 3 轮，修订后的尖端）；machine_checks 1211 passed / 21 skipped。
+
+**后续防范**：SSOT → 派生物的解析边界，未识别行不得静默落空（[PIPELINE.md:92](../../references/PIPELINE.md) 已把「静默跳过」列为被禁止的问题形态）；行文法只保留一份，第二份文法正则一律借单一事实源的 pattern，并用扫描测试钉住；坑位是两份正则各自演化时没有测试会红，规则 1 的口播扫描、规则 7 的署源回溯会和 build 的读法分叉（本条之前 `check_series.py` 的 `SPOKEN_LINE_RE` 就是一份手抄副本）。解析边界上的每一行只有两种结局，识别后跳过（并写明是哪几类行）或报错点名行号；给解析器放行一类新的行形态时，同步改跳过清单并补负例，坑位是新跳过的那一类行没有用例钉上界时，多放行几级也不会有测试变红（本条合并时五、六级标题的跳过即无用例钉住）。
+
+**同类问题影响**：句行文法的第二份副本（[check_series.py:182](../../scripts/check_series.py) 的 `SPOKEN_LINE_RE`）已随本条改为借 `LINE_RE.pattern`，[storyboard.py:3-7](../../scripts/storyboard.py) 为分镜行立下的「不得写第二行文法」纪律在这里落实；分镜行解析对句区间失配的行仍直接跳过（[storyboard.py:40-42](../../scripts/storyboard.py)），不同文件不同文法，未并入本条，另行登记。规格正文（03:30、05:91、PIPELINE.md:95）对「其余非空行如何处置」仍无文字，由报错文案兜底，一句话同步另行登记。en 译稿含近失行时 zh 构建打 WARN 且 chapters.json 暂不带 i18n，与 `collect_scene_i18n` 的既有契约一致。游离行的文案类别取决于位置：紧跟句行的报续行类，其余（含首行）报未识别类。
+
+补充（合并前，2026-12-05）：合并前上下文审阅结论「可合并」，八镜头全查，无必须修项；审阅方追加 commit `81fdbdd`（台账「后续防范」两条新规约句各补一处坑位、「处理方式」段末补句号，只动本台账文件），追加后的尖端上 machine_checks 1211 passed / 21 skipped。留痕未修的提示：CHANGELOG 条目未带 en 译稿近失时 zh 构建的行为（主 Agent 已在本提交补上）；报错文案里的「顶格」与「其余非空行报错」在规格正文查不到，规格补句另行登记；图示源里指向 `build_narration.py` 的一处行号锚点是基线既有漂移，本条不动。
+<a id="I-119"></a>
+## I-119：check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 机制五「切片与速度」的规则（读长按真实窗口与速度反推）复核 rate 预演门，发现它对覆盖门认可的求和扩窗拼写 `dur('a') + dur('b')` 只取首段句长当窗长。合成 Fixture 实跑（照 [test_check_archify.py](../../tests/test_check_archify.py) 的 `build()` 铺最小工程，补 `tests/fixtures/manifest.json` 与 `timing.json`；p0-01 为 103 帧、p0-02 为 98 帧，求和窗 6.700 秒）：章 storySec 3.0、不写 fit，门报「变速铺满 1 · 冻结补足 0」，按求和窗算倍率是 0.45，低于下限 0.7，按 fit 三档规格组件会走 hold，门的冻结清单却不列这条；章 storySec 6.7、显式 `fit: 'stretch'`，门 FAIL「playbackRate 1.95 越界 [0.7, 1.35]；该句需落在 5.0–9.6s」，按求和窗算倍率是 1.00、在带内。单句窗对照两例与手算一致。修复时（2026-12-05）在 `f111043` 上复跑四例读数不变；存量普查：内容仓被跟踪的 30 个集目录、501 条 cue 里只有 1 集 2 条用求和拼写（都不写 fit），全集显式 `stretch` 为 0，修后没有集由通过变 FAIL。
+
+**根因**（行号为修复前位置）：[I-023](#I-023) 放行求和拼写时只改了覆盖门的文案与首段对账：`CUE_DUR_RE` 只捕获 `durationInFrames:` 后的第一段（[check_archify_coverage.py:76](../../scripts/check_archify_coverage.py)），`extract_cues` 只返回锚句 id；兄弟门 check_archify 的 rate 预演以锚句时长为窗（[check_archify.py:184](../../scripts/check_archify.py)），FAIL 建议文案（同文件 191 行）与 `--stills` 的 K4 退场帧（同文件 72 行）是同根因的另两处消费者。I-023 登记的已知留白只覆盖第二段句 id 的存在性与重叠审计，rate 维度未登记；rate 预演分支在仓内没有直接测试。
+
+**定性**：非阻断改进 · T2（判据增补：门误报与漏报，不影响成片；修后只收严，不加豁免；收益走统一协议 §5 G2(b) 的变异检出率通道）。
+
+**处理方式**：PR：[#122](https://github.com/ThreeFish-AI/vibe-video/pull/122)（分支 `ThreeFish-AI/rsi-119-archify-rate-sum-window`）。① [check_archify_coverage.py](../../scripts/check_archify_coverage.py) 的 `Cue` 元组末位加窗内全部 dur 段句 id，`CUE_DUR_RE` 加续段捕获组（只认 ` + dur('句id')`，首段语义不变），新增 `cue_window_frames` 供两道门共用，14 处位置解包同步；覆盖门的全部断言与输出不变。② [check_archify.py](../../scripts/check_archify.py) 的 rate 预演、越界建议文案、冻结与裁切清单、`--stills` 的 K4 退场帧按各段之和取窗；求和窗有段不在 audio manifest 时 rate 预演报 FAIL 点名、`--stills` 打 WARN 并跳过；单句窗与带常数偏移写法的输出逐字节不变。③ 回归测试 17 例：PR 前的 15 例基线 9 红、分支全绿；上下文审阅补 2 例（PR #122），钉住裁切清单行的窗秒数与三段窗缺中间段时的段序号点名，两支探针变异体由存活变检出。④ 收益按变异检出率证明（预登记后运行）：11 份数据侧样本里应红 4 例，基线检出 3 例、分支 4 例，应绿 7 例基线误拦 1 例、分支全绿；12 个代码侧变异体在分支上全部检出、与预登记逐名相符。核验：Verifier G1 至 G4a 全过（第 1 轮）；machine_checks 1204 passed / 21 skipped，上下文审阅补测后分支上 1206 passed。
+
+**后续防范**：放行一种新的合法拼写时，逐个核对消费同一数据的兄弟门与派生输出，不只在放行的那道门里自洽。同一份数据的多个消费者经同一个取数函数拿值（本条的 `cue_window_frames`），缺数据时点名而不回落到近似值。
+
+**同类问题影响**：`check_archify.py` 的 `--stills` 边界帧建议已随本条按整窗取帧。仍未修、另行登记：带常数减法的窗（`dur('句') - 常数`，存量 9 条）仍按完整首段句窗算倍率；组件一个变体对末 cue 补 tailFrames 后重选 fit，rate 预演不知道这个窗；I-023 的留白（求和窗第二段及以后的句 id 不在覆盖门的存在性与重叠审计内）；[09-render-qa.md](../../references/09-render-qa.md) 第 86 行「playbackRate = 章时长 ÷ 锚句时长」对求和窗失真。与 [I-061](#I-061) 不重叠，分开处理。
+
+<a id="I-120"></a>
+## I-120：edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 3「返回空结果不写缓存」与规律 4「中断留下的半个文件会被当成品」复核缓存提交协议，发现默认引擎 edge 的失败路径缺一道守卫。合成 Fixture 实跑（`edge_tts` 换成假模块，全程无网络；音频用 soundfile 现生成 4 秒正弦波）：首次合成成功落 7056 字节与 `.sha`；同参数 `force=True` 重写、假模块写入前一半（3528 字节）后抛错、重试耗尽，`synth_edge` 抛 RuntimeError，mp3 为 3528 字节，`.sha` 不变；随后不带 force 重跑，`synth_edge` 正常返回且没有调用合成。重写任务在写入中途被取消同形。两个场景。修复时又确认了一种更宽的触发面：并发配音里只要一句重试耗尽抛错，`asyncio.gather` 收尾时取消所有在写的兄弟句，`CONCURRENCY_EDGE=6` 内多句可能同时留下半截文件，各自的 `.sha` 都匹配。
+
+**根因**：修复前的 `synth_edge` 把 edge-tts 的流式输出直写终名 mp3（修复前 [tts.py:391](../../scripts/tts.py)），只在写完后拦 0 字节（同文件 392-393 行），重写前不删旧 `.sha`，重试耗尽直接抛错不清残留（399-400 行）；缓存命中判据只看 mp3 非空与 `.sha` 等于摘要（修复前 375-381 行，修复后在 373-379 行），`.sha` 只证明「这一句用这组参数合成过」，不证明文件完整。机制 SSOT vibe-tts 的 `synth_text` 早有守卫（先写 `.part`、成功后 `replace`、失败 `unlink`，文件头点名「save() 失败残留半文件」），但合成本体在本仓仍是内联的一份，没有委托它。
+
+**定性**：非阻断改进 · T1（登记时记 T2，修复时改判：缺陷在 origin/main 可复现、修后消失，回归测试基线全红、分支全绿，入口文件净增 0 行；统一协议分级表的 T1 范围列只写了文档面四类，运行时代码缺陷按类推适用，本仓先例 I-083、I-091 同样记 T1；规约文本只动排障表一格，盲评回放对这个 diff 没有区分面）。
+
+**处理方式**：PR：[#106](https://github.com/ThreeFish-AI/vibe-video/pull/106)（分支 `ThreeFish-AI/rsi-120-edge-synth-atomic-write`）。① [scripts/tts.py](../../scripts/tts.py) 的 `synth_edge` 把内联重试循环换成委托 vibe-tts 的 `synth_text`（先写 `.part`、成功才 `replace` 成终名、失败 `unlink`），失败包回带句 id 的 RuntimeError；函数签名、命中判据、digest 取值、`durationSec` 与 manifest 行不变。② 新增 [tests/test_tts_edge_atomic.py](../../tests/test_tts_edge_atomic.py)：假 `edge_tts` 模块钉四种形态（force 重写中断、中断后重跑、写入中途被取消、一句失败不拖倒在写的兄弟句），共 5 例，origin/main 上全红、修后全绿。③ [test_vibe_tts_delegation.py](../../tests/test_vibe_tts_delegation.py) 的 `MOVED_CALLABLES` 增 `synth_text`。④ [VOICE-CLONING.md](../../references/VOICE-CLONING.md) 排障表「edge 模式失败」一格按实际行为订正。核验：G1 至 G4a 由 Verifier 第三轮在合并尖端 efe77cf 上独立核验通过（基线 faf71ce：缺陷在基线复现、分支消失，回归测试基线 5 例全红、分支全绿，machine_checks 1133 passed / 21 skipped，反刷分与隐私扫描无命中）；分级由 T2 改判 T1，Steward 与 Verifier 独立判定一致。
+
+**后续防范**：「先写临时文件、成功才落终名」是缓存提交类写路径的默认形态，新写路径一律复用既有机制原语，不内联第二份。
+
+**同类问题影响**：indextts 逐句与 story 块两条路径用 `write_bytes` 整段写入（[tts.py:516-522](../../scripts/tts.py)、[785-789](../../scripts/tts.py)），没有流式中途残留的形态；[I-054](#I-054) 的「产物完整性预检」是成片侧的同族项，各自跟踪。委托后的行为差异：报错文案带「edge 合成失败（已重试 4 次）」与 403 提示，重试耗尽前的总等待从 15 秒变成 9 秒，空文本直接拒绝，纯缓存命中的重跑不再导入 edge_tts，写 `.sha` 失败直接抛 OSError；全仓没有解析这些文案的消费者。修复前已经落在终名上的半截文件不会被自动识别，对相应集 `--force` 重录一次才清掉。vibe-tts 侧两项另记在该仓：`synth_text` 被取消时不清 `.part` 中转文件（隐藏点文件，无消费者，下次成功合成同句时被清掉）；`synth_text` 在该仓没有直接测试，本仓这组回归测试目前是这条原子落盘承诺唯一的执法。
+
+<a id="I-121"></a>
+## I-121：分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 1「先量真实长度」复核分幕复检，发现规格步骤 1 与它的机械化实现取数源不一致。合成 Fixture 实跑（`tests/fixtures` 的 storyboard.md、narration.json 与 timing.json；四句 mp3 均为 6.0 秒，冒充克隆声；manifest.json 仍是上一版 3.10、2.05、4.77、1.02）：`qa_frames.py --stills-plan` 打印「实测 4/4 句」，两镜帧号 69 与 295；manifest 与 mp3 一致（均 6.0 秒）时帧号为 113 与 520。manifest 缺失而 mp3 已落盘时打印「实测 0/4 句」，帧号 44 与 175。修复时（2026-12-05）在 `f111043` 上复跑三组读数不变；本机两处音频目录的 mp3 与 manifest 新旧一致，没有在跑或半成品的集，修后读数不变。
+
+**根因**（行号为修复前位置）：[09-render-qa.md:151](../../references/09-render-qa.md) 的步骤 1 写的是「已合成句用 mutagen 读实测时长，未合成句外推」，并称「步骤 1–3 已机械化」（同文件 159 行）；机械化工具的实测口径却只读 `manifest.json`（[qa_frames.py:130-133](../../scripts/qa_frames.py)），而 `tts.py` 只在整集收尾写一次 manifest（[tts.py:1717-1720](../../scripts/tts.py)），mp3 是逐句覆盖的。克隆长跑中途 manifest 要么是上一版、要么不存在，「实测 N/N 句」的声明因此不成立。
+
+**定性**：错误修正 · T1（规格写「已合成句用 mutagen 读实测时长」「步骤 1–3 已机械化」，工具实际只读收尾才写的 manifest，属文档承诺与实际行为相反；登记时记 T2，修复时改判，本仓脚本级 T1 先例见 I-120、I-083、I-091）。
+
+**处理方式**：PR：[#121](https://github.com/ThreeFish-AI/vibe-video/pull/121)（分支 `ThreeFish-AI/rsi-121-stills-mp3-duration`）。① [scripts/qa_frames.py](../../scripts/qa_frames.py) 的 `--stills-plan` 实测口径改读逐句 mp3（mutagen 在函数内惰性导入，缺则点名退出），mp3 缺失或读不出时长的句回落 manifest 的同句时长，再缺才外推；表头写明来源并点名回落句与外推句；`manifest.json` 缺失时提示 `remotion still` 会拒渲，mp3 与 manifest 不一致时提示渲染侧仍按 manifest 排轴、帧号按盘上音频实测（mp3 缺失的句仍是估计值）。② [09-render-qa.md](../../references/09-render-qa.md) 分幕复检一节三处按事实订正：取数源、命令行补 `--with mutagen`、依赖与可执行性的表述及限制说明。③ 回归测试 10 条（9 条用 soundfile 现场编码的真 MP3 字节，1 条钉「只有 manifest 时不依赖 mutagen」），其中 9 条基线红、分支全绿；黄金输出 `test_stills_plan_golden_output` 一个字节不变；变异矩阵 17 条，应红 14 全红、应绿 3 全绿。核验：Verifier G1 至 G4a 全过（第 2 轮，修订后的尖端）；machine_checks 1199 passed / 21 skipped
+
+**后续防范**：规格声称「已机械化」的步骤，实现须与规格步骤取同一个数据源；改规格时点名机械化工具。工具的自述（依赖、可执行条件）随实现同步改，排期器这类只打印计划的工具也要在输出里说明渲染侧的前提。
+
+**同类问题影响**：渲染侧（`Root.tsx` 的 `calculateMetadata`，见 [Root.tsx:22-34](../../assets/video-skeleton/video/src/Root.tsx)，与 `check_archify.py` 的 `emit_stills`）仍只认 manifest，`remotion still` 的画面位置只取决于盘上 manifest，manifest 是上一版时按真实时长算出的帧号落在旧时间轴之外、缺失时拒渲，本条不动，另行登记（候选方向要么让 tts 逐句落 manifest，要么给排期器加混合 manifest 的显式写出开关，都要回答外推值进了 manifest 会不会被预算门当成实测）。半截 mp3 识别不了（VBR 截断后仍报全长、CBR 按剩余字节报短）；三位小数取整无刀锋用例。
+
+<a id="I-122"></a>
+## I-122：pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 5「失败要早、要具体」复核入口预检，发现 `tts` 的前置门会拦住它本该放行的再生路径。合成 Fixture 实跑（`tests/fixtures` 的 narration.md 与 manifest.json，同为四句，加 timing.json；`run` 被替换，`check_script.py` 真跑，`tts.py` 只记录不执行）：对照（稿与 manifest 同为四句）pre-TTS 门通过，下达 `tts.py` 命令；改稿在末尾新增一句并重跑 build 后，pre-TTS 门报「FAIL manifest 与 narration.json 的句 id 集不一致——改稿后未重跑 tts」，`cmd_tts` rc=1，没有下达 `tts.py` 命令；编排层提示「pre-TTS 前置门未过——预算超窗/读法陷阱/非法标注任一命中都会在此拦截…修复 narration.md 后重跑 build，或确认无误后加 --skip-pre-tts」。加 `--skip-pre-tts` 后下达 `tts.py` 命令。修复时（2026-12-04）又确认两点：只改措辞（句 id 集不变）同形，门拿旧音频的时长报「实测时长超预算」，而把句子改短正是改稿最常见的原因；zh 与 en 同一调用点，两路同锁。门级六个变体里，增句、删句、只改措辞三种过期状态在窄窗下全部 rc=1。
+
+**根因**（行号为修复前位置）：句 id 集一致是「合成之后」才该成立的事实，`check_budget` 把它带进了 pre-TTS 门集（[check_script.py:265-267](../../scripts/check_script.py) 的校验，经同文件 1204 行进入 `_collect_gates_pre_tts`）；`cmd_tts` 先跑这道门、非零即返回（[pipeline.py:673-693](../../scripts/pipeline.py)），而重跑 `tts` 正是让两者重新一致的动作。编排层失败文案是手抄的成因清单（同文件 690-691 行），漏了这一条，处方「修复 narration.md 后重跑 build」对这种失败无效；`--skip-pre-tts` 能绕过，但会把预算、读法陷阱、标注合法性一并跳过。规格写的再生路径是「build → tts → render」（[PIPELINE.md:214](../../references/PIPELINE.md)），没有提这道门。更深一层：`check_budget` 为全量 `check` 而写，pre-TTS 门集整体复用了它，实测窗与句 id 集校验随之进入合成前，这个组合从未被单独设计；拿待刷新的旧产物执法，等于用产物拦住刷新它的那一步。
+
+**定性**：非阻断改进 · T3（门禁放宽：pre-TTS 位新增点名跳过分支，命中统一协议 G3(b) 的「新增豁免出口」与「收窄判据辖域」；仅 Draft PR，人工合并、单独确认。登记时记 T2，修复时改判，本仓先例 I-073 同型）。
+
+**处理方式**：PR [#117](https://github.com/ThreeFish-AI/vibe-video/pull/117)（分支 `ThreeFish-AI/rsi-122-pretts-manifest-drift`，squash 合并，合并前的分支提交清单见合并提交正文）。① [scripts/check_script.py](../../scripts/check_script.py) 新增纯函数 `manifest_drift`（比较键取送合成文本，分「现稿新增、manifest 多出、改写」三张表）；`check_budget` 增 keyword-only 形参 `pre_tts`，只在 `--pre-tts` 位且 drift 非空时点名跳过实测口径并返回，估算口径照常执法。② [scripts/pipeline.py](../../scripts/pipeline.py) 的 `cmd_tts` 门调用改走 `run_capture`，失败文案逐条列出门的实际失败项，解析不出 JSON 时回落到「未产出失败项清单」；`--skip-pre-tts` 的 help 括注改为指向 `check_script.py --pre-tts`。③ 回归测试 21 条（`tests/test_check_script.py` 13 条、`tests/test_stages.py` 8 条），基线上 13 条必红、8 条对照两侧恒绿，Steward 七个与 Verifier r1 自设六个共 13 个变异体全部被咬住；既有三处 all 链用例与 `tests/test_tts_stale_guard.py` 的 Fixture 补 `run_capture` 桩，断言不动。④ 合并前按用户确认加固：过期面的比较只在 pre-TTS 位计算，全量 `check` 不调用 `manifest_drift`，对缺 `text` 字段的 manifest 行照常执法（此前会由通过变成报 KeyError）；合成前检查遇到这种 manifest 报错退出，方向是收严。⑤ 入口路由 `SKILL.md:25` 没有换序（量具 `evals/evals.json` id=2 的断言钉住旧顺序，改路由须做 evals 新旧对拍），另立条目；全量 `check` 一字不改。溯源：被推翻的唯一明文决定是 `94f948e`（PR #29，台账 I-034）的「句 id 集一致性照常执法」，其理由以稿没改为前提，覆盖不到改稿漂移；没有任何记录支持这道门应拦下改稿后的 tts 重跑。核验：Verifier r1 PASS（G1 至 G4a；G2 附「上下文依赖」，PR 正文已补入压缩版候选比选）；盲评 b1 三席 content 均在 S1、S2、S4 胜 0 负，structure 0 负，护栏 S5 通过；Verifier 第 2 轮（只核加固提交）PASS；上下文审阅两轮均「可合并」；I-120（PR #106）合并后合入 main，合并尖端 machine_checks 1189 passed / 21 skipped；用户 2026-12-04 当轮逐条确认合并。
+
+**后续防范**：前置门的每一项校验都要回答「它失败时，规定的下一步是什么」；失败文案从门的输出派生，不手抄。为一个模式位整体复用另一模式位的检查函数时，逐项回答同一个问题；坑位是被复用的函数会带着为原模式位写的校验过来，合成后才成立的不变式就此进了合成前（本条即此形态）。
+
+**同类问题影响**：`all` 一键链改稿后仍止于 `check`，那条 FAIL 的处方是准的，先跑一次 `tts` 再重跑 `all` 即走通；`tts_resume.py` 与薄包装直调 `tts.py` 不经这道门，属导入边界设计。入口路由 `SKILL.md:25` 仍写 `build → check → tts`，增删句后照它先吃到一条全量 `check` 的 FAIL，照提示重跑 `tts` 即通；换序须同步量具断言，另立条目。en 路径与 zh 同一调用点，同锁同修。全量位的句 id 集校验、新增的 `manifest_drift` 与 en 渲染前的句 id 预检三处同义比较各管一段（合成前内容级、合成后句集级、渲染前句集级），本条不合并。内容仓 negentropy 台账 I-226、I-217 的「改稿重配走分集薄包装而非编排入口」在本修法合并后前提不再成立，待内容仓回写。只改措辞的过期 manifest 在全量 `check` 预算窗内静默放行，按用户裁决不立项。
+
+<a id="I-123"></a>
+## I-123：信源台账 sync 对 HTTP 空体照常登记并打 ✅：之后同 URL 被幂等跳过，不再重抓
+
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 底层规律 3「返回空结果不写缓存」复核信源台账，发现它的幂等跳过没有空体守卫。合成 Fixture 实跑（一章系列地图展开 readme、code、site 三条；`http_get` 被替换为恒返回空字节，全程无网络）：第一次 `cmd_sync` 三条都打印「✅ … 已登记 · 0 bytes / 0 lines」，汇总「新登记 3 / 3」，rc=0，台账三条 bytes=0；第二次 `cmd_sync` 零次抓取，三条都是「⏭️ 已登记且 URL 一致，跳过（幂等）」，汇总「无待登记条目（台账已齐）」，rc=0。修复时（2026-12-05）在 `f111043` 上复跑读数不变，另补一组：`audit` 对这三条 0 bytes 条目报「期望 3 在册 3 · FAIL 0」，rc=0。
+
+**根因**（行号为修复前位置）：`cmd_sync` 与 `cmd_fetch` 把「HTTP 请求成功」当成「取到了内容」，抓取成功即无条件登记，不看字节数（[source_ledger.py:314-330](../../scripts/source_ledger.py)、同文件 128-149 行）；幂等判据只看 URL 相同（同文件 295-297 行），空条目于是被永久跳过。
+
+**定性**：非阻断改进 · T1 错误修正（台账原记 T2，修复时按 I-120、I-121 的先例改判：机器门假绿，修后缺陷消失、回归测试钉住，入口文件 `SKILL.md` 净增 0 行；判据只收严）。
+
+**处理方式**：PR：[#123](https://github.com/ThreeFish-AI/vibe-video/pull/123)（分支 `ThreeFish-AI/rsi-123-ledger-empty-body`）。① [source_ledger.py](../../scripts/source_ledger.py) 新增 `empty_body_reason(kind, raw)` 作空体判据的唯一出处：raw 零字节或只含空白，两类信源同判；`site` 类归一后正文为空同样算空；`repo` 类 raw 有内容就照常登记。`fetch` 与 `sync` 在写台账前调用，空体打 ❌ 点名、不登记、计 FAIL（rc=1），已有同名条目保持原值。② `sync` 的幂等跳过加一个前提：既有条目是 0 bytes 的照常重抓。③ `audit` 的断言 a 把 0 bytes 条目判为不算在册并计 FAIL；`verify` 只对台账 0 bytes 且重抓仍空的条目点名，比对路径不动。④ 回归测试 14 例：12 例基线红、分支绿，2 例对照守卫两臂都绿。⑤ 存量：本机 27 份内容互不相同的台账共 282 条，空体 0 条，修后存量输出不变。核验：Verifier G1 至 G4a 全过（第 1 轮）；machine_checks 1203 passed / 21 skipped。
+
+**后续防范**：把外部取回的结果登记为「已拿到」之前先验非空；幂等跳过的前提是上一次真的取到了内容。判据放登记处、只留一份纯函数，传输层与指纹比对路径不混入业务判断。
+
+**同类问题影响**：`cmd_fetch` 已随本条同修。仍未修、另行登记：保留了几句样板文字的 HTTP 200 空壳页（归一后正文不为空，本条判据放行）；台账条目非空而重抓变空时 `verify` 走原比对、文案文不对题；`audit` 的 0 bytes 检查只覆盖该集的派生条目；`cmd_verify` 返回 FAIL 计数而不是 1；对端读完请求即断开时 `ConnectionResetError` 接不住，表现为 traceback。规格正文（01 的多章批量取证、PIPELINE 的脚本介绍）没有提空体拒收，与新行为不冲突，暂不补。
+
+<a id="I-126"></a>
+## I-126：tts 入口拦下过期的 narration.json，status 与 tts 共用同一 mtime 判据
+
+**表因**：（2026-12-02，一次 story 档重配的运行时证据，已脱敏）改了配音台本的 `[take]` 之后直接重跑 `pipeline.py tts`，读到的是旧的 `narration.json`，全部块按旧 take 从 tts-store 恢复，`--plan` 还报零待合成；同一工程 `status` 的 ③ 行早就报「输入已更新」。[07-tts-voice.md](../../references/07-tts-voice.md) 重配流程第 6 步写「`--plan` 应只显示该块待合成」，与实际行为相反。
+
+**根因**：`status` 的 mtime 判据出自根提交 f418950。3b1607a（PR #17）把 `narration.cues.toml` 计入 status ③ 行的输入，对应测试的 docstring 写明「否则 tts 拿旧 cue 合成」，但修复只落在 status，`cmd_tts` 从未比对输入的 mtime；[tts.py](../../scripts/tts.py) 只判 `narration.json` 是否存在。
+
+**定性**：规约自相矛盾类运行时证据 · T1（文档承诺与实际行为相反的修正，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#95](https://github.com/ThreeFish-AI/vibe-video/pull/95)（分支 `ThreeFish-AI/rsi-126-tts-stale-narration-guard`，分支 commit 依次 46317c3 → 946c48f；本条以 merge commit 合并、未 squash，上述 SHA 在 main 历史可达）。[pipeline.py](../../scripts/pipeline.py) 把 mtime 判据抽成 `stale_inputs` 与 `narration_inputs` 两个函数，status 的 ③ 行与 tts 入口共用；`cmd_tts` 在 pre-TTS 前置门之前加护栏，逐字稿或台本比 `narration.json` 新即退出码 1、点名输入、提示先 `build`，`--plan` 同拦（它是只读预演，不替用户写派生物）。[test_tts_stale_guard.py](../../tests/test_tts_stale_guard.py) 新增 8 条回归测试，其中 5 条在基线必败。[07-tts-voice.md](../../references/07-tts-voice.md) 第 6 步追加从句。
+
+**后续防范**：status 能判出的失鲜，消费同一派生物的入口要有同样的判据；给派生物加消费入口时要回答「输入比它新时怎么办」。加硬拦之前先在合成仓实测新 clone 与新 worktree 的检出顺序，把会被拦一次的情形写进文档。
+
+**同类问题影响**：已知代价：`narration.json` 入库的集在新 clone 或新 worktree 后，首次 `tts`（含 `--plan`）会被拦一次，需要先 `build`（本地秒级）；`git pull` 同时带回逐字稿与 narration.json 的改动时同样触发一次。narration.md 比 narration.json 晚多少随运行变化：PR 正文记 1.3 至 3.1 毫秒，Verifier 复测 0.25 至 0.53 毫秒，上下文审阅复测 `git clone` 5.4 至 6.5 毫秒、`git worktree add` 0.43 毫秒、`git pull` 1.72 毫秒，均为正。`pipeline.py` 里其余读 `narration.json` 的位置是 `status` 与 `deliver`；直调工程内薄包装 `scripts/tts.py` 与 `tts_resume.py` 不经本入口。这些入口的护栏另议。[references/stages.toml](../../references/stages.toml) 的 ⑦ 门列没有登记这道入口自检，既有的 pre-TTS 前置门同样未登记，口径待维护者定。[I-122](#I-122)（排队）同样落在 tts 入口的前置门，问题不同（句 id 集校验拦住改稿后的重跑），两条互不覆盖。
+
+<a id="I-127"></a>
+## I-127：story 块切分完整性验收与串句块的处置成文
+
+**表因**：（2026-12-02，一次 story 档重配的运行时证据，已脱敏）某条 take 的句尾停顿偏短，块切分把切点落在句中逗号上：切出句数仍等于句数（过了 [tts.py:738-749](../../scripts/tts.py) 的唯一检查），但下一句的开头被并进上一句 mp3、下一句缺首；`--plan` 只对账摘要、`blockSplit` 只标 fallback，都不报。
+
+**根因**：§4.5 的兜底条由 3b1607a（PR #17）引入，只覆盖切分失败；§5.4 的无偏 ASR 纪律由 38ed4908（ISSUE-192）引入，只覆盖句尾英文词。「切分成功但句界落错」没有验收门，也没有处置指引。
+
+**定性**：非阻断改进 · T2（规格增补）。
+
+**处理方式**：PR [#100](https://github.com/ThreeFish-AI/vibe-video/pull/100)（分支 `ThreeFish-AI/rsi-127-story-block-split-acceptance`，分支 commit 依次 7d4e1ee → 57f4bb4 → ad7a237 → a1594a4 → 8f49d29 → e51c172 → 6babe08 → 7ed1913；本条以 merge commit 合并、未 squash，上述 SHA 在 main 历史可达）。[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md) 新增「切分完整性验收」（条件、无偏 ASR 做法、繁转简与无调拼音的坑位）与「串句块的处置」（先换 take；反复切错改作单句块，写法、坑位与代价）两条；§5.4 末尾与 [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程第 6 步各一行指针。切点选择算法（vibe-tts 仓 `plan_block_cuts`）不在辖域，另议。
+
+**后续防范**：机器门只校验数量（切出句数 = 句数）时，规格要回答「数量对但内容错」的形态怎么验；给一条验收协议扩面时，检查它漏掉的兄弟缺陷形态。
+
+**同类问题影响**：逐句兜底路径没有句界、不受影响；edge 逐句合成没有块切分、不受影响。收益证明（盲评回放）已补跑完成，G2 记 ✅ 并带披露，披露项见 PR 正文核验回执。
+
+<a id="I-128"></a>
+## I-128：定锚补「句首」与「句长」的取值来源
+
+**表因**：（2026-12-02，词级落点制片的运行时证据，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚」（I-101，PR #88）写明句首取人声起点、句长取人声时长，但没写这两个量从哪里取；TTS manifest 只有 `durationSec`（整段 mp3 时长，含首尾静音）。按片段起点加比例乘片段全长估关键词时刻会偏，记首静音 L、人声 V、尾静音 T、关键词前字数占比 p，估计减真值 = p·T − (1−p)·L：取研究文档 §4.1 的中位数（L=0.30s、T=0.21s；V 在差式里约掉，不影响结果），p=0 时偏早 9 帧，p=0.8 时偏晚 3.2 帧。
+
+**根因**：I-101 只补了口径与字数比例法，把取值来源记为缺口（台账「同类问题影响」）；骨架里没有取发声区间的设施。
+
+**定性**：非阻断改进 · T2（规格增补；量取工具进骨架属新增可执行代码并触碰 frozen skeleton，留作后续条目）。
+
+**处理方式**：PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)（分支 `ThreeFish-AI/rsi-128-voiced-span-landing-source`，分支 commit 依次 5079085 → f82c4eb → 6f976ee → b33b708，其后的审阅追加 commit 见 PR 页回执；本条以 merge commit 合并、未 squash，上述 SHA 在 main 历史可达）。§5.1「定锚」后新增两条：「定锚取值」（逐句 mp3 上句级 silencedetect、只取贴首尾的两段静音、量不出按 mp3 端点取、噪声句以抽帧加听感核对）与「定锚取值的存放与重测」（数落本集 `video/src/design/` 数据文件，不写回 manifest、不进骨架；换 mp3 或音频后处理之后必须重测）；[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针。阈值数值不写进手册（ISSUE-179：方法论入册、实测数字不入册），沿用 SERIES-INTRO「三阈值一致口径」。
+
+**后续防范**：给判据补口径时（I-101 形态），同批检查口径依赖的量有没有取值来源；「方法入册、数字不入册」同样适用于量取方法引用的阈值。
+
+**同类问题影响**：06 第 87 行与 SERIES-INTRO 词级锚的读者同样受益；06 不必改（已链接 §5.1）。盲评已补跑，G2 记 ✅（带披露），回执与披露项见 PR #101 的核验回执表，披露项交人工 merge 裁决。
+
+<a id="I-129"></a>
+## I-129：需登录的信源降级路径成文，verify FAIL 0 的覆盖面写明
+
+**表因**：（2026-12-02，取证阶段的运行时证据，已脱敏）[source_ledger.py](../../scripts/source_ledger.py) 的 `http_get` 只带 User-Agent（匿名通道，f418950 原设计边界）：信源要登录才能读时 `fetch` 得到 404/403、退出码 1，条目进不了 `research/sources.toml`，`verify` 也复核不到；对空清单跑 `verify` 照样报「受检 0 · FAIL 0」，验收空转。规格只有匿名 raw URL 的例子，没有降级路径。
+
+**根因**：匿名通道是模块文档写明的设计对象边界，不是疏漏；缺的是「需登录信源怎么办」的成文路径。
+
+**定性**：宿主能力不符且无降级路径 · T2（只改文档；给脚本加认证通道属功能改动（I-030 否决过给 `source_ledger` 扩 kind，取向相近），留作后续条目）。
+
+**处理方式**：PR [#102](https://github.com/ThreeFish-AI/vibe-video/pull/102)（分支 `ThreeFish-AI/rsi-129-source-ledger-private-fetch`，分支 commit 依次 1eff7c0 → 8f328d6 → fb6599b → 33f2260；本条以 merge commit 合并、未 squash，上述 SHA 在 main 历史可达）。[01-source-extraction.md](../../references/01-source-extraction.md) 新增「需登录的信源」小节：`gh api` 以 commit sha 取固定提交字节或取 Issue、PR 的 JSON，快照落 `research/login-sources/`，出处（URL、固定引用或取数日期、sha256）登记在 `source-notes.md` 头部；交付前重取比对，文件类漂移改钉 commit sha，Issue 与 PR 按活信源回笔记核对结论；令牌只在 gh 登录态、快照默认不随交付外发；「七、验收」首行追加覆盖面从句（verify FAIL 0 只覆盖清单内条目）。
+
+**后续防范**：一条「FAIL 0 即通过」的验收，要写明它的清单辖域；工具能力边界（只支持匿名）在规格里要有对应的降级路径。
+
+**同类问题影响**：C 型冻结快照与多章批量取证的 verify 语义不受影响；顺带发现 01「多章批量取证」第 3 条「台账已登记 raw_sha256 全指纹」与脚本只存前 16 位不符，本条未处理，待另立条目。收益证明（盲评）已补跑，结论与披露项见 PR 正文核验回执。
+
+<a id="I-130"></a>
+## I-130：deliver 归档带出 captions 字幕三件套
+
+**表因**：（2026-12-03，一次交付的运行时证据，已脱敏）工程 out/ 同时有 final.mp4 与 captions.srt/.vtt 时跑 deliver，归档目录只出现 mp4；既有归档目录的历史版本均为 mp4+srt+vtt 三件套并存（同名不同扩展名），本次交付须按同名手工拷入两份字幕才对齐前例。
+
+**根因**：[deliver.py](../../scripts/deliver.py) 自引入（ffa6bd2，PR #5）只实现了 mp4 单文件归档——`git log -S captions -- scripts/deliver.py` 全史零命中，captions.py 产出的 `out/captions[.en].srt/.vtt`（B 站/YouTube 上传件）从未进归档契约；双语化（I-004，PR #13）补齐字幕双语形态时同样只落在 captions 侧，deliver 的交付件清单没有随之扩面。
+
+**定性**：模板缺位——deliver 归档契约缺字幕面 · T1（错误修正，SKILL.md 零改动）。
+
+**处理方式**：PR [#103](https://github.com/ThreeFish-AI/vibe-video/pull/103)（分支 `ThreeFish-AI/rsi-130-deliver-captions-archive`）。[deliver.py](../../scripts/deliver.py) 在成片落位后按同一版本号同名带出字幕（`<集标题> vN[.en].srt/.vtt`）：源路径派生自 langs.captions（`out/captions[.en].srt/.vtt` 命名 SSOT，不造第二套实现）、原子落位抽成 `atomic_copy` 与成片同机制；字幕缺失打印带修复路径的提示不阻塞成片交付；升号后的字幕目的地占名拒绝覆写（dry-run 即拦，与成片守卫同一原则）；同字节跳过分支补带缺失字幕（首投时字幕尚未产出、后补 captions 的集重投即补齐、成片不升号），已在档视为同版本快照不重写——字幕更新随成片下一版本进档。[tests/test_deliver_captions.py](../../tests/test_deliver_captions.py) 新增 14 条回归测试。
+
+**后续防范**：给「交付/导出」类机制位扩交付物清单时，检查全部上游生产者（此处 captions.py）的产物是否都有承接；新增生产者时反向检查消费者清单，两侧都核对才不再漏。
+
+**同类问题影响**：整集音轨归档（backlog 同主题候选「deliver vN_audio + audio-restore」）是相邻缺面，机制位不同（音轨目录 vs 外挂字幕文件），本条修复不覆盖也不冲突；[PIPELINE.md 交付归档节](../../references/PIPELINE.md)与 [10-final-render.md 交付件清单](../../references/10-final-render.md)的 deliver 形态描述仍写 mp4 单件，references/PIPELINE.md（4 处）与 10-final-render.md（3 处）的交付形态描述已随本分支同步（授权例外 commit f713f1b）
+
+<a id="I-133"></a>
+## I-133：07 完成门补上 story 档块切分完整性验收的指针
+
+**表因**：（2026-12-03，PR #100 合并前上下文审阅的留痕，已脱敏）[07-tts-voice.md](../../references/07-tts-voice.md)「完成门（交给 Stage ⑨ 前）」末条只点名句尾英文词的无偏 ASR 验收；I-127 在 [VOICE-CLONING §4.5](../../references/VOICE-CLONING.md) 定下「story 档每集交付前，全部多句块切出的句必须过一遍」，这一义务只挂在重配流程第 6 步，照完成门清单逐项过会漏掉串句验收。
+
+**根因**：I-127（PR #100，内容提交 7d4e1ee）在 07 上的 diff 只有第 50 行一个 hunk，没有回查同一文件的完成门清单；完成门末条的句尾英文词验收出自 38ed490（ISSUE-192 教训）。
+
+**定性**：规约自相矛盾（完成门清单与 §4.5 的交付前义务不同步） · T1（只补指针，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#107](https://github.com/ThreeFish-AI/vibe-video/pull/107)（分支 `ThreeFish-AI/rsi-133-completion-gate-split-acceptance`，分支 commit 依次 e2a7d6e → 304c033，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[07-tts-voice.md](../../references/07-tts-voice.md) 完成门末条原句全文保留，句末追加 story 档指针：另按 VOICE-CLONING §4.5 跑块切分完整性验收，全部多句块切出的句都要过一遍，切出句数对不等于句界对，`--plan` 与 `blockSplit` 都不报串句；验收口径与处置仍以 §4.5 为唯一定义处。回归锚 `tests/test_voice_tiers.py::test_stage7_completion_gate_points_to_split_acceptance`。
+
+**后续防范**：给一项验收立定义时，同步检查同一阶段的完成门与交付清单是否列出它；定义处与清单之间只放指针，不复制口径。
+
+**同类问题影响**：往完成门加一项属 T1 指针修正还是 T3 口径的阶段门禁，Steward 与 Verifier 均判 T1（仓库阶段门禁由 `stages.toml` 的 gate 字段定义，本条未触碰），交维护者在合并时确认。
+
+<a id="I-134"></a>
+## I-134：串句块处置补 alpha= 一并照抄
+
+**表因**：（2026-12-03，PR #100 合并前上下文审阅的留痕，已脱敏）[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md)「串句块的处置」写「`emo` 照抄原块情绪」，原块台本带 `alpha=` 时只抄到方向；合成台本对拍：原块 α0.5 的同幕四句，改单句块后其后几句回落预设 0.28，台本校验零报错，同一句改块前后情感强度不一致。
+
+**根因**：第 314 行由 I-127（PR #100，内容提交 7d4e1ee）写入，增补「改作单句块」这一步时只写了 `emo` 一半；「块情绪」条（方向归一、强度＝预设 α0.28、可 `alpha=` 覆盖）与超限拆开的子块继承整个 cue（含 alpha，评审回归二）都出自 3b1607a（PR #17）。代码侧：[build_narration.py](../../scripts/build_narration.py) 的 `CUES_BLOCK_KEYS = ("emo", "alpha")`，[tts.py](../../scripts/tts.py) 的 `alpha = float(cue.get("alpha", preset_alpha))`。
+
+**定性**：规约自相矛盾（指令字面结果与「照抄」本意、与子块继承口径相反） · T1（纯插入从句，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#108](https://github.com/ThreeFish-AI/vibe-video/pull/108)（分支 `ThreeFish-AI/rsi-134-block-emo-alpha-copy`，分支 commit 依次 603cd6d → 253d360，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[VOICE-CLONING.md](../../references/VOICE-CLONING.md) §4.5「串句块的处置」括注内追加从句：原块台本写有 `alpha=` 时 `alpha=` 一并照抄，漏写即回落预设强度，口径指回同节「块情绪」条、不另立数值。回归锚 `tests/test_tts_resume.py::test_block_alpha_copy_clause_anchored_to_manual`。
+
+**后续防范**：写「照抄某配置」类步骤时，列全该配置的全部键（此处 `emo` 与 `alpha`），并对照解析代码确认缺键时的回落值。
+
+**同类问题影响**：第 314 行括注「原块是自动划分的写 happy:1,surprised:2」只对无台本段成立，台本段被上限拆开的子块沿用段首 cue；这句是否展开另议。
+
+<a id="I-135"></a>
+## I-135：「定锚取值」的阈值数值落点写明辖域
+
+**表因**：（2026-12-03，PR #101 合并前上下文审阅的留痕，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚取值」把阈值口径指向 [SERIES-INTRO §二](../../references/SERIES-INTRO.md)「三阈值一致口径」，数值写的是本集数据文件的头部注释；顺着指针读到的该册落点是各集片头组件内的 T 表头注，两处对「数值不入册、落在哪」各说各的。
+
+**根因**：SERIES-INTRO 第 5、20、22 行出自 d7fdea8（PR #42，I-051），初衷是 ISSUE-179 的活数据教训：实测数字不入册，片头的阈值与帧数留在各集片头组件的 T 表头注；DIRECTING-CRAFT 第 172 行出自 5079085（PR #101，I-128），沿用了「实测数字不入册」，没有写明自己辖的是正片。两处各在自己辖域内都对，缺的是辖域限定。
+
+**定性**：规约自相矛盾（同一类数值被指到两个落点） · T1（纯插入辖域从句，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#109](https://github.com/ThreeFish-AI/vibe-video/pull/109)（分支 `ThreeFish-AI/rsi-135-threshold-value-location`，分支 commit 依次 71fcd08 → ac8aa91，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) 第 172 行原句全文保留，追加辖域从句：量的是正片逐句 mp3 时数值落本集数据文件头部注释，片头的阈值与帧数不在本条、仍按 SERIES-INTRO 落各集片头组件内的 T 表头注，并写明顺指针读到「见各集 T 表头注」时的坑位。SERIES-INTRO 不动。回归锚 `tests/test_directing_craft.py::test_threshold_value_location_is_scoped`。
+
+**后续防范**：新增规约句把口径指向别处时，核对被指处的辖域与本条是否一致，不一致就在本条写明辖域，不改定义处。
+
+**同类问题影响**：落点口径取「两级并存、各写辖域」为推荐默认，统一到唯一落点要动 PR #42 的设计并重判分级，交维护者裁决；「阈值组合全片只用一套」是否包含片头，本条保持中立。
+
+<a id="I-136"></a>
+## I-136：「定锚」的「整体偏早」收窄为中位读数并补逐句偏差方向
+
+**表因**：（2026-12-03，PR #101 合并前上下文审阅的留痕，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚」写「按片段起点与片段时长算会整体偏早」，而台账 I-128 记的误差式在关键词前字数占比 0.8 时估得偏晚 3.2 帧，两处并读像矛盾。
+
+**根因**：第 171 行出自 f714f5f（PR #88，I-101）。「整体偏早」是 [研究文档](../../docs/research/directing-craft.md)「落定同步带基线」节对有符号误差中位数的读法，搬进规格时省掉了括注；逐句的偏差方向随关键词位置与首尾静音占比而变。
+
+**定性**：规约自相矛盾（中位读数被写成逐句性质） · T1（事实订正，数值不动，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#110](https://github.com/ThreeFish-AI/vibe-video/pull/110)（分支 `ThreeFish-AI/rsi-136-landing-bias-reading`，分支 commit 依次 906941f → a78caab，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[DIRECTING-CRAFT.md](../../references/DIRECTING-CRAFT.md) 第 171 行原句按事实改正：估计整体偏早（有符号误差的中位数），但逐句的偏差方向随关键词位置与首尾静音的长短变，句首附近早到人声之前约 9 帧，靠句末反而偏晚；取人声起点与时长的规则句与全部实测数字原样保留。回归锚 `tests/test_directing_craft.py::test_anchor_bias_reading_is_median_with_per_sentence_direction`。
+
+**后续防范**：把研究文档的统计读数搬进规格时，保留它的统计口径限定（中位、P90 等），不把分布性质写成逐例性质。
+
+**同类问题影响**：研究文档的符号约定（+4.4 帧表示偏早）与台账 I-128 的误差式（+3.2 帧表示偏晚）正负号含义相反，是否另立条目补一句符号约定待定。
+
+<a id="I-137"></a>
+## I-137：两条无条件禁令补「无条件全局规则」声明
+
+**表因**：（2026-12-03，PR #101 与 PR #102 合并前上下文审阅的留痕，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚取值的存放与重测」里的「不写回 `manifest.json`、不进骨架模板、不手抄进场景文件」，与 [01](../../references/01-source-extraction.md)「需登录的信源」第 3 条里的「登录令牌与 Cookie 严禁写进清单、笔记或命令行」，是没有例外的禁令，成文时只带叙述式理由，没有显式声明。
+
+**根因**：两句分别由 5079085（PR #101，I-128）与 1eff7c0（PR #102，I-129）新增，都在 RSI 统一协议 §11「规约句三属性写作约定」（2026-10-13 起）生效之后：新增规约句须逐句写明适用条件、做法、已知坑位，或声明「无条件全局规则：<理由>」。
+
+**定性**：模板缺位（新增规约句未套协议 §11 的声明写法） · T1（纯插入括注，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#111](https://github.com/ThreeFish-AI/vibe-video/pull/111)（分支 `ThreeFish-AI/rsi-137-rule-declaration-form`，分支 commit 依次 90007b2 → d425a67，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。两句各插入一处「（无条件全局规则：<理由>）」括注，理由取自同条已有说法：量出的数只对量过的那份 mp3 有效，只放一处，换 take 重测后才做得到只改这一处；登录态只来自用户本人，令牌写进清单或笔记会随集目录一起外发。原句全文保留。回归锚 `tests/test_directing_craft.py::test_anchor_storage_declares_unconditional_rule` 与 `tests/test_source_types.py::test_login_token_ban_declares_unconditional_rule`。
+
+**后续防范**：新增没有适用条件的禁令时，同句显式写「无条件全局规则：<理由>」；同条混有条件句时声明落在句级，不落在条级。
+
+**同类问题影响**：这是目标仓第一处该声明；01 那句的理由没有单独覆盖「命令行」（仓内无可引出处）。2026-10-13 之后其他新增规约句若也缺声明，按「存量不追溯」不扫。
+
+<a id="I-138"></a>
+## I-138：verify FAIL 0 的覆盖面说明补到 C 型验收与多章验收追加条
+
+**表因**：（2026-12-03，PR #102 合并前上下文审阅的留痕，已脱敏）I-129 只给 [01](../../references/01-source-extraction.md) B 型「七、验收」首行补了「`verify` FAIL 0 只覆盖清单内条目」的从句；C 型「八、验收」与「多章批量取证」第 5 条的同型句没有跟，用了需登录信源的集按这两处验收会空转通过、漏掉人工复核。
+
+**根因**：覆盖面从句与「需登录的信源」小节出自 1eff7c0（PR #102，I-129）；C 型验收句出自 805f3b5（PR #27）与 012fd60（PR #28），多章第 5 条出自 d02992d，都早于 I-129，I-129 成文时没有回查同文件的另外两处验收句。
+
+**定性**：规约自相矛盾（I-129 落地后同文件验收口径不同步） · T1（纯追加从句，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#112](https://github.com/ThreeFish-AI/vibe-video/pull/112)（分支 `ThreeFish-AI/rsi-138-verify-fail0-coverage`，分支 commit 依次 c938ae6 → cc62afe，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[01-source-extraction.md](../../references/01-source-extraction.md) C 型「八、验收」首条在 `verify` FAIL 0 后插入括注（只覆盖 `research/sources.toml` 清单内的条目，本集用了需登录的信源时验收单按「需登录的信源」一节另列一条人工复核，登记行落 `gl-notes.md` 头部、不另开 source-notes），「多章批量取证」第 5 条末行句末追加同一覆盖面说明。回归锚 `tests/test_source_types.py::test_verify_fail0_scope_note_pinned_at_promise_sites`。
+
+**后续防范**：给一条机器验收补覆盖面限定时，同文件内引用同一机器验收的所有验收句一起检索、一起补。
+
+**同类问题影响**：C 型从句里的登记落点短语是本条唯一非纯指针的新增文本，Verifier 判 T1 成立、标为 T2 边界裁决点，交维护者在合并时裁决（删去即退回纯指针，或重判 T2 补盲评）。
+
+<a id="I-139"></a>
+## I-139：README 前置依赖表补 gh 行
+
+**表因**：（2026-12-03，PR #102 合并前上下文审阅的留痕，已脱敏）[README.md](../../README.md) 前置依赖表没有 gh，而 I-129 起 [01](../../references/01-source-extraction.md)「需登录的信源」一节取数要用本机已登录的 `gh`；照表装好依赖的新机器，要到取证碰到需登录的信源才发现缺它。
+
+**根因**：gh 前提由 1eff7c0（PR #102，I-129）引入；README 的依赖表出自 8efa1c9（PR #3），是仓内前置依赖的定义处（SKILL.md frontmatter 的 compatibility 与 PIPELINE.md 都指向它）。PR #102 正文披露「是否登记为可选前置由维护者定」。
+
+**定性**：模板缺位（入口文档的前置依赖表缺项） · T1（纯补登记，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#113](https://github.com/ThreeFish-AI/vibe-video/pull/113)（分支 `ThreeFish-AI/rsi-139-readme-gh-prerequisite`，分支 commit 依次 66951b4 → d77c886，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[README.md](../../README.md) 前置依赖表末尾新增「（可选）gh」行：仅用于需登录的信源取证，取数用本机已登录的 `gh`，用法与边界指向 01「需登录的信源」节；式样照抄「（可选）IndexTTS-2.5 本地服务」行，说明句与既有表行不动。回归锚 `tests/test_docs_paths.py::test_readme_prerequisites_gh_row_pinned`。
+
+**后续防范**：规格里第一次出现新的宿主命令行前提时，同批回填 README 前置依赖表，按需工具标「（可选）」并指向规格节。
+
+**同类问题影响**：是否把 gh 登记为可选前置是 PR #102 留给维护者的裁决项，本条按推荐默认落地；若裁定不登记，应关闭本条 PR。
+
+<a id="I-140"></a>
+## I-140：需登录的信源小节补上 PR 行内评论端点
+
+**表因**：（2026-12-03，PR #102 合并前上下文审阅的留痕，已脱敏）[01](../../references/01-source-extraction.md)「需登录的信源」第 1 条写「评论另取 `issues/<n>/comments`」，照此取 PR 的行内 review 评论会落空：只读实测一个公开仓 PR，两个端点返回的评论 id 零交集，行内评论带 `path`、`line` 等定位字段。
+
+**根因**：第 110 行出自 1eff7c0（PR #102，I-129）；PR #102 只实测了 PR 主体走 issues 端点，行内评论端点不在实测面内。PR 主体走 issues 端点的决定正确，不推翻。
+
+**定性**：规约自相矛盾（指令字面在行内评论的情形下不成立） · T1（纯追加从句，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#114](https://github.com/ThreeFish-AI/vibe-video/pull/114)（分支 `ThreeFish-AI/rsi-140-pr-inline-review-endpoint`，分支 commit 依次 46690be → f71052b，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[01-source-extraction.md](../../references/01-source-extraction.md) 第 110 行括注内追加从句，原串逐字保留：会话评论走 `issues/<n>/comments`，PR 的行内 review 评论另取 `pulls/<n>/comments`，并写明按前者取行内评论端点不报错、只是返回里没有。回归锚 `tests/test_source_types.py::test_login_source_comments_line_pins_inline_review_endpoint`。
+
+**后续防范**：规格里写外部 API 端点时，按资源的子类型逐个核实端点（会话评论与行内评论各有端点），不以一个端点代表全部。
+
+**同类问题影响**：实测只用了一个公开仓 PR 样本；取数步骤不变。
+
+<a id="I-141"></a>
+## I-141：CHANGELOG Added 节 I-069 挪到 I-066 之前
+
+**表因**：（2026-12-03，PR #102 合并前上下文审阅的留痕，已脱敏）[CHANGELOG.md](../../CHANGELOG.md) [Unreleased] › Added 节里 I-066（PR #49，2026-10-13 合并）排在 I-069（PR #51，2026-10-14 合并）之前，而节内是新的在上。
+
+**根因**：I-066 那一行由 PR #50 代 #49 补登；两分钟后的 PR #51 把 I-069 紧接着插在 I-066 下方，没有插到节首；此后 PR #58 只做了编号改名。不是排序笔误。
+
+**定性**：规约自相矛盾（登记类文件的条目次序与合并先后相悖） · T1（只动次序，`SKILL.md` 零改动）。
+
+**处理方式**：PR [#115](https://github.com/ThreeFish-AI/vibe-video/pull/115)（分支 `ThreeFish-AI/rsi-141-changelog-added-order`，分支 commit 依次 1a6ffb2 → ea9f218，另含合入 main 的基线刷新 merge commit；本批以 merge commit 合并、不 squash，上述 SHA 合并后仍在 main 历史可达）。[CHANGELOG.md](../../CHANGELOG.md) I-069 整行上移到该段最前，行字节不变，其余条目相对次序不变。回归锚（新建 `tests/test_changelog_order.py`，主 Agent 按协议 G3 授权）`test_i069_entry_precedes_i066_in_unreleased_added`。
+
+**后续防范**：补登历史条目时插到所在节的正确时间位置，不就近插在相邻条目下方。
+
+**同类问题影响**：同段还有 1 对、其他节 2 对存量次序失序未动；是否并入、是否另立条目把「各节内标题括注 PR 号降序」成文并加机器门（须先清存量）待定。
+
+<a id="I-143"></a>
+## I-143：词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点）
+
+**表因**：（2026-12-03，词级落点制片的运行时证据，已脱敏）[DIRECTING-CRAFT §5.1](../../references/DIRECTING-CRAFT.md)「定锚取值」「定锚取值的存放与重测」（I-128，PR [#101](https://github.com/ThreeFish-AI/vibe-video/pull/101)）量出发声区间并落场景 r 值后，关键词实测时点没有核对手段——「落定同步带」自述制片时没有词级时间戳、到位帧判读分辨率约 ±4 帧；whisper `word_timestamps=True` 的核对流程（无调拼音匹配、近音容错、阈值判读、逐锚偏差表）只存在于工作区的临时脚本，任何仓都没有。
+
+**根因**：定锚口径（I-101/I-128）只规定「怎么量句级发声区间」，词级落点怎么核对与何时校准无成文也无工具承载；「落定同步带」的抽帧加听感判据正是缺词级时间戳时的替代形态，实测词窗可得的场景缺更准的核对路径。
+
+**定性**：模板缺位——词级落点核对无工具与口径承载 · T3（新增可执行脚本，G4a 显式标注，Draft 提交）。
+
+**处理方式**：分支 `ThreeFish-AI/rsi-143-landing-anchor-check-tool`（PR [#104](https://github.com/ThreeFish-AI/vibe-video/pull/104)）。收编工作区实测可用脚本为 [scripts/landing_anchor_check.py](../../scripts/landing_anchor_check.py)：锚点表改 `--anchors` 对照文件传入（r 值与场景代码 word(id, r) 同步手抄）、去对具体工程的硬编码、whisper/librosa/torch/pypinyin 依赖写模块 docstring 的 uv `--with` 用法（不进 pyproject，[RSI 不变量 14](../../RSI.md)）；§5.1「定锚取值的存放与重测」后追加「词级落点核对」新条（whisper 词级时间戳、拼音匹配、0.25s 阈值、重配音后必跑，触发条件引用既有条不复制），[08-remotion-implementation.md](../../references/08-remotion-implementation.md) 词级落点处一行指针；新增 [tests/test_landing_anchor_check.py](../../tests/test_landing_anchor_check.py)（拼音单位化、全词与首两单位匹配容错、偏差表输出，合成转写与拼音映射注入，不加载真实模型，machine_checks 的 `--with` 清单零变化）。
+
+**后续防范**：会话中验证有效的临时核对脚本随条目收编入仓，不留「只在工作区」的实践资产；量取工具与核对工具成对考虑（I-128 量、本条核对，重测触发条件同源）。
+
+**同类问题影响**：story 块切分完整性验收（I-127，[VOICE-CLONING §4.5](../../references/VOICE-CLONING.md)）同用无调拼音比对口径，形态互证；重测触发条件 SSOT 仍在 §5.1「定锚取值的存放与重测」，本条只指针不复制；DIRECTING-CRAFT 行数 +1（并入 I-048 的 ≤500 预算门，现值 237 行余量充足）。
+
+<a id="I-144"></a>
+## I-144：后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示
+
+**表因**：（2026-12-03，制片交付的运行时证据，已脱敏）`tts` 复跑或换 worktree 后，tts-store 的 1.0× raw take 被 store_restore 恢复进 `video/public/audio`，整集配音节奏回退到未提速状态；`tts` 与 `--plan` 对此零告警（缓存回收是 tts 语义内的正常路径），skill 侧无任何提速后处理能力（`git grep narrationTempo origin/main` 与全历史 `git log -S narrationTempo` 双零命中）。
+
+**根因**：整集提速（narrationTempo）在内容工作区一直以本地脚本承载，从未收编进 skill 仓：速率字段读取、变速工具、恢复现场提示三面都缺位。
+
+**定性**：能力缺位（全新能力面，非回退）· T3（新增可执行脚本，按统一协议 G4a 显式标注；timing.json 新增可选键 `narrationTempo` 不改既有消费面——RSI.md 第九节不变量 5 的读取面扩展，TS/Python 双语共读语义不变）。
+
+**处理方式**：分支 `ThreeFish-AI/rsi-144-tempo-uplift-chain`（PR [#105](https://github.com/ThreeFish-AI/vibe-video/pull/105)，Draft）。① 新增 [tempo_audio.py](../../scripts/tempo_audio.py)：速率 SSOT＝timing.json 的 `narrationTempo`（缺省 1.0）、源恒为 tts-store 的 raw take（store 原语与时长读数经 [tts.py](../../scripts/tts.py) 的 vibe-tts 再导出复用，不另拷副本——不变量 16 口径）、atempo 保音高、回写 manifest `durationSec`、`--check` 可作渲染前门；② [tts.py](../../scripts/tts.py) 两处 store 恢复分支（逐句/块）加 stderr 提示（不改行为——工作区实践中守门由 `--check` 承担，不引入 narrationTempo 守门硬失败）；③ [07-tts-voice.md](../../references/07-tts-voice.md) 重配流程节加整集提速段（避开并行批触碰的完成门清单段）；④ [tests/test_tempo_audio.py](../../tests/test_tempo_audio.py) 新增 18 例：stretch/duration 接缝注入 + 占位字节 fixture（同 test_tts_store 先例，不依赖真 mp3/ffmpeg/tts-store），恢复提示用源码扫描钉在场（基线 tts.py 上即红）。
+
+**后续防范**：给「缓存恢复」类机制扩产物的衍生属性（如变速）时，恢复路径必须在运行现场提示衍生属性会回退，并配一个独立的渲染前核验门承接守门；工作区工具收编入仓时，先核对它依赖的机制原语是否已有 SSOT，收编版一律改经既有再导出面复用。
+
+**同类问题影响**：edge 引擎产物在合成时已带 `--rate` 加速、不经本脚本，不受影响；en 独立 manifest（`audio/en/`）暂未接提速脚本，双语集 en 轨提速需求出现时另立条目；[PIPELINE.md](../../references/PIPELINE.md) §三 脚本表未登记 tempo_audio，属本条扩圈外登记，待主 Agent 裁量是否补登记。

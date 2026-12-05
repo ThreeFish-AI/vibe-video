@@ -17,7 +17,7 @@
 | M5 | 验证工具箱：4× 裁切每接点、双主题、contact sheet、逐 PNG 阅读、墨量单调实测（verify.md / webgl.md §8） | 多抽样器抽帧 QA、A/B 对拍回归、`--check-theme` 对比度门、人工目检清单、分幕音画复检 | [09-render-qa.md:5,119](../../references/09-render-qa.md) | ✅已对齐 |
 | M6 | 范例即规格：八个完整范例随 skill 发行、开工先开最近范例、CI 强制重建 byte-identical | golden-episode 黄金集回归 + frozen skeleton 指纹钉住（I1/I2 双不变量）；规格文档（references/NN）承担锚定职能 | [verify_skeleton.py:16](../../scripts/verify_skeleton.py)；`tests/fixtures/golden-episode/` | ✅已对齐（规格锚 vs 范例锚；本仓确定性渲染纪律同族且更严） |
 | M7 | skill 自带 evals：5 题，expected_output 含过程证据（audit passed、4× crop 已读） | output + trigger 双评测集，expected_output 全程门禁化（REWRITE=0、check 零 FAIL、独立子代理评审、增量缓存断言） | [evals/evals.json:7,24](../../evals/evals.json)；`evals/trigger-evals.json` | ✅已对齐且更厚 |
-| M8 | 检查器自检：每条审计线配植入故障件自证（3d.md §13 plants） | 合成坏帧/冻帧负例测试 + 真实事故固化测试（I-041 豁免边界负例、I-020 纯黑段跨帧判据） | [test_qa_checks.py:73,131,200,409](../../tests/test_qa_checks.py) | ✅已对齐（突变测试同族） |
+| M8 | 检查器自检：每条审计线配植入故障件自证（3d.md §13 plants） | 合成坏帧/冻帧负例测试 + 真实事故固化测试（I-041 豁免边界负例、I-020 纯黑段跨帧判据） | [test_qa_checks.py:78,136,205,414](../../tests/test_qa_checks.py) | ✅已对齐（突变测试同族） |
 | M9 | 工艺审美数字化：倒角 0.4–1.6、填充 55–65%、390px 可读、管线 1.5 半径净空（craft.md） | 字幕单行宽度门（I-024）、术语密度预算机器面、时长预算窗、对比度门、手册水位滞回（HIGH=2700/CAP=3000） | [04-verification.md:28](../../references/04-verification.md)；[check_playbook.py:36](../../scripts/check_playbook.py) | ✅已对齐 |
 | M10 | 发布伦理与零依赖：publish 仅用户点名、绝不代推；kit 仅 Node 内建（publish.md） | 永不推 main/不 merge/不 force-push 硬禁令；TTS 跨仓委托门（禁内联副本）；依赖策略专节 | [RSI.md](../../RSI.md) §六（硬禁令正文住统一协议 §7）；[PIPELINE.md](../../references/PIPELINE.md) 依赖策略节 | ✅已对齐 |
 

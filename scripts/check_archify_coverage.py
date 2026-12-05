@@ -73,11 +73,18 @@ CUE_BLOCK_RE = re.compile(r"<ArchifyRecap\b([\s\S]{0,2200}?)/>")
 # 仍须是首键，at('句id')/dur 单参/同锚句等形态断言不变。
 CUE_OBJ_RE = re.compile(r"""\{\s*chapterId:\s*['"]([^'"]+)['"][^{}]*\}""")
 CUE_AT_RE = re.compile(r"""at:[^,]*?at\(['"]([a-z0-9-]+)['"]\)""")
-CUE_DUR_RE = re.compile(r"""durationInFrames:\s*dur\(['"]([a-z0-9-]+)['"]\)""")
+# 第 1 组 = 首段句 id（与 at 锚对账，语义不变）；第 2 组 = 紧随其后的零个或多个
+# ` + dur('句id')` 续段，即求和扩窗 `dur('a') + dur('b')` 的整窗。只认 ` + dur('句id')`
+# 续段：`dur('a') - 8` 这类写法没有续段，仍按首段计窗（I-119）。
+CUE_DUR_RE = re.compile(
+    r"""durationInFrames:\s*dur\(['"]([a-z0-9-]+)['"]\)"""
+    r"""((?:\s*\+\s*dur\(['"][a-z0-9-]+['"]\))*)"""
+)
+CUE_DUR_SEG_RE = re.compile(r"""dur\(['"]([a-z0-9-]+)['"]\)""")
 
 Cue = tuple[
-    str, str, str, str, "str | None"
-]  # (场景文件名, slug, chapterId, 锚句id, fit)
+    str, str, str, str, "str | None", "tuple[str, ...]"
+]  # (场景文件名, slug, chapterId, 锚句id, fit, 窗内全部 dur 段句 id——首段即锚句)
 
 
 def extract_cues(scenes_dir: Path) -> list[Cue]:
@@ -87,6 +94,8 @@ def extract_cues(scenes_dir: Path) -> list[Cue]:
     `at: 0, durationInFrames: bX.durationInFrames` 的 cue 静默漏掉——2026-09-19
     实测正因此让 29 个 cue 只报了 27 个。dur 单参形态断言防多句窗（dur('a','b')
     会与邻句 cue 真重叠）与锚句/时长句分家的静默错窗。少算不报错等于门形同虚设。
+    末位是窗内全部 dur 段句 id（求和扩窗 `dur('a') + dur('b')` 的整窗，单句窗即
+    锚句自身）：兄弟门 check_archify 的 rate 预演与 K4 退场帧按它取窗长。
     """
     out: list[Cue] = []
     declared = 0
@@ -128,6 +137,7 @@ def extract_cues(scenes_dir: Path) -> list[Cue]:
                         c.group(1),
                         am.group(1),
                         fm.group(1) if fm else None,
+                        (dm.group(1), *CUE_DUR_SEG_RE.findall(dm.group(2))),
                     )
                 )
     if len(out) != declared:
@@ -139,6 +149,20 @@ def extract_cues(scenes_dir: Path) -> list[Cue]:
             "叠加层登记成镜区间）。"
         )
     return out
+
+
+def cue_window_frames(segs: tuple[str, ...], dur: dict[str, int]) -> int | None:
+    """cue 窗长的帧数 = 窗内各 dur 段句窗之和（与渲染侧 `dur('a') + dur('b')` 同构）。
+
+    任一段句 id 不在 dur 表里返回 None，由调用方点名——不回落首段：按错窗长算
+    倍率正是求和窗被当成锚句窗的缺陷形态（I-119）。
+    """
+    total = 0
+    for sid in segs:
+        if sid not in dur:
+            return None
+        total += dur[sid]
+    return total
 
 
 # ---------------- storyboard 标注解析 ----------------
@@ -341,7 +365,7 @@ def _check_inset_layout(scenes_dir: Path, fails: list[str]) -> None:
 def _check_cue_exclusive(cues: list[Cue], fails: list[str]) -> None:
     """匹配度：同句排他（全屏独占下一句一图）。"""
     seen_sid: dict[str, str] = {}
-    for _f, slug, cid, sid, _fit in cues:
+    for _f, slug, cid, sid, _fit, _segs in cues:
         if sid in seen_sid:
             fails.append(
                 f"同锚句双 cue：{sid} 同时被 {seen_sid[sid]} 与 {slug}/{cid} 占用"
@@ -360,7 +384,7 @@ def _check_chapter_refs(
     fails: list[str],
 ) -> None:
     """匹配度：章归属 + 锚句存在（anchored 就地收集，供覆盖度段消费）。"""
-    for _f, slug, cid, sid, _fit in cues:
+    for _f, slug, cid, sid, _fit, _segs in cues:
         chapters = views.get(slug)
         if chapters is None:
             fails.append(f"{slug}/{cid}: 场景引用了 views 里不存在的图")
@@ -510,7 +534,7 @@ def _check_board(
                     hit = next(
                         (
                             sid
-                            for _f, s2, cid, sid, _ft in cues
+                            for _f, s2, cid, sid, _ft, _sg in cues
                             if s2 in slugs and cid in chids
                         ),
                         None,
@@ -556,7 +580,7 @@ def _check_board(
                     )
         # 反向：cue 未声明（分镜是意图摘要 → WARN）
         if declared:
-            for _f, slug, cid, sid, _fit in cues:
+            for _f, slug, cid, sid, _fit, _segs in cues:
                 if (slug, cid) not in declared_pairs:
                     warns.append(
                         f"cue {slug}#{cid}（锚 {sid}）未在分镜声明——分镜陈旧或漏标注"
@@ -573,7 +597,7 @@ def _check_monotonic(
 ) -> None:
     """匹配度：同 slug 章节播放顺序单调性（WARN——合法叙事重组存在）。"""
     by_slug: dict[str, list[tuple[int, int, str, str]]] = {}
-    for _f, slug, cid, sid, _fit in cues:
+    for _f, slug, cid, sid, _fit, _segs in cues:
         chapters = views.get(slug, [])
         pos = next((i for i, ch in enumerate(chapters) if ch["id"] == cid), -1)
         if sid in idx and pos >= 0:
@@ -708,7 +732,7 @@ def _check_richness(
         total_ch = sum(len(d.get("chapters", [])) for d in manifest.values())
     elif views:
         total_ch = sum(len(v) for v in views.values())
-    used_pairs = {(slug, cid) for _f, slug, cid, _sid, _ft in cues}
+    used_pairs = {(slug, cid) for _f, slug, cid, _sid, _ft, _sg in cues}
     if total_ch:
         used_ratio = len(used_pairs) / total_ch
         if have_cues and used_ratio < min_chapter:
@@ -719,7 +743,7 @@ def _check_richness(
     pool = manifest if manifest is not None else views
     for slug in pool:
         n = len(pool[slug].get("chapters", [])) if isinstance(pool[slug], dict) else 0
-        if not any(s == slug for _f, s, _c, _sid, _ft in cues):
+        if not any(s == slug for _f, s, _c, _sid, _ft, _sg in cues):
             warns.append(
                 f"{slug}: {'manifest' if manifest is not None else 'views'} 有此图但无任何 cue 引用"
                 f"（{n} 章白录）——接进场景或从 manifest 摘掉"

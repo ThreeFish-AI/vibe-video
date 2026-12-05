@@ -24,6 +24,7 @@ import config  # noqa: E402 - 同目录模块；阈值默认值层的单一事�
 import langs  # noqa: E402 - 语言后缀/manifest 路径的单一事实源
 import timeline  # noqa: E402
 from check_archify_coverage import (  # noqa: E402  —— 单一 cue 提取器 + 字面量提取器
+    cue_window_frames,
     extract_archify_literal,
     extract_cues,
 )
@@ -41,12 +42,16 @@ def load_manifest(root: Path) -> dict:
     return json.loads(lit)
 
 
-def scene_cues(root: Path) -> list[tuple[str, str, str, str | None]]:
-    """(slug, chapterId, 锚句 id, 显式 fit)——提取本体已上移为管线级单一事实源
-    （check_archify_coverage.extract_cues，含计数/at 形态两道硬断言），此处只做
-    投影：双份提取器必然漂移（ISSUE-187 教训 6 同族）。"""
+def scene_cues(root: Path) -> list[tuple[str, str, str, str | None, tuple[str, ...]]]:
+    """(slug, chapterId, 锚句 id, 显式 fit, 窗内全部 dur 段句 id)——提取本体已上移为
+    管线级单一事实源（check_archify_coverage.extract_cues，含计数/at 形态两道硬断言），
+    此处只做投影：双份提取器必然漂移（ISSUE-187 教训 6 同族）。窗长一律经
+    cue_window_frames 按各段之和取，rate 预演与 K4 退场帧才与组件同窗（I-119）。"""
     scenes = root / "video/src/scenes"
-    return [(slug, cid, sid, fit) for _f, slug, cid, sid, fit in extract_cues(scenes)]
+    return [
+        (slug, cid, sid, fit, segs)
+        for _f, slug, cid, sid, fit, segs in extract_cues(scenes)
+    ]
 
 
 def emit_stills(root: Path, audio: Path, man: dict, cues: list, lang: str) -> None:
@@ -58,10 +63,12 @@ def emit_stills(root: Path, audio: Path, man: dict, cues: list, lang: str) -> No
     """
     items = json.loads(audio.read_text("utf-8"))
     c = timeline.load_constants(root)
-    rows = {r["id"]: r for r in timeline.compute(items, c)}
+    computed = timeline.compute(items, c)
+    rows = {r["id"]: r for r in computed}
+    spans = {r["id"]: r["durationInFrames"] for r in computed}
     props = "" if lang == langs.PRIMARY else f' --props \'{{"lang":"{lang}"}}\''
     print("# archify 对位抽帧（工程根 video/ 下执行）")
-    for slug, cid, sid, _fit in cues:
+    for slug, cid, sid, _fit, segs in cues:
         if slug not in man:
             continue  # 未知 slug 已由主流程报 FAIL
         r = rows.get(sid)
@@ -69,13 +76,22 @@ def emit_stills(root: Path, audio: Path, man: dict, cues: list, lang: str) -> No
         if r is None or ch is None:
             continue
         k1 = r["fromFrame"] + 3
-        k4 = r["fromFrame"] + r["durationInFrames"] - 4
+        # K4 取整窗末尾：求和扩窗 `dur('a') + dur('b')` 的实际窗尾是各段之和
+        win = cue_window_frames(segs, spans)
+        if win is None:
+            # 点名跳过该 cue 的抽帧命令：退场点不可知（渲染期同样取不到窗）
+            print(
+                f"  WARN {slug}/{cid}@{sid}: 求和窗有句不在 manifest，K4 退场帧待重跑 tts"
+            )
+            continue
+        k4 = r["fromFrame"] + win - 4
         for tag, fr in (("K1入场", k1), ("K4退场", k4)):
             print(
                 f"./node_modules/.bin/remotion still src/index.ts Main "
                 f"out/k/{slug}--{cid}-{tag}-{fr}.png --frame={fr} --scale=0.5 "
                 f"--log=error{props}   # 期望：{ch['label']} · 首拍 {ch['beatNodes'][0]} / "
                 f"末拍 {ch['beatNodes'][-1]} · 字幕={sid}"
+                + (f"..{segs[-1]}" if len(segs) > 1 else "")
             )
 
 
@@ -139,12 +155,12 @@ def main() -> None:
 
     # ② rate 预演（需 TTS manifest）
     cues = scene_cues(root)
-    for slug in sorted({s for s, _, _, _ in cues} - set(man)):
+    for slug in sorted({s for s, _, _, _, _ in cues} - set(man)):
         fails.append(f"{slug}: 场景 cue 引用了 manifest 里不存在的图")
 
     # ④ 录了但没落镜：manifest 里有图、却没有任何 cue 引用它 —— 2026-09-19 实测
     #    evolution-timeline / autopilot-loop 各 3 章白录，而文档仍写着 14 张进片。
-    unused = sorted(set(man) - {slug for slug, _, _, _ in cues})
+    unused = sorted(set(man) - {slug for slug, _, _, _, _ in cues})
     for slug in unused:
         warns.append(
             f"{slug}: manifest 有此图但无任何 cue 引用（{len(man[slug]['chapters'])} 章白录）"
@@ -159,7 +175,9 @@ def main() -> None:
         emit_stills(root, audio, man, cues, args.lang)
         return
     # 显式写死 stretch 的 cue 由 scene_cues() 抽取——受越界门约束（ISSUE-187 防范 2）
-    explicit_stretch = {(s, c, sid) for s, c, sid, fit in cues if fit == "stretch"}
+    explicit_stretch = {
+        (s, c, sid) for s, c, sid, fit, _segs in cues if fit == "stretch"
+    }
     fitted = {"stretch": 0, "hold": 0, "trim": 0}
     holds: list[str] = []
     if not audio.is_file():
@@ -171,7 +189,7 @@ def main() -> None:
         c = timeline.load_constants(root)
         dur = {r["id"]: r["durationInFrames"] for r in timeline.compute(items, c)}
         fps = c["fps"]
-        for slug, cid, sid, _fit in cues:
+        for slug, cid, sid, _fit, segs in cues:
             if slug not in man:
                 continue
             ch = next((x for x in man[slug]["chapters"] if x["id"] == cid), None)
@@ -181,30 +199,49 @@ def main() -> None:
             if sid not in dur:
                 fails.append(f"{slug}/{cid}: 锚句 {sid} 不在 narration/manifest")
                 continue
-            rate = ch["storySec"] / (dur[sid] / fps)
+            # 窗长按各 dur 段之和取（与渲染侧 cue.durationInFrames 同构）；求和窗
+            # 有段不在 manifest 时点名——回落首段等于按错窗长算倍率
+            win = cue_window_frames(segs, dur)
+            if win is None:
+                miss = next(s for s in segs if s not in dur)
+                fails.append(
+                    f"{slug}/{cid}: 求和窗第 {segs.index(miss) + 1} 段句 {miss} 不在 "
+                    "narration/manifest（整窗须落在同一份 manifest 内）"
+                )
+                continue
+            rate = ch["storySec"] / (win / fps)
             # 与 ArchifyRecap.pickFit 同构：越界会自动降到 hold/trim，不是缺陷。
             # 只有**显式写死 fit='stretch'** 且越界才会在渲染期抛错。
             explicit = (slug, cid, sid) in explicit_stretch
+            sum_window = len(segs) > 1
+            span = (
+                f"窗 {win / fps:.1f}s（{len(segs)} 段之和）"
+                if sum_window
+                else f"句 {win / fps:.1f}s"
+            )
             if rate_min <= rate <= rate_max:
                 fitted["stretch"] += 1
             elif explicit:
                 want = ch["storySec"] / rate_max, ch["storySec"] / rate_min
                 fails.append(
                     f"{slug}/{cid} @ {sid}: 显式 fit='stretch' 但 playbackRate "
-                    f"{rate:.2f} 越界 [{rate_min}, {rate_max}]；该句需落在 "
-                    f"{want[0]:.1f}–{want[1]:.1f}s，或去掉显式 fit 让它自动降档"
+                    f"{rate:.2f} 越界 [{rate_min}, {rate_max}]；"
+                    + (
+                        f"该 cue 窗（{len(segs)} 段之和 {win / fps:.1f}s）需落在 "
+                        if sum_window
+                        else "该句需落在 "
+                    )
+                    + f"{want[0]:.1f}–{want[1]:.1f}s，或去掉显式 fit 让它自动降档"
                 )
             elif rate < rate_min:
                 fitted["hold"] += 1
                 holds.append(
-                    f"{slug}/{cid}@{sid} 章 {ch['storySec']:.1f}s < 句 "
-                    f"{dur[sid] / fps:.1f}s → 播完冻结尾帧"
+                    f"{slug}/{cid}@{sid} 章 {ch['storySec']:.1f}s < {span} → 播完冻结尾帧"
                 )
             else:
                 fitted["trim"] += 1
                 holds.append(
-                    f"{slug}/{cid}@{sid} 章 {ch['storySec']:.1f}s > 句 "
-                    f"{dur[sid] / fps:.1f}s → 原速播、父级裁切"
+                    f"{slug}/{cid}@{sid} 章 {ch['storySec']:.1f}s > {span} → 原速播、父级裁切"
                 )
         print(
             f"  rate 预演：{len(cues)} 个 cue —— "

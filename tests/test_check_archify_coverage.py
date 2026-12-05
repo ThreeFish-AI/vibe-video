@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_archify_coverage.py"
 
 from check_archify_coverage import extract_cues  # noqa: E402 - 直调观测 fit（CLI 门输出不含）
@@ -387,7 +389,7 @@ def test_prettier_double_quote_fit_extracted(tmp_path):
         ),
         encoding="utf-8",
     )
-    fits = {cid: fit for _f, _slug, cid, _sid, fit in extract_cues(scenes)}
+    fits = {cid: fit for _f, _slug, cid, _sid, fit, _segs in extract_cues(scenes)}
     assert fits == {"ch1": "stretch", "ch2": None}  # 未写 fit 的 cue 仍 None
 
 
@@ -787,3 +789,80 @@ def test_sidecar_without_views_full_output(tmp_path):
         "  WARN 检测到 1 个 archify sidecar 但无 views"
         "（旧形态 ArchifyClip 直接消费）——跳过 archify 覆盖门\n"
     ), out
+
+
+# ---------------- cue 段字段与窗长函数（I-119：rate 预演与 K4 退场帧按各段之和取窗） ----------------
+
+
+def test_extract_cues_carries_all_dur_segments(tmp_path):
+    """extract_cues 末位是窗内全部 dur 段句 id：单句窗即锚句自身，求和窗按出现
+    顺序，锚句恒为首段（首段须与 at 锚一致的硬断言不变）。"""
+    scenes = tmp_path / "scenes"
+    scenes.mkdir()
+    for i, expr in enumerate(
+        [
+            "dur('p1-01a')",
+            "dur('p1-01a') + dur('p1-03')",
+            "dur('p1-01a') + dur('p1-03') + dur('p1-01')",
+        ]
+    ):
+        (scenes / f"P{i}X.tsx").write_text(
+            SCENE_P1.replace("dur('p1-01a')", expr), encoding="utf-8"
+        )
+    cues = extract_cues(scenes)
+    assert [c[5] for c in cues] == [
+        ("p1-01a",),
+        ("p1-01a", "p1-03"),
+        ("p1-01a", "p1-03", "p1-01"),
+    ], cues
+    assert [c[3] for c in cues] == ["p1-01a"] * 3, cues
+
+
+def test_extract_cues_multiline_sum_segments(tmp_path):
+    """prettier 把 `+` 与续段折行、字符串翻双引号后，段序与 cue 计数不变。"""
+    scenes = tmp_path / "scenes"
+    scenes.mkdir()
+    (scenes / "P0X.tsx").write_text(
+        SCENE_P0_PRETTIER.replace(
+            "durationInFrames: dur('p0-01'),",
+            'durationInFrames:\n          dur("p0-01") +\n          dur("p0-02"),',
+        ),
+        encoding="utf-8",
+    )
+    cues = extract_cues(scenes)
+    assert len(cues) == 2, cues  # 计数断言不因折行漏读
+    assert cues[0][3] == "p0-01" and cues[0][5] == ("p0-01", "p0-02"), cues
+
+
+@pytest.mark.parametrize(
+    "expr", ["dur('p1-01a') - 8", "dur('p1-01a') - dur('p1-03')", "dur('p1-01a') * 2"]
+)
+def test_non_sum_arithmetic_keeps_first_segment_semantics(tmp_path, expr):
+    """应绿对照：带常数减法、段间减法、乘法的写法没有 ` + dur` 续段，锚句与窗长
+    仍按首段计（与修前同口径），覆盖门照常通过。基线是五元组（无段字段），段
+    断言只在带段字段的实现上做——两臂都绿才是对照。"""
+    scene = SCENE_P1.replace("dur('p1-01a')", expr)
+    scenes = tmp_path / "scenes"
+    scenes.mkdir()
+    (scenes / "P1X.tsx").write_text(scene, encoding="utf-8")
+    (c,) = extract_cues(scenes)
+    assert c[3] == "p1-01a", c
+    if len(c) > 5:
+        assert c[5] == ("p1-01a",), c
+    root = build(tmp_path / "gate", scenes={"P0X.tsx": SCENE_P0, "P1X.tsx": scene})
+    rc, out = run_coverage_gate(root)
+    assert rc == 0, out
+
+
+def test_cue_window_frames_sums_segments_and_names_missing():
+    """窗长函数：各段句窗之和；任一段不在表里返回 None（不回落首段、不求部分和）。
+
+    函数体内 import：基线没有这个函数，顶层 import 会让整份用例在基线上收集期
+    即报错，两臂对照读数失真。
+    """
+    import check_archify_coverage as cov
+
+    dur = {"a": 103, "b": 98}
+    assert cov.cue_window_frames(("a",), dur) == 103
+    assert cov.cue_window_frames(("a", "b"), dur) == 201
+    assert cov.cue_window_frames(("a", "b", "c"), dur) is None

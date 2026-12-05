@@ -148,16 +148,14 @@ uv run --no-project --with pillow --with numpy $T/scripts/qa_frames.py \
 不要干等：**每合成完一幕，就用该幕的真实时长重算 beat 帧位、逐镜抽帧目检**。
 做法（`out/draft.mp4` 还不存在时也能做，走 `remotion still` 而非 `qa_frames`）：
 
-1. 混合 manifest：已合成句用 `mutagen` 读实测时长，未合成句按**实测语速**外推
-   （外推速率即 `qa_frames.py --stills-plan` 的 `--chars-per-sec`，显式值优先，缺省取语言注册表起步值，住 `scripts/langs.py` 的 `stills_rate`：zh 5 字/秒（首集实测 300 字/分）、en 2.5 词/秒（未标定，仅量级参考）；这是**纯语音速率**口径，与写稿预算的含停顿等效口径 254 / 280 字/分不是同一个量，后者见 [07 完成门](./07-tts-voice.md) 与 [PIPELINE.md](./PIPELINE.md) 字段表；跑出几十句后改用本集实测值）；
+1. 混合 manifest：已合成句以逐句 mp3 为准（`mutagen` 读实测时长；mp3 缺失或读不出时长的句回落 `manifest.json` 的同句时长），再缺的句按**实测语速**外推（外推速率即 `qa_frames.py --stills-plan` 的 `--chars-per-sec`，显式值优先，缺省取语言注册表起步值，住 `scripts/langs.py` 的 `stills_rate`：zh 5 字/秒（首集实测 300 字/分）、en 2.5 词/秒（未标定，仅量级参考）；这是**纯语音速率**口径，与写稿预算的含停顿等效口径 254 / 280 字/分不是同一个量，后者见 [07 完成门](./07-tts-voice.md) 与 [PIPELINE.md](./PIPELINE.md) 字段表；跑出几十句后改用本集实测值）；
 2. 用 `timeline.compute()` 算 beat 帧位（与 `timing.ts` 同构，见 `timeline.py`），
    取每镜中点 + 关键转折句的帧号；
 3. `remotion still Main out.png --frame=N --scale=0.4` 逐帧渲（**首帧含打包约 100 秒，
    之后走缓存仅 4–5 秒**，全片 39 镜可负担）；
 4. 灰度均值扫一遍查黑帧/重复帧，再人眼看构图与语义（判读维度按上方目检清单第 6 条「导演级四维」）。
 
-步骤 1–3 已机械化：`uv run --no-project $T/scripts/qa_frames.py --project $P --stills-plan
-[--chars-per-sec 5]`（零依赖、不需视频）按混合时间轴逐镜打印 `remotion still` 命令，复制即可执行。
+步骤 1–3 已机械化：`uv run --no-project --with mutagen $T/scripts/qa_frames.py --project $P --stills-plan [--chars-per-sec 5]`（不需视频；读 mp3 时长要 mutagen，音频目录有现稿 mp3 而缺它时点名退出）按混合时间轴逐镜打印 `remotion still` 命令，盘上 `manifest.json` 与音频一致时复制即可执行；不一致时排期器多打提示行（`remotion still` 仍按盘上 `manifest.json` 排轴；排期器给的帧号按盘上音频实测，mp3 缺失的句仍是估计值，以 tts 收尾重写 `manifest.json` 之后为准），`manifest.json` 缺失时拒渲。
 
 **为什么必须用真实时长**（本集实测，等长外推下三处全部漏检）：
 

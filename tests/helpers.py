@@ -89,3 +89,18 @@ def offline_doctor_project(tmp_path: Path, monkeypatch) -> dict:
             "ref_sha1": hashlib.sha1(ref.read_bytes()).hexdigest()[:12],
         }
     }
+
+
+# ---------------- I-122 回归共用：让 manifest 相对现稿过期 ----------------
+
+#: 改稿新增的一句：Fixture（预先构造的固定输入集）四句（p0-01/02 · p1-01/02）之外的第五句，归 P1 幕。
+ADDED_SENTENCE = {"id": "p1-03", "scene": "P1", "text": "改稿后新增的一句。"}
+
+
+def edit_narration(root: Path, mutate) -> None:
+    """改写工程内 script/narration.json（build 之后的终态）：只动 narration.json、manifest 不动，
+    即「改稿后未重跑 tts」的过期态——test_check_script 与 test_stages 的 I-122 用例共用。"""
+    p = root / "script" / "narration.json"
+    items = json.loads(p.read_text(encoding="utf-8"))
+    mutate(items)
+    p.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
