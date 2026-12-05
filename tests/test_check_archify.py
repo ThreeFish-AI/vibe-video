@@ -202,6 +202,16 @@ def test_sum_window_auto_fit_lands_in_hold_list(tmp_path):
     assert "FAIL 0" in out, out
 
 
+def test_sum_window_auto_fit_lands_in_trim_list(tmp_path):
+    """章 12.0s + 求和窗 6.7s → 倍率 1.79 > 1.35：自动档落裁切清单，窗秒数按整窗写
+    （不是首段的 3.4s）。"""
+    rc, out = run_archify_gate(_build_rate(tmp_path, story_sec=12.0, cue_dur=SUM2))
+    assert rc == 0, out
+    assert "变速铺满 0 · 冻结补足 0 · 裁切 1" in out, out
+    assert "demo/ch1@p0-01 章 12.0s > 窗 6.7s（2 段之和） → 原速播、父级裁切" in out, out
+    assert "FAIL 0" in out, out
+
+
 def test_sum_window_explicit_stretch_in_band_passes(tmp_path):
     """章 6.7s + 求和窗 6.7s → 倍率 1.00 在带内：合法的显式 stretch 不得被拦
     （修前按首段句窗算成 1.95，误拦）。"""
@@ -259,6 +269,23 @@ def test_sum_window_missing_segment_fails_by_name(tmp_path):
     （修前静默按首段句窗算倍率、rc 0），不计入分档。"""
     rc, out = run_archify_gate(
         _build_rate(tmp_path, story_sec=3.0, cue_dur="dur('p0-01') + dur('p9-99')")
+    )
+    assert rc == 1, out
+    assert (
+        "FAIL demo/ch1: 求和窗第 2 段句 p9-99 不在 narration/manifest"
+        "（整窗须落在同一份 manifest 内）" in out
+    ), out
+    assert "变速铺满 0 · 冻结补足 0 · 裁切 0" in out and "    · " not in out, out
+
+
+def test_sum_window_missing_middle_segment_names_its_position(tmp_path):
+    """三段窗缺中间一段 → 点名的是缺失段自己的序号（第 2 段），不是段数（3）。"""
+    rc, out = run_archify_gate(
+        _build_rate(
+            tmp_path,
+            story_sec=3.0,
+            cue_dur="dur('p0-01') + dur('p9-99') + dur('p0-02')",
+        )
     )
     assert rc == 1, out
     assert (
