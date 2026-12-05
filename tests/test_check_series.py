@@ -1728,3 +1728,20 @@ def test_rule1_nested_component_container_fails(tmp_path):
     rc, out = run_series_check(ws)
     assert rc == 1 and "规则1" in out and "本系列" in out
     assert "demo-group/ep-n1" in out
+
+
+# ---------------- 句行文法单一事实源（I-118）----------------
+
+
+def test_spoken_line_grammar_literal_only_in_build_narration():
+    """句行文法只保留一份：`scripts/*.py` 里句行文法字面量只许出现在
+    build_narration.py（LINE_RE）。check_series 的 SPOKEN_LINE_RE 借它的 pattern
+    再加 re.M——两份正则各自演化时，规则 1 的口播扫描、规则 7 的署源回溯会和
+    build 的读法分叉。"""
+    literal = "(?P<id>[a-z0-9-]+)"
+    hits = sorted(
+        p.name
+        for p in SCRIPTS_DIR.glob("*.py")
+        if literal in p.read_text(encoding="utf-8")
+    )
+    assert hits == ["build_narration.py"], hits

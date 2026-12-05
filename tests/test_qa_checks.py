@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import functools
+import importlib.util
+import io
+import json
 import sys
 from pathlib import Path
 
@@ -9,6 +13,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+import langs  # noqa: E402
 import qa_frames  # noqa: E402
 from qa_frames import (  # noqa: E402
     beat_head_samples,
@@ -683,7 +688,7 @@ def test_check_rejects_invalid_qa_config_loudly(
     assert "qa.max_dark_sec" in e.value.code and must_mention in e.value.code
 
 
-# ── main 路径特征化（C9 拆分前置护栏：两个零依赖面 + 三条 --check 的输出合同） ──
+# ── main 路径特征化（C9 拆分前置护栏：两个无需视频面 + 三条 --check 的输出合同） ──
 
 
 def _mock_extract_solid(color: int):
@@ -712,8 +717,9 @@ def _mock_extract_content():
 
 
 def test_stills_plan_golden_output(project, monkeypatch, capsys):
-    """--stills-plan 零依赖面：逐镜中点 remotion still 命令（frame 号由
-    manifest 实测 × timing.json 决定，输出全文即黄金合同）。"""
+    """--stills-plan 无需视频面：逐镜中点 remotion still 命令（frame 号由实测时长
+    × timing.json 决定；Fixture（预先构造的固定输入集）只有 manifest、没有 mp3，
+    四句全部回落 manifest，输出全文即黄金合同）。"""
     monkeypatch.setattr(
         sys, "argv", ["qa_frames.py", "--project", str(project), "--stills-plan"]
     )
@@ -878,3 +884,229 @@ def test_subtitle_missing_warns_in_default_check(project, monkeypatch, capsys):
     assert e.value.code == 0
     out = capsys.readouterr().out
     assert "字幕缺失？" in out and ">> 自动体检 · FAIL 0 · WARN 1" in out
+
+
+# ── I-121：--stills-plan 实测口径以盘上逐句 mp3 为准（references/09 ★节步骤 1） ──
+
+_FOUR_MP3 = {"p0-01": 6.0, "p0-02": 6.0, "p1-01": 6.0, "p1-02": 6.0}
+
+
+@functools.cache
+def _mp3_sec(sec: float) -> bytes:
+    """真 MP3 字节（soundfile 现场编码）：mutagen 读得出时长的 Fixture 文件，不用占字节的假文件。"""
+    import soundfile as sf
+
+    sr = 24000
+    t = np.arange(int(sec * sr)) / sr
+    buf = io.BytesIO()
+    sf.write(
+        buf, (0.2 * np.sin(2 * np.pi * 440 * t)).astype(np.float32), sr, format="MP3"
+    )
+    return buf.getvalue()
+
+
+def _audio(project: Path, lang: str = "zh") -> Path:
+    """该语言的逐句音频目录（zh 在 audio/，en 在 audio/en/）。"""
+    return langs.audio_dir(project, lang)
+
+
+def _put_mp3(project: Path, seconds: dict[str, float], lang: str = "zh") -> None:
+    audio = _audio(project, lang)
+    audio.mkdir(parents=True, exist_ok=True)
+    for sid, sec in seconds.items():
+        (audio / f"{sid}.mp3").write_bytes(_mp3_sec(sec))
+
+
+def _drop_manifest_rows(project: Path, *drop: str, lang: str = "zh") -> None:
+    p = langs.manifest(project, lang)
+    rows = json.loads(p.read_text(encoding="utf-8"))
+    p.write_text(
+        json.dumps([r for r in rows if r["id"] not in drop], ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+
+def _rewrite_manifest_from_mp3(project: Path, lang: str = "zh") -> None:
+    """manifest 改成与盘上 mp3 一致：tts 收尾写 manifest 的形态（同一个 mutagen 读数）。"""
+    from mutagen.mp3 import MP3
+
+    p = langs.manifest(project, lang)
+    rows = json.loads(p.read_text(encoding="utf-8"))
+    for r in rows:
+        mp3 = _audio(project, lang) / f"{r['id']}.mp3"
+        r["durationSec"] = round(MP3(str(mp3)).info.length, 3)
+    p.write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+
+
+def _plan(project: Path, monkeypatch, capsys, *extra: str) -> str:
+    """跑 --stills-plan，返回标准输出全文（命令行截到 --scale= 之前，只留句 id 与帧号）。"""
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["qa_frames.py", "--project", str(project), "--stills-plan", *extra],
+    )
+    qa_frames.main()
+    out = capsys.readouterr().out
+    return "\n".join(
+        line.split("--scale=")[0].rstrip() if "remotion still" in line else line
+        for line in out.splitlines()
+    )
+
+
+def test_stills_plan_reads_stale_manifest_but_fresh_mp3(project, monkeypatch, capsys):
+    """mp3 比 manifest 新（长跑中途，manifest 是上一版）：帧号按 mp3 实测排，不按旧时长。"""
+    _put_mp3(project, _FOUR_MP3)
+    out = _plan(project, monkeypatch, capsys)
+    assert "--frame=113" in out and "--frame=520" in out, out
+    assert "实测 4/4 句（mp3 4）" in out
+
+
+def test_stills_plan_reads_mp3_when_manifest_missing(project, monkeypatch, capsys):
+    """manifest 缺失而 mp3 已落盘：不再全句外推，并点名 remotion still 会拒渲。"""
+    langs.manifest(project, "zh").unlink()
+    _put_mp3(project, _FOUR_MP3)
+    out = _plan(project, monkeypatch, capsys)
+    assert "实测 4/4 句（mp3 4）" in out, out
+    assert "--frame=113" in out and "--frame=520" in out, out
+    assert "提示：manifest.json 不在，remotion still 会拒渲" in out
+
+
+def test_stills_plan_names_manifest_fallback_sentences(project, monkeypatch, capsys):
+    """长跑中途一半：已合成的句读 mp3，其余回落 manifest 并逐句点名。"""
+    _put_mp3(project, {"p0-01": 6.0, "p0-02": 6.0})
+    out = _plan(project, monkeypatch, capsys)
+    assert "实测 4/4 句（mp3 2 · manifest 2）" in out, out
+    assert "--frame=113" in out and "--frame=501" in out, out
+    assert (
+        "逐句 mp3 不全，这些句按 manifest 时长：p1-01（mp3 缺失）、p1-02（mp3 缺失）"
+        in out
+    ), out
+
+
+def test_stills_plan_unreadable_mp3_falls_back_and_is_not_counted(
+    project, monkeypatch, capsys
+):
+    """读不出时长的 mp3（零字节）：不计入 mp3 实测，回落 manifest 并点名原因；
+    现稿 mp3 全部读不出时同样点名，不因没有一句读自 mp3 而静默。"""
+    _put_mp3(project, {"p0-01": 6.0, "p0-02": 6.0, "p1-01": 6.0})
+    (_audio(project) / "p1-02.mp3").write_bytes(b"")
+    out = _plan(project, monkeypatch, capsys)
+    assert "实测 4/4 句（mp3 3 · manifest 1）" in out, out
+    assert "p1-02（读不出时长）" in out
+    # 全部读不出：帧号回到 manifest 口径，点名行照打
+    for sid in ("p0-01", "p0-02", "p1-01"):
+        (_audio(project) / f"{sid}.mp3").write_bytes(b"")
+    out = _plan(project, monkeypatch, capsys)
+    assert "实测 4/4 句（其余按 5 字/秒外推）" in out, out
+    assert "--frame=69" in out and "--frame=295" in out, out
+    assert out.count("（读不出时长）") == 4, out
+
+
+def test_stills_plan_extrapolates_when_neither_mp3_nor_manifest_row(
+    project, monkeypatch, capsys
+):
+    """mp3 读不出且 manifest 也无该句：外推，并在表头与点名行里如实计数。"""
+    _put_mp3(project, {"p0-01": 6.0, "p0-02": 6.0, "p1-01": 6.0})
+    _drop_manifest_rows(project, "p1-02")
+    (_audio(project) / "p1-02.mp3").write_bytes(b"\x00" * 4096)
+    out = _plan(project, monkeypatch, capsys)
+    assert "实测 3/4 句（mp3 3），其余 1 句按 5 字/秒外推" in out, out
+    assert "--frame=113" in out and "--frame=520" in out, out
+    assert "尚无音频、按语速外推的句：p1-02" in out
+
+
+def test_stills_plan_en_reads_en_audio_dir(project, monkeypatch, capsys):
+    """en 路径读 audio/en/ 下的 mp3，与 zh 目录互不串。"""
+    en_items = [
+        {"id": "p0-01", "scene": "P0", "text": "one two three four"},
+        {"id": "p0-02", "scene": "P0", "text": "one two three four"},
+        {"id": "p1-01", "scene": "P1", "text": "one two three four"},
+        {"id": "p1-02", "scene": "P1", "text": "one two three four"},
+    ]
+    (project / "script" / "narration.en.json").write_text(
+        json.dumps(en_items, ensure_ascii=False), encoding="utf-8"
+    )
+    _put_mp3(project, _FOUR_MP3, "en")
+    # zh 目录里另放一份时长不同的 mp3：en 计划不得读它
+    _put_mp3(project, {"p0-01": 1.0}, "zh")
+    out = _plan(project, monkeypatch, capsys, "--lang", "en")
+    assert "实测 4/4 句（mp3 4）" in out, out
+    assert "--frame=113" in out and "--frame=520" in out, out
+
+
+def test_stills_plan_ignores_leftover_mp3_of_removed_sentence(
+    project, monkeypatch, capsys
+):
+    """历史残留 mp3（句 id 不在现稿）不算进度，与 tts_progress 同口径。"""
+    _put_mp3(project, {**_FOUR_MP3, "p9-99": 1.0})
+    out = _plan(project, monkeypatch, capsys)
+    assert "实测 4/4 句（mp3 4）" in out, out
+    assert "--frame=113" in out and "--frame=520" in out, out
+
+
+def test_stills_plan_without_mutagen_exits_loudly_when_mp3_present(
+    project, monkeypatch, capsys
+):
+    """有 mp3 却缺 mutagen：点名退出，不静默回落 manifest（回落即回到缺陷形态）。"""
+    import builtins
+
+    _put_mp3(project, {"p0-01": 6.0})
+    real_import = builtins.__import__
+
+    def no_mutagen(name, globals=None, locals=None, fromlist=(), level=0):
+        if name == "mutagen" or name.startswith("mutagen."):
+            raise ModuleNotFoundError("No module named 'mutagen' (test)")
+        return real_import(name, globals, locals, fromlist, level)
+
+    monkeypatch.setattr(builtins, "__import__", no_mutagen)
+    with pytest.raises(SystemExit) as e:
+        qa_frames.stills_plan(project, None, "zh")
+    msg = str(e.value.code)
+    assert "--with mutagen" in msg and "p0-01" in msg, msg
+    assert "抽帧计划" not in capsys.readouterr().out
+
+
+def test_stills_plan_manifest_only_needs_no_mutagen(project, monkeypatch, capsys):
+    """没有 mp3 就不触发导入：check_series.py 顶层 import 本模块，零依赖路径不能坏。
+
+    屏蔽 mutagen（sys.modules 置 None，先自检挡得住导入）后按源文件再装一份
+    qa_frames，模块顶层也在屏蔽下重跑；对只有 manifest 的工程跑 --stills-plan，
+    输出与黄金合同 test_stills_plan_golden_output 的全文逐字相同（未屏蔽时的全文
+    由那条黄金测试钉住，这里取它作对照）。"""
+    monkeypatch.setattr(
+        sys, "argv", ["qa_frames.py", "--project", str(project), "--stills-plan"]
+    )
+    qa_frames.main()
+    plain = capsys.readouterr().out
+    monkeypatch.setitem(sys.modules, "mutagen", None)
+    with pytest.raises(ModuleNotFoundError):  # 对照：屏蔽挡得住导入
+        importlib.import_module("mutagen")
+    spec = importlib.util.spec_from_file_location(
+        "qa_frames_blocked", qa_frames.__file__
+    )
+    fresh = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, fresh)
+    # 模块顶层的 sys.path.insert 会重跑一次，换一份列表让收尾能还原
+    monkeypatch.setattr(sys, "path", sys.path[:])
+    spec.loader.exec_module(fresh)  # 顶层若 import mutagen，到这里就红
+    fresh.main()
+    assert capsys.readouterr().out == plain
+
+
+def test_stills_plan_warns_when_mp3_disagrees_with_manifest(
+    project, monkeypatch, capsys
+):
+    """mp3 与 manifest 时长不一致：多打一行说明（渲染侧仍按 manifest 排轴）；
+    manifest 与 mp3 一致（tts 收尾后）时不打。"""
+    _put_mp3(project, _FOUR_MP3)
+    out = _plan(project, monkeypatch, capsys)
+    assert "4 句的 mp3 时长与 manifest.json 不一致" in out, out
+    assert (
+        "按盘上 manifest 排轴，这里的帧号按盘上音频实测，mp3 缺失的句仍是估计值，"
+        "以 tts 收尾重写 manifest 之后为准" in out
+    ), out
+    _rewrite_manifest_from_mp3(project)
+    out = _plan(project, monkeypatch, capsys)
+    assert "实测 4/4 句（mp3 4）" in out, out
+    assert "--frame=113" in out and "--frame=520" in out, out
+    assert "不一致" not in out and "拒渲" not in out, out
