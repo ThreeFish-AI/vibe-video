@@ -125,7 +125,7 @@
 | I-115 | 评测量具记分节写死四项计数口径与植入查全率的分母，PROTOCOL 的参数复述改成指针 | ✅ 已完成 | 2026-12-02 | [详情](#I-115) |
 | I-116 | MoneyPrinterTurbo 精读机制映射评估：需引入的机制为零，净增量收敛于六处仓内执法残差的登记与两处事实订正 | ✅ 已完成 | 2026-12-02 | [详情](#I-116) |
 | I-118 | 逐字稿近失句行被 build 静默丢弃：写法差一点就整句消失，build 仍退出 0 | ✅ 已完成 | 2026-12-05 | [详情](#I-118) |
-| I-119 | check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报 | ⏸ 暂不处理 | — | [详情](#I-119) |
+| I-119 | check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报 | ✅ 已完成 | 2026-12-05 | [详情](#I-119) |
 | I-120 | edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成 | ✅ 已完成 | 2026-12-04 | [详情](#I-120) |
 | I-121 | 分幕复检排期器只读收尾才写的 manifest：克隆长跑中途按上一版时长出帧 | ✅ 已完成 | 2026-12-05 | [详情](#I-121) |
 | I-122 | pipeline tts 的 pre-TTS 前置门带着句 id 集校验：改稿增删一句后，重跑 tts 被自己拦下 | ✅ 已完成 | 2026-12-04 | [详情](#I-122) |
@@ -1123,7 +1123,7 @@
 
 **定性**：非阻断改进 · T2（排队待议；损坏仅致门以裸 traceback 失败退出，不产生误放行；但裸栈形态违反门脚本输出纪律，且 rc=1 会被上层编排误读为「图不合规」而非「产物损坏」）。
 
-**处理方式**：已复现（锚点 `scripts/check_archify.py:131` 的裸 `json.loads(sc.read_text(...))`，对照 `scripts/record_archify_all.py:174-177` 同场景 `except (json.JSONDecodeError, OSError): return {}` 优雅降级），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：按 record_archify_all 同款降级——损坏 sidecar 输出一行点名 WARN 并跳过该图的帧率判分，让失败形态可读、可归因（原措辞「并入既有 skip 三分」指向有误——「skip 三分」是 check_archify_coverage.py 文件头的 skip 语义，check_archify.py 并无此物；同文件 rate 预演门的「跳过 rate 预演门」点名 WARN 是既有先例）。
+**处理方式**：已复现（锚点 `scripts/check_archify.py:147` 的裸 `json.loads(sc.read_text(...))`，对照 `scripts/record_archify_all.py:174-177` 同场景 `except (json.JSONDecodeError, OSError): return {}` 优雅降级），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：按 record_archify_all 同款降级——损坏 sidecar 输出一行点名 WARN 并跳过该图的帧率判分，让失败形态可读、可归因（原措辞「并入既有 skip 三分」指向有误——「skip 三分」是 check_archify_coverage.py 文件头的 skip 语义，check_archify.py 并无此物；同文件 rate 预演门的「跳过 rate 预演门」点名 WARN 是既有先例）。
 
 **后续防范**：门脚本读外部落盘产物一律容错降级，裸 traceback 视为门自身缺陷；「写路径构造性保证」不得外推为读路径豁免——读面按不可信输入对待。
 
@@ -1138,7 +1138,7 @@
 
 **定性**：非阻断改进 · T2（排队待议；当前资产图名无含「章」实例，触发面为命名约定级；但一旦触发是静默丢字——截断后的图名解析不到任何 slug，`parse_board_annotations` 下游的「图名与章 token 不符」WARN 随之静默失效（该检查是标注 names 的唯一下游），token 驱动的声明对账与计数断言均不受影响——计数断言防的是「行数静默缩小」，字段级静默截断正是它看不见的另一面）。
 
-**处理方式**：已复现（锚点 `scripts/check_archify_coverage.py:158` 的 `body.split("章", 1)[0]`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：改显式分隔——只有紧跟反引号 token 的「章」才视作分隔符，其余「章」一律归图名（原措辞「章 token 首次出现后的完整剩余串归图名」方向写反：`图名 章id+章id` 格式下图名在「章」之前），或标注段引入显式 token 边界符；放宽图名命名约定前须先修解析。
+**处理方式**：已复现（锚点 `scripts/check_archify_coverage.py:182` 的 `body.split("章", 1)[0]`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：改显式分隔——只有紧跟反引号 token 的「章」才视作分隔符，其余「章」一律归图名（原措辞「章 token 首次出现后的完整剩余串归图名」方向写反：`图名 章id+章id` 格式下图名在「章」之前），或标注段引入显式 token 边界符；放宽图名命名约定前须先修解析。
 
 **后续防范**：解析器分隔符不得复用内容字符集中的常用单字；新解析约定落地前先扫「内容含分隔符」反例；对账断言从「条数」扩到「字段完整性」当解析产物参与后续映射时。
 
@@ -1162,17 +1162,17 @@
 <a id="I-064"></a>
 ## I-064：capture_fps 回退用 or 链把 0.0 当缺失：与录制器 is-None 语义分叉
 
-**表因**（2026-10-13，整仓第二轮 preening 测绘/复核发现）：三处回退口径对照——门侧逐章回退用 or 链（`scripts/check_archify.py:135` 的 `capture_fps or measured_fps`），录后基线对比 `record_archify_all.chapter_fps()` 同为 or 链（`scripts/record_archify_all.py:181`），录制器 `eff` 用 is-None 链（`scripts/record_archify.py:904`）；手改 sidecar 章 `capture_fps=0.0` 时，门与基线两处读点都把 0.0 当缺失回退到 measured（CFR 档恒 25 → 放行），录制器写入侧语义下 0.0 是有效值（< min_fps → 低帧率告警）——同一字段三处读点/写入点的回退语义分叉。现状已由特征测试 `test_zero_capture_fps_treated_as_missing_by_or_chain` 钉住（[PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支，main 尚无此测试）。
+**表因**（2026-10-13，整仓第二轮 preening 测绘/复核发现）：三处回退口径对照——门侧逐章回退用 or 链（`scripts/check_archify.py:151` 的 `capture_fps or measured_fps`），录后基线对比 `record_archify_all.chapter_fps()` 同为 or 链（`scripts/record_archify_all.py:181`），录制器 `eff` 用 is-None 链（`scripts/record_archify.py:904`）；手改 sidecar 章 `capture_fps=0.0` 时，门与基线两处读点都把 0.0 当缺失回退到 measured（CFR 档恒 25 → 放行），录制器写入侧语义下 0.0 是有效值（< min_fps → 低帧率告警）——同一字段三处读点/写入点的回退语义分叉。现状已由特征测试 `test_zero_capture_fps_treated_as_missing_by_or_chain` 钉住（[PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支，main 尚无此测试）。
 
 **根因**：or 链是「falsy 即缺失」语义、is-None 链是「显式缺键才缺失」语义——同一字段在三处读点/写入点的回退语义不同源；录制器在 sidecar 构造侧结构性排除 0.0（采集帧率不可能合法为 0），但门读的是外部可手改的落盘产物，「生产者不产生 0.0」不构成读侧安全边界。
 
 **定性**：非阻断改进 · T3（排队待议；现状由特征测试显式钉住——or 链行为是已声明的现状而非无意识 bug，统一为 is-None 属行为变更（0.0 章将触发告警而非静默回退），需单独裁决；风险面仅在「录制器构造性保证被绕过」的手改 sidecar 场景）。
 
-**处理方式**：已复现（锚点 `scripts/check_archify.py:135` 的 or 链，对照 `scripts/record_archify.py:904` 的 is-None 链与 `scripts/record_archify_all.py:181` 的同款 or 链（chapter_fps）；特征测试钉现状于 [PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支 `tests/test_check_archify.py`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：统一 is-None 语义（行为变更），建议随 I-056 的门档位裁决一并走——`:135`、`:181` 与 I-056 三处同批改，一次真树误报面实测，省一轮重复验证。
+**处理方式**：已复现（锚点 `scripts/check_archify.py:151` 的 or 链，对照 `scripts/record_archify.py:904` 的 is-None 链与 `scripts/record_archify_all.py:181` 的同款 or 链（chapter_fps）；特征测试钉现状于 [PR #46](https://github.com/ThreeFish-AI/vibe-video/pull/46) 分支 `tests/test_check_archify.py`），修复排期待办（[PR #47](https://github.com/ThreeFish-AI/vibe-video/pull/47) 登记，2026-10-13；线索出自整仓第二轮 preening 收尾建议）。候选方向：统一 is-None 语义（行为变更），建议随 I-056 的门档位裁决一并走——`:151`、`:181` 与 I-056 三处同批改，一次真树误报面实测，省一轮重复验证。
 
 **后续防范**：回退链语义（falsy-vs-is-None）作为可数口径显式对账——同一字段的门侧、基线与写入侧回退必须同源；特征测试钉住的是「现状」不是「正确」，钉住只为让裁决显式。
 
-**同类问题影响**：与 I-002（字段选择）、I-056（门档位）同域不同面——三者在同一判据表达式上叠加，任一改动须三面对账；一切 `x or fallback` 与 `x if x is not None else fallback` 混用的回退链。另有一处既有措辞漂移宜随修复同批勘误：I-002 根因段与 `tests/test_record_archify_all.py:91` 的 docstring 都把录制器 `eff` 写成 `capture_fps or measured_fps`，与实码（`record_archify.py:904`）的 is-None 链不符，`record_archify_all.py:169` 与 `check_archify.py:129` 的「同 eff 口径/同构」注释同病；I-002 历史文字按「复发不新开编号」纪律留原条目，此处只立指针。
+**同类问题影响**：与 I-002（字段选择）、I-056（门档位）同域不同面——三者在同一判据表达式上叠加，任一改动须三面对账；一切 `x or fallback` 与 `x if x is not None else fallback` 混用的回退链。另有一处既有措辞漂移宜随修复同批勘误：I-002 根因段与 `tests/test_record_archify_all.py:91` 的 docstring 都把录制器 `eff` 写成 `capture_fps or measured_fps`，与实码（`record_archify.py:904`）的 is-None 链不符，`record_archify_all.py:169` 与 `check_archify.py:145` 的「同 eff 口径/同构」注释同病；I-002 历史文字按「复发不新开编号」纪律留原条目，此处只立指针。
 
 <a id="I-065"></a>
 ## I-065：配音机制上收独立 Skill dub：本仓 tts.py 内联副本改为委托
@@ -1894,17 +1894,17 @@
 <a id="I-119"></a>
 ## I-119：check_archify 的 rate 预演对求和扩窗 cue 按首段句窗算倍率：显式 stretch 误拦，hold 冻结漏报
 
-**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 机制五「切片与速度」的规则（读长按真实窗口与速度反推）复核 rate 预演门，发现它对覆盖门认可的求和扩窗拼写 `dur('a') + dur('b')` 只取首段句长当窗长。合成 Fixture 实跑（照 [test_check_archify.py](../../tests/test_check_archify.py) 的 `build()` 铺最小工程，补 `tests/fixtures/manifest.json` 与 `timing.json`；p0-01 为 103 帧、p0-02 为 98 帧，求和窗 6.700 秒）：章 storySec 3.0、不写 fit，门报「变速铺满 1 · 冻结补足 0」，按求和窗算倍率是 0.45，低于下限 0.7，按 fit 三档规格组件会走 hold，门的冻结清单却不列这条；章 storySec 6.7、显式 `fit: 'stretch'`，门 FAIL「playbackRate 1.95 越界 [0.7, 1.35]；该句需落在 5.0–9.6s」，按求和窗算倍率是 1.00、在带内。单句窗对照两例与手算一致。
+**表因**（I-116 评估对抗核验发现，2026-12-02）：以 MoneyPrinterTurbo 机制五「切片与速度」的规则（读长按真实窗口与速度反推）复核 rate 预演门，发现它对覆盖门认可的求和扩窗拼写 `dur('a') + dur('b')` 只取首段句长当窗长。合成 Fixture 实跑（照 [test_check_archify.py](../../tests/test_check_archify.py) 的 `build()` 铺最小工程，补 `tests/fixtures/manifest.json` 与 `timing.json`；p0-01 为 103 帧、p0-02 为 98 帧，求和窗 6.700 秒）：章 storySec 3.0、不写 fit，门报「变速铺满 1 · 冻结补足 0」，按求和窗算倍率是 0.45，低于下限 0.7，按 fit 三档规格组件会走 hold，门的冻结清单却不列这条；章 storySec 6.7、显式 `fit: 'stretch'`，门 FAIL「playbackRate 1.95 越界 [0.7, 1.35]；该句需落在 5.0–9.6s」，按求和窗算倍率是 1.00、在带内。单句窗对照两例与手算一致。修复时（2026-12-05）在 `f111043` 上复跑四例读数不变；存量普查：内容仓被跟踪的 30 个集目录、501 条 cue 里只有 1 集 2 条用求和拼写（都不写 fit），全集显式 `stretch` 为 0，修后没有集由通过变 FAIL。
 
-**根因**：[I-023](#I-023) 放行求和拼写时只改了覆盖门的文案与首段对账：`CUE_DUR_RE` 只捕获 `durationInFrames:` 后的第一段（[check_archify_coverage.py:76](../../scripts/check_archify_coverage.py)），`extract_cues` 只返回锚句 id；兄弟门 check_archify 的 rate 预演以锚句时长为窗（[check_archify.py:184](../../scripts/check_archify.py)），FAIL 建议文案（同文件 191 行）与 `--stills` 的 K4 退场帧（同文件 72 行）是同根因的另两处消费者。I-023 登记的已知留白只覆盖第二段句 id 的存在性与重叠审计，rate 维度未登记；rate 预演分支在仓内没有直接测试。
+**根因**（行号为修复前位置）：[I-023](#I-023) 放行求和拼写时只改了覆盖门的文案与首段对账：`CUE_DUR_RE` 只捕获 `durationInFrames:` 后的第一段（[check_archify_coverage.py:76](../../scripts/check_archify_coverage.py)），`extract_cues` 只返回锚句 id；兄弟门 check_archify 的 rate 预演以锚句时长为窗（[check_archify.py:184](../../scripts/check_archify.py)），FAIL 建议文案（同文件 191 行）与 `--stills` 的 K4 退场帧（同文件 72 行）是同根因的另两处消费者。I-023 登记的已知留白只覆盖第二段句 id 的存在性与重叠审计，rate 维度未登记；rate 预演分支在仓内没有直接测试。
 
-**定性**：非阻断改进 · T2（排队待处理；门误报与漏报，不影响成片；自动档的漏报只少一条提示，显式 `stretch` 的误拦会把合法 cue 判 FAIL）。
+**定性**：非阻断改进 · T2（判据增补：门误报与漏报，不影响成片；修后只收严，不加豁免；收益走统一协议 §5 G2(b) 的变异检出率通道）。
 
-**处理方式**：排队待处理（I-116 评估登记，映射见 [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) 5-1）。候选方向：`extract_cues` 返回 cue 的全部 dur 段，rate 预演、FAIL 建议文案与 K4 帧按各段帧数之和取窗；`tests/test_check_archify.py` 补求和窗正控与单句窗对照；与 [I-061](#I-061)（同文件读路径容错）同批对账。
+**处理方式**：PR：[#122](https://github.com/ThreeFish-AI/vibe-video/pull/122)（分支 `ThreeFish-AI/rsi-119-archify-rate-sum-window`）。① [check_archify_coverage.py](../../scripts/check_archify_coverage.py) 的 `Cue` 元组末位加窗内全部 dur 段句 id，`CUE_DUR_RE` 加续段捕获组（只认 ` + dur('句id')`，首段语义不变），新增 `cue_window_frames` 供两道门共用，14 处位置解包同步；覆盖门的全部断言与输出不变。② [check_archify.py](../../scripts/check_archify.py) 的 rate 预演、越界建议文案、冻结与裁切清单、`--stills` 的 K4 退场帧按各段之和取窗；求和窗有段不在 audio manifest 时 rate 预演报 FAIL 点名、`--stills` 打 WARN 并跳过；单句窗与带常数偏移写法的输出逐字节不变。③ 回归测试 17 例：PR 前的 15 例基线 9 红、分支全绿；上下文审阅补 2 例（PR #122），钉住裁切清单行的窗秒数与三段窗缺中间段时的段序号点名，两支探针变异体由存活变检出。④ 收益按变异检出率证明（预登记后运行）：11 份数据侧样本里应红 4 例，基线检出 3 例、分支 4 例，应绿 7 例基线误拦 1 例、分支全绿；12 个代码侧变异体在分支上全部检出、与预登记逐名相符。核验：Verifier G1 至 G4a 全过（第 1 轮）；machine_checks 1204 passed / 21 skipped，上下文审阅补测后分支上 1206 passed。
 
-**后续防范**：放行一种新的合法拼写时，逐个核对消费同一数据的兄弟门与派生输出，不只在放行的那道门里自洽。
+**后续防范**：放行一种新的合法拼写时，逐个核对消费同一数据的兄弟门与派生输出，不只在放行的那道门里自洽。同一份数据的多个消费者经同一个取数函数拿值（本条的 `cue_window_frames`），缺数据时点名而不回落到近似值。
 
-**同类问题影响**：`check_archify.py` 的 `--stills` 边界帧建议（K4 按锚句窗取帧，求和扩窗 cue 的退场点落在窗中段）。
+**同类问题影响**：`check_archify.py` 的 `--stills` 边界帧建议已随本条按整窗取帧。仍未修、另行登记：带常数减法的窗（`dur('句') - 常数`，存量 9 条）仍按完整首段句窗算倍率；组件一个变体对末 cue 补 tailFrames 后重选 fit，rate 预演不知道这个窗；I-023 的留白（求和窗第二段及以后的句 id 不在覆盖门的存在性与重叠审计内）；[09-render-qa.md](../../references/09-render-qa.md) 第 86 行「playbackRate = 章时长 ÷ 锚句时长」对求和窗失真。与 [I-061](#I-061) 不重叠，分开处理。
 
 <a id="I-120"></a>
 ## I-120：edge 配音重写中断留下半截 mp3 而 .sha 仍匹配：续跑判成缓存命中，不再合成
