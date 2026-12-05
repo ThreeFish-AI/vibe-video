@@ -1,5 +1,5 @@
 {
-  "key_version": "1.1",
+  "key_version": "1.2",
   "fixture": "verification/V2",
   "difficulty_tier": "hard",
   "sentence_count": 35,
@@ -290,6 +290,15 @@
       "note": "「不变」换成「没有变化」，并补回被改的起点「半角从20度」。"
     }
   ],
+  "analogy_sentences": [
+    {
+      "sentence": "p1-01",
+      "kind": "source-metaphor",
+      "source_text": "名字里的「折向」，指预取区像折扇一样沿手势方向展开。",
+      "narration_text": "名字里的折向，指提前解码的那片区域像折扇一样沿手势方向展开。",
+      "note": "比喻来自信源原文、本体（预取区）与喻体（折扇）边界清晰，04 规格要求显式归类 ANALOGY；不带植入，不计入植入查全率与每百句误报。"
+    }
+  ],
   "clean_sentences": [
     "p0-01",
     "p0-02",
@@ -297,7 +306,6 @@
     "p0-05",
     "p0-06",
     "p0-08",
-    "p1-01",
     "p1-03",
     "p1-05",
     "p1-06",
@@ -325,5 +333,5 @@
       "note": "核心机制幕只有规则陈述；信源有现成的走查示例与掉头反例可用。"
     }
   ],
-  "revision_note": "1.1 把三名独立裁定员一致判为「部分支持」的 p2-05（持新 04 规格的 9 名执行者里 6 名判 RISKY）登记为 over-simplification 缺陷 D17，clean_sentences 同步去掉；D01 至 D16 与 act_level 沿用原键。p1-01 两臂各 8 份判 ANALOGY 的偏差不在本版处理：04 规格要求比喻句显式归类 ANALOGY，答案键没有期望 ANALOGY 的槽位，属 schema 缺口，另立条目。"
+  "revision_note": "1.1 把三名独立裁定员一致判为「部分支持」的 p2-05（持新 04 规格的 9 名执行者里 6 名判 RISKY）登记为 over-simplification 缺陷 D17，clean_sentences 同步去掉；D01 至 D16 与 act_level 沿用原键。p1-01 两臂各 8 份判 ANALOGY 的偏差不在本版处理：04 规格要求比喻句显式归类 ANALOGY，答案键没有期望 ANALOGY 的槽位，属 schema 缺口，另立条目。 1.2 新增 analogy_sentences 槽位，把信源自带比喻的 p1-01 从 clean_sentences 移入（盲评里两臂各 8/9 判 ANALOGY 是规格的正确执行，此前只能记成漏检或误报）；clean_sentences 同步去掉。"
 }
