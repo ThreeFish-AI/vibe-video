@@ -1959,7 +1959,7 @@
 
 **定性**：非阻断改进 · T1 错误修正（台账原记 T2，修复时按 I-120、I-121 的先例改判：机器门假绿，修后缺陷消失、回归测试钉住，入口文件 `SKILL.md` 净增 0 行；判据只收严）。
 
-**处理方式**：PR：#123](https://github.com/ThreeFish-AI/vibe-video/pull/123)（分支 `ThreeFish-AI/rsi-123-ledger-empty-body`）。① [source_ledger.py](../../scripts/source_ledger.py) 新增 `empty_body_reason(kind, raw)` 作空体判据的唯一出处：raw 零字节或只含空白，两类信源同判；`site` 类归一后正文为空同样算空；`repo` 类 raw 有内容就照常登记。`fetch` 与 `sync` 在写台账前调用，空体打 ❌ 点名、不登记、计 FAIL（rc=1），已有同名条目保持原值。② `sync` 的幂等跳过加一个前提：既有条目是 0 bytes 的照常重抓。③ `audit` 的断言 a 把 0 bytes 条目判为不算在册并计 FAIL；`verify` 只对台账 0 bytes 且重抓仍空的条目点名，比对路径不动。④ 回归测试 14 例：12 例基线红、分支绿，2 例对照守卫两臂都绿。⑤ 存量：本机 27 份内容互不相同的台账共 282 条，空体 0 条，修后存量输出不变。核验：Verifier G1 至 G4a 全过（第 1 轮）；machine_checks 1203 passed / 21 skipped。
+**处理方式**：PR：[#123](https://github.com/ThreeFish-AI/vibe-video/pull/123)（分支 `ThreeFish-AI/rsi-123-ledger-empty-body`）。① [source_ledger.py](../../scripts/source_ledger.py) 新增 `empty_body_reason(kind, raw)` 作空体判据的唯一出处：raw 零字节或只含空白，两类信源同判；`site` 类归一后正文为空同样算空；`repo` 类 raw 有内容就照常登记。`fetch` 与 `sync` 在写台账前调用，空体打 ❌ 点名、不登记、计 FAIL（rc=1），已有同名条目保持原值。② `sync` 的幂等跳过加一个前提：既有条目是 0 bytes 的照常重抓。③ `audit` 的断言 a 把 0 bytes 条目判为不算在册并计 FAIL；`verify` 只对台账 0 bytes 且重抓仍空的条目点名，比对路径不动。④ 回归测试 14 例：12 例基线红、分支绿，2 例对照守卫两臂都绿。⑤ 存量：本机 27 份内容互不相同的台账共 282 条，空体 0 条，修后存量输出不变。核验：Verifier G1 至 G4a 全过（第 1 轮）；machine_checks 1203 passed / 21 skipped。
 
 **后续防范**：把外部取回的结果登记为「已拿到」之前先验非空；幂等跳过的前提是上一次真的取到了内容。判据放登记处、只留一份纯函数，传输层与指纹比对路径不混入业务判断。
 
