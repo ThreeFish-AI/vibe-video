@@ -2281,7 +2281,7 @@
 
 **定性**：选型复审（owner 决策启动，非触发器驱动）· T2（牵动 SKILL、PIPELINE、骨架门与建集入口）。
 
-**处理方式**：分支 `audit-video-engine-dual`。三份研究文档入库：[审计报告](../research/video-engine-dual-audit.md)（触发器核验、八维能力矩阵、同样本试跑）、[路由协议提案](../research/video-engine-routing-protocol.md)（R0 至 R9 决策表、planning 声明、`[render] engine`、`scaffold.py --engine`）、[实施方案](../research/video-engine-dual-implementation-plan.md)（A 至 D 四期、约 20 个文件的爆炸半径、SemVer 建议）。核验结论：HyperFrames 0.10.56 没有 1.0 与稳定承诺，0.9.0 与 0.10.0 都写明 breaking；Remotion 4.0.550 没有 5.x，收紧条款停在未合并的 PR #3750。同样本试跑：两引擎帧数都是 741，与 `timeline.py` 相等，同机重复渲染 md5 全同，HF 产物抽帧 QA `FAIL 0 · WARN 0`；同时测到 HF 把 PingFang 与 Songti 静默映射成 Noto Sans SC、Remotion 裁剪版 ffmpeg 跑不动 HF 的音频混流、遥测默认开启三处代价。技能工程面（SKILL.md、references/、scripts/、assets/）本轮零改动，等 owner 批准后从实施方案 A 期起步。
+**处理方式**：PR [#129](https://github.com/ThreeFish-AI/vibe-video/pull/129)（分支 `audit-video-engine-dual`）。三份研究文档入库：[审计报告](../research/video-engine-dual-audit.md)（触发器核验、八维能力矩阵、同样本试跑）、[路由协议提案](../research/video-engine-routing-protocol.md)（R0 至 R9 决策表、planning 声明、`[render] engine`、`scaffold.py --engine`）、[实施方案](../research/video-engine-dual-implementation-plan.md)（A 至 D 四期、约 20 个文件的爆炸半径、SemVer 建议）。核验结论：HyperFrames 0.10.56 没有 1.0 与稳定承诺，0.9.0 与 0.10.0 都写明 breaking；Remotion 4.0.550 没有 5.x，收紧条款停在未合并的 PR #3750。同样本试跑：两引擎帧数都是 741，与 `timeline.py` 相等，同机重复渲染 md5 全同，HF 产物抽帧 QA `FAIL 0 · WARN 0`；同时测到 HF 把 PingFang 与 Songti 静默映射成 Noto Sans SC、Remotion 裁剪版 ffmpeg 跑不动 HF 的音频混流、遥测默认开启三处代价。技能工程面（SKILL.md、references/、scripts/、assets/）本轮零改动，等 owner 批准后从实施方案 A 期起步。
 
 **后续防范**：① 外部引擎选型的触发器核验要给一手来源与实测日期；触发器没触发而 owner 主动复审时，写明启动口径。② 引入第二引擎前，先盘点脚本层对现役引擎的隐性耦合（本次 7 处），把耦合点收敛成引擎中立的接口，再加引擎。③ 上游字体回退、别名映射这类静默行为，验收必须看帧，lint 与 QA 全绿不代表字形对。
 
