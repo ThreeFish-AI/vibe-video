@@ -71,11 +71,11 @@ flowchart TD
 
 ## 四、落点：策划声明、pipeline.toml 与 scaffold
 
-1. **planning.md 头部声明**：第一行是 `成本档位: 草集 | 正集 | 大集`（[02 规格](./02-planning.md)），第二行是 `渲染引擎: <remotion|hyperframes>（<规则 ID>；回退 <remotion|hyperframes|无>）`，例如 `渲染引擎: hyperframes（R8；回退 remotion）`。格式固定，`pipeline.py check` 按它解析（括号与分号全角半角都认，右括号之后的文字不解析，留给第五章的回退说明）；两个头部声明相互正交，成本档位不因引擎变化。
+1. **planning.md 头部声明**：第一行是 `成本档位: 草集 | 正集 | 大集`（[02 规格](./02-planning.md)），第二行是 `渲染引擎: <remotion|hyperframes>（<规则 ID>；回退 <remotion|hyperframes|无>）`，例如 `渲染引擎: hyperframes（R8；回退 remotion）`。格式固定，`pipeline.py check` 在头部找这一行并按它解析：头部指首个 `##` 节标题或表格行之前，H1 标题与引用块可以写在上面，引用块里的同格式行也认，写进正文节就不算声明；括号与分号全角半角都认，右括号之后的文字不解析，留给第五章的回退说明；两个头部声明相互正交，成本档位不因引擎变化。
 2. **pipeline.toml 字段**：`[render] engine = "remotion" | "hyperframes"`，缺字段等同 remotion，存量集零改动。不用裸 `engine`：`[tts] engine` 已经是配音引擎（edge 或 indextts），`[render]` 表本来就放 `draft_scale` 与 `draft_jpeg_quality`，渲染引擎归这里语义最贴。
 3. **scaffold 参数**：`scaffold.py <slug> --title … --engine hyperframes`。缺省 remotion，产物与现在逐字节相同；`--engine hyperframes` 复制 `assets/hyperframes-skeleton/`，并在 pipeline.toml 写入 `[render] engine = "hyperframes"`。
 4. **下游消费**：`pipeline.py render`、`qa` 与 `check` 按字段分派；`verify_skeleton.py` 按字段选模板，系列内一致性按（系列, 引擎）分组；`pipeline.py doctor` 对 hyperframes 集检查完整 ffmpeg。
-5. **一致性门**：`pipeline.py check` 在内容门之前先过这一道，实现是 [engines.py](../scripts/engines.py) 的 `check_declaration`。声明的引擎与 `[render] engine` 生效值不一致时报 FAIL 并点名两处取值；声明格式不对、引擎名或规则 ID 不在取值域内，同样 FAIL；hyperframes 集的 planning.md 缺声明也 FAIL，因为 HF 是 opt-in，须写明命中的规则。Remotion 集缺声明不报（存量集与缺省路径），还没有 planning.md 的集跳过。
+5. **一致性门**：`pipeline.py check` 在内容门之前先过这一道，实现是 [engines.py](../scripts/engines.py) 的 `check_declaration`。声明的引擎与 `[render] engine` 生效值不一致时报 FAIL 并点名两处取值；声明格式不对、引擎名或规则 ID 不在取值域内，同样 FAIL；规则与引擎的组合也查，每条规则只能配第二章里它的推荐引擎或回退引擎（R0、R1 两者都可；R5 可配 hyperframes；R7、R8 可配 remotion，即回退后的声明；R2、R3、R4、R6、R9 只能配 remotion），越界 FAIL，owner 要越过决策表就走 R0；hyperframes 集的 planning.md 缺声明也 FAIL，因为 HF 是 opt-in，须写明命中的规则。Remotion 集缺声明不报（存量集与缺省路径），还没有 planning.md 的集跳过。
 
 ## 五、回退与改判
 

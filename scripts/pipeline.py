@@ -1096,15 +1096,8 @@ def cmd_qa(
         cmd += ["--loop", loop_spec]
     if check:
         cmd += ["--check"]
-        # 字幕带/亮块间隔是全分辨率像素常数：草渲（0.5x）不折算则带高×2、间隔×2，
-        # 侵入判据双向失真。显式 --scale 优先；未给时按产物名推断（draft → pipeline.toml）
-        eff = scale
-        if eff is None and engines.engine_of(root) == "hyperframes":
-            eff = 1.0  # HF 草渲也是 1080p，不按 draft_scale 折算
-        if eff is None and video and Path(video).name.startswith("draft"):
-            eff = cfg.get("render", {}).get(
-                "draft_scale", config.default("render.draft_scale")
-            )
+        # 显式 --scale 优先；未给时按引擎与产物名推断（qa_scale）
+        eff = scale if scale is not None else qa_scale(root, cfg, video)
         if eff is not None:
             cmd += ["--scale", str(eff)]
         else:
@@ -1113,6 +1106,20 @@ def cmd_qa(
         cmd.append(video)
     cmd += ids
     return run(cmd, cwd=root)
+
+
+def qa_scale(root: Path, cfg: dict, video: str | Path | None) -> float | None:
+    """`qa --check` 的像素折算；None 即按全分辨率体检。cmd_qa 与 all 的提示命令共用。
+
+    字幕带/亮块间隔是全分辨率像素常数：草渲（0.5x）不折算则带高×2、间隔×2，侵入判据
+    双向失真。HF 草渲也是 1080p，恒 1.0；Remotion 的 draft 产物取 render.draft_scale。"""
+    if engines.engine_of(root) == "hyperframes":
+        return 1.0
+    if video and Path(video).name.startswith("draft"):
+        return cfg.get("render", {}).get(
+            "draft_scale", config.default("render.draft_scale")
+        )
+    return None
 
 
 def cmd_all(root: Path, cfg: dict, langs: list[str] | None = None) -> int:
@@ -1162,14 +1169,12 @@ def cmd_all(root: Path, cfg: dict, langs: list[str] | None = None) -> int:
     print(
         f"   uv run --no-project --with pillow --with numpy {SCRIPTS / 'qa_frames.py'} \\"
     )
-    draft_scale = cfg.get("render", {}).get(
-        "draft_scale", config.default("render.draft_scale")
-    )
     for lang in lang_list:
+        draft = root / "out" / f"draft{lang_suffix(lang)}.mp4"
         print(
-            f"       --project {root} {root / 'out' / f'draft{lang_suffix(lang)}.mp4'}"
+            f"       --project {root} {draft}"
             f" --last-n 6 --check --lang {lang}"
-            f" --scale {draft_scale}   # 草渲像素折算，不可省"
+            f" --scale {qa_scale(root, cfg, draft)}   # 草渲像素折算，不可省"
         )
     return 0
 

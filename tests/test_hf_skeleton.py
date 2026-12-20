@@ -555,6 +555,22 @@ def test_qa_check_on_hf_draft_uses_full_resolution(tmp_path, monkeypatch):
     assert commands[-1][commands[-1].index("--scale") + 1] == "0.5"
 
 
+def test_all_hint_uses_same_qa_scale_as_cmd_qa(tmp_path, monkeypatch, capsys):
+    """all 草渲后的提示命令与 cmd_qa 同一折算：HF 集打 1.0（改前写死 draft_scale，打 0.5）。"""
+    import pipeline
+
+    for step in ("cmd_build", "cmd_check", "cmd_tts", "cmd_captions", "cmd_render"):
+        monkeypatch.setattr(pipeline, step, lambda *a, **k: 0)
+    cfg = {"tts": {"engine": "edge"}}
+    assert pipeline.cmd_all(hf_episode(tmp_path), cfg) == 0
+    out = capsys.readouterr().out
+    assert "--scale 1.0   # 草渲像素折算" in out and "--scale 0.5" not in out
+    rm = tmp_path / "rm"
+    rm.mkdir()
+    assert pipeline.cmd_all(rm, cfg) == 0
+    assert "--scale 0.5   # 草渲像素折算" in capsys.readouterr().out
+
+
 def test_doctor_flags_missing_full_ffmpeg(tmp_path, monkeypatch, capsys):
     import pipeline
 

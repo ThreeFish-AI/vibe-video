@@ -14,7 +14,7 @@ planning.md 第一行（定位表之上）声明本集成本档位：`成本档�
 
 > 档位行为学取鉴 Anatomy skill 的规模门设计（Figure 免问 / Hero 宣告 / Epic 拒启给替代 + 超时上报）；评估存证见 [anatomy-skill-mapping M2](../docs/research/anatomy-skill-mapping.md)（I-071）。
 
-**第二行：渲染引擎声明**。planning.md 第二行写 `渲染引擎: <remotion|hyperframes>（<规则 ID>；回退 <remotion|hyperframes|无>）`，例如 `渲染引擎: hyperframes（R8；回退 remotion）`。规则按 [ENGINE-ROUTING.md](./ENGINE-ROUTING.md) 的决策表自上而下判，第一条命中即停，系列续集沿用系列引擎（R1）。声明须与 `pipeline.toml` 的 `[render] engine` 一致（缺键即 remotion），`pipeline.py check` 在内容门之前执法：HF 集必须写，Remotion 集不写按缺省处理。定案与建集时的预判不同，按协议第五章换 `video/` 子树后再往下走。
+**第二行：渲染引擎声明**。planning.md 第二行写 `渲染引擎: <remotion|hyperframes>（<规则 ID>；回退 <remotion|hyperframes|无>）`，例如 `渲染引擎: hyperframes（R8；回退 remotion）`。规则按 [ENGINE-ROUTING.md](./ENGINE-ROUTING.md) 的决策表自上而下判，第一条命中即停，系列续集沿用系列引擎（R1）。声明须与 `pipeline.toml` 的 `[render] engine` 一致（缺键即 remotion），规则 ID 也须与引擎配对（如 R9 只能配 remotion，见协议第四章第 5 条）。`pipeline.py check` 在内容门之前执法，只认头部（首个 `##` 节标题或表格行之前）的声明：HF 集必须写，Remotion 集不写按缺省处理。定案与建集时的预判不同，按协议第五章换 `video/` 子树后再往下走。
 
 ## 产出结构（六节）
 

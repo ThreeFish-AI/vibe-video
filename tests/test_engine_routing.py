@@ -42,6 +42,23 @@ def test_rule_ids_match_between_table_flowchart_and_gate():
     )
 
 
+def test_rule_engine_map_matches_decision_table():
+    """声明门的「规则 → 可配引擎」= 决策表推荐引擎列 + 回退路径列里的引擎（F0/F1 两种都认）。"""
+    rows = re.findall(
+        r"^\| (R\d+) [^|]*\| [^|]*\| ([^|]+?) \| ([^|]+?) \|",
+        _section(ROUTING.read_text(encoding="utf-8"), "二、决策表"),
+        re.MULTILINE,
+    )
+    assert len(rows) == len(engines.RULE_IDS), rows
+    table = {}
+    for rule, rec, fallback in rows:
+        allowed = set(engines.config.RENDER_ENGINES) if rec in ("F0", "F1") else {rec}
+        if m := re.match(r"(remotion|hyperframes)", fallback):
+            allowed.add(m[1])
+        table[rule] = allowed
+    assert table == {r: set(e) for r, e in engines.RULE_ENGINES.items()}
+
+
 @pytest.mark.parametrize("doc", ["ENGINE-ROUTING.md", "02-planning.md"])
 def test_documented_declaration_examples_parse(doc):
     """规格里给出的声明示例必须过门的解析器：文档教的格式就是门认的格式。"""
@@ -68,6 +85,8 @@ def _episode(base: Path, engine: str | None, planning: str | None) -> Path:
 
 HEAD = "成本档位: 草集\n"
 BODY = "\n## 一、定位表\n\n| 平台 | B 站 |\n"
+#: 真实语料的头部形态：H1 标题与引用块在上，成本档位在其后（negentropy 30 份里 29 份）。
+H1 = "# 策划案：示例集\n\n> 信源：示例论文；受众：泛科技。\n\n"
 
 
 @pytest.mark.parametrize(
@@ -85,6 +104,15 @@ BODY = "\n## 一、定位表\n\n| 平台 | B 站 |\n"
             + "渲染引擎：remotion（R0；回退 无）回退自 hyperframes，原因：字重不对\n"
             + BODY,
         ),
+        # 第五章回退：规则不变、引擎换成该规则回退路径里的引擎
+        (None, HEAD + "渲染引擎: remotion（R8；回退 无）回退自 hyperframes\n" + BODY),
+        ("hyperframes", HEAD + "渲染引擎: hyperframes（R5；回退 remotion）\n" + BODY),
+        # H1 与引用块在上：改前遇 H1 即停，HF 集被误报缺声明
+        (
+            "hyperframes",
+            H1 + HEAD + "渲染引擎: hyperframes（R8；回退 remotion）\n" + BODY,
+        ),
+        (None, H1 + HEAD + BODY),
     ],
 )
 def test_declaration_gate_passes(tmp_path, engine, planning):
@@ -114,6 +142,28 @@ def test_declaration_gate_passes(tmp_path, engine, planning):
             "hyperframes",
             HEAD + BODY + "渲染引擎: hyperframes（R8；回退 remotion）\n",
             ["缺渲染引擎声明"],
+        ),
+        # 真实头部形态下 Remotion 集误声明 hyperframes：改前遇 H1 即停、静默通过
+        (
+            None,
+            H1 + HEAD + "渲染引擎: hyperframes（R8；回退 remotion）\n" + BODY,
+            ["声明 hyperframes", "生效值是 remotion"],
+        ),
+        (
+            None,
+            H1 + "> 渲染引擎: hyperframes（R8；回退 remotion）\n" + BODY,
+            ["声明 hyperframes", "生效值是 remotion"],
+        ),
+        # HF 只经 R0、R1、R7、R8 与 R5 的回退进入：改前只查 ID 在 R0 至 R9 之内
+        (
+            "hyperframes",
+            HEAD + "渲染引擎: hyperframes（R9；回退 无）\n" + BODY,
+            ["规则 R9 只能配 remotion"],
+        ),
+        (
+            "hyperframes",
+            HEAD + "渲染引擎: hyperframes（R3；回退 无）\n" + BODY,
+            ["规则 R3 只能配 remotion"],
         ),
     ],
 )
