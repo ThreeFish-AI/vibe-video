@@ -17,7 +17,7 @@
 | 文件 | 改动 | 爆炸半径 | 期 |
 |---|---|---|---|
 | [scripts/config.py](../../scripts/config.py) | SCHEMA 加 `render.engine`，取值 remotion 或 hyperframes，缺省 remotion | 所有读 pipeline.toml 的入口；缺省值保证存量集不变 | A |
-| [scripts/qa_frames.py](../../scripts/qa_frames.py)、[record_archify.py](../../scripts/record_archify.py)、[record_archify_all.py](../../scripts/record_archify_all.py)、[archify_lead.py](../../scripts/archify_lead.py)、[tempo_audio.py](../../scripts/tempo_audio.py) | 收敛到一个 ffmpeg 解析函数：环境变量 `VIBE_VIDEO_FFMPEG` 优先，否则沿用现在的 `pnpm exec remotion ffmpeg` 与 `find_remotion()` | 抽帧 QA、archify 录制、提速链；不设环境变量时行为不变 | A |
+| [scripts/qa_frames.py](../../scripts/qa_frames.py)、[record_archify.py](../../scripts/record_archify.py)、[record_archify_all.py](../../scripts/record_archify_all.py)、[archify_lead.py](../../scripts/archify_lead.py)、[tempo_audio.py](../../scripts/tempo_audio.py) | 按分集引擎分派 ffmpeg（[engines.py](../../scripts/engines.py)）：hyperframes 集读 `VIBE_VIDEO_FFMPEG`，未设即大声退出；Remotion 集不读环境变量，沿用现在的 `pnpm exec remotion ffmpeg` 与 `find_remotion()`；archify 录制经 `--project $P` 得知分集引擎 | 抽帧 QA、archify 录制、提速链；Remotion 集行为不变 | A |
 | [scripts/verify_skeleton.py](../../scripts/verify_skeleton.py) | 按集读 `render.engine` 选模板与 skeleton.toml；I1 按（系列, 引擎）分组；缺字段按 remotion | 全部存量集，风险最高，须前后逐字对拍 | A |
 | [references/PIPELINE.md](../../references/PIPELINE.md) | §七 改写引擎结论并指向路由协议；§八 加 HyperFrames 与 GSAP 许可行；§九 加 HF 钉版策略；环境变量表登记 `VIBE_VIDEO_FFMPEG`；pipeline.toml 字段表加 `render.engine` | 全部阶段规格的引用面 | A、B |
 | `assets/hyperframes-skeleton/`（新） | `skeleton.toml`；根 `index.html` 模板（字幕带、章节进度条、字体自声明）；`compositions/` 场景样例；`vendor/gsap.min.js` 与许可文件；`package.json.tmpl`（精确钉版）；`pnpm-workspace.yaml`；`pipeline.toml.tmpl`（带 `[render] engine`）；三份引擎无关的薄包装 | 只影响 `--engine hyperframes` 新建的集 | B |

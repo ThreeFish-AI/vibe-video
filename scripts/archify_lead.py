@@ -6,7 +6,9 @@
 本脚本直接在像素上找白闪的**末帧**，其后一帧即故事第一拍 —— 把估算换成测量。
 
 remotion 内置 ffmpeg 编译时 `--disable-filters`（signalstats/movie 均不可用），
-故走「抽帧 + PIL 测亮度」而非 lavfi 滤镜链。
+故走「抽帧 + PIL 测亮度」而非 lavfi 滤镜链。ffmpeg 按本集引擎取：Remotion 集用本集
+video/ 下的 remotion 内置二进制，hyperframes 集用 `VIBE_VIDEO_FFMPEG` 指向的完整构建，
+两条路径判据相同。
 
 用法（任意目录）：
   uv run --no-project --with pillow $T/scripts/archify_lead.py \
@@ -18,24 +20,37 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import engines  # noqa: E402 - 按引擎取 ffmpeg（完整构建判据的单一事实源）
+
 WHITE = 200.0  # 白闪判据：32x18 灰度均值（页面底色 #0E1116 ≈ 14）
 
 
+def ffmpeg_cmd(root: Path) -> tuple[list[str], Path | None]:
+    """→ (ffmpeg 命令前缀, 工作目录)：Remotion 集逐字沿用本集 remotion 内置二进制。"""
+    if engines.engine_of(root) == "hyperframes":
+        return [str(engines.full_ffmpeg())], None  # HF 集没有 remotion 内置 ffmpeg
+    exe = root / "video" / "node_modules" / ".bin" / "remotion"
+    if not exe.is_file():
+        raise SystemExit("缺 video/node_modules —— 先 pnpm install")
+    return [str(exe), "ffmpeg"], root / "video"
+
+
 def probe_lead(
-    ffmpeg: Path, cwd: Path, webm: Path, window: float, fps: int = 25
+    ffmpeg: list[str], cwd: Path | None, webm: Path, window: float, fps: int = 25
 ) -> float | None:
     """返回白闪末帧之后的时间戳（秒）；找不到白闪返回 None。"""
     with tempfile.TemporaryDirectory() as td:
         out = Path(td)
         r = subprocess.run(
             [
-                str(ffmpeg),
-                "ffmpeg",
+                *ffmpeg,
                 "-v",
                 "error",
                 "-i",
@@ -51,7 +66,7 @@ def probe_lead(
             capture_output=True,
             text=True,
             timeout=180,
-            cwd=str(cwd),
+            cwd=str(cwd) if cwd else None,
             check=False,
         )
         frames = sorted(out.glob("f*.png"))
@@ -70,9 +85,7 @@ def probe_lead(
 
 def run(root: Path, window: float) -> None:
     archify = root / "video" / "public" / "archify"
-    ffmpeg = root / "video" / "node_modules" / ".bin" / "remotion"
-    if not ffmpeg.is_file():
-        raise SystemExit("缺 video/node_modules —— 先 pnpm install")
+    ffmpeg, cwd = ffmpeg_cmd(root)
 
     total = fixed = missing = 0
     for sc in sorted(archify.glob("*.json")):
@@ -91,7 +104,7 @@ def run(root: Path, window: float) -> None:
             # 写死 25 一旦录制掉帧就会把所有 lead_sec 整体缩放（--min-fps 18 拦不住）
             lead = probe_lead(
                 ffmpeg,
-                root / "video",
+                cwd,
                 webm,
                 window,
                 int(round(ch.get("measured_fps") or 25)),

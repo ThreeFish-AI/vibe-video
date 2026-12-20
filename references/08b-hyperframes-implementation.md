@@ -103,4 +103,4 @@ uv run --no-project $T/scripts/pipeline.py --project $P render --final
 - **可复现**：同一输入两次渲染逐字节相同。D 期试点集《同一份配音，两种引擎》（edge 配音 8 句、3 幕、1430 帧）两次草渲 md5 均为 `9886518beae6df5207ed178717ed96e8`；按幕与 `--last-n 6` 的 `qa --check` 均为 FAIL 0、WARN 0；M4 单机草渲 13.9 至 16.4 s，终渲 17.1 s。
 - **钉版**：`hyperframes` 精确钉版，GSAP 钉死一份 vendor 文件；追新与升级规则见 [PIPELINE.md](./PIPELINE.md)「依赖与版本策略」节的 HyperFrames 与 GSAP 条。
 
-**已知局限**：archify 录制工具（`record_archify.py` 一族）仍借工作区里任一 Remotion 集的内置 ffmpeg，纯 HF 工作区暂时录不了 archify 动效；HF 场景没有 `tsc` 一类的类型门，静态检查只有 `hyperframes lint` 与 hf_compile 的契约门，场景脚本写错要到渲染或 `hyperframes check` 才暴露。
+**已知局限**：HF 骨架没有 archify 回放层，含 archify 回放的集按 R4 走 Remotion；录制工具本身已按引擎取 ffmpeg（`record_archify_all.py --project $P` 对 HF 集读 `VIBE_VIDEO_FFMPEG`），纯 HF 工作区也能录出 mp4 与末帧，但 HF 场景怎么接这些素材还没测过；HF 场景没有 `tsc` 一类的类型门，静态检查只有 `hyperframes lint` 与 hf_compile 的契约门，场景脚本写错要到渲染或 `hyperframes check` 才暴露。
