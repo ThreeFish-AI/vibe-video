@@ -7,7 +7,7 @@
 
 ## 一、Pipeline 总览（10 Stages）
 
-![科普视频 Pipeline 十阶段双层流水线总览：内容层（文档驱动）① 信源精读取证 → ② 策划案 → ③ 逐字稿 narration.md（单一事实源）→ ④ 双重校验 → ⑤ 成文优化 → ⑥ 分镜表；生产层（工具驱动）由 ⑤ 定稿后下行 ⑦ TTS 合成、⑥ 下行 ⑧ Remotion 场景实现，二者汇合后经 ⑨ 草渲+抽帧 QA 迭代修正，最终 ⑩ 终渲交付 1080p30。](../docs/diagrams/pipeline-layers/pipeline-layers-dark.png)
+![科普视频 Pipeline 十阶段双层流水线总览：内容层（文档驱动）① 信源精读取证 → ② 策划案 → ③ 逐字稿 narration.md（单一事实源）→ ④ 双重校验 → ⑤ 成文优化 → ⑥ 分镜表；生产层（工具驱动）由 ⑤ 定稿后下行 ⑦ TTS 合成、⑥ 下行 ⑧ 场景实现（代码动画，引擎按系列选定），二者汇合后经 ⑨ 草渲+抽帧 QA 迭代修正，最终 ⑩ 终渲交付 1080p30。](../docs/diagrams/pipeline-layers/pipeline-layers-dark.png)
 
 > 图源（可 diff 文本）：[`pipeline-layers.mmd`](../docs/diagrams/pipeline-layers/pipeline-layers.mmd) · 交互版（下载到本地打开）：[`pipeline-layers.html`](../docs/diagrams/pipeline-layers/pipeline-layers.html)
 
@@ -42,7 +42,7 @@ V=$W/voices                   # 音色样本目录（整目录 gitignored，生�
 | `INDEXTTS_SERVER` | IndexTTS 服务地址，覆盖 `pipeline.toml` 的 `tts.server`（见下方字段表） | 无（回落 `tts.server` 缺省 `http://127.0.0.1:8766`） |
 | `VIBE_VIDEO_DELIVER_ROOT` | 交付归档根路径（`deliver` 子命令；`--root` 一次性优先于此） | 无（未配置时 deliver 大声退出并列两渠道） |
 | `VIBE_VIDEO_TEST_WORKSPACE` | 测试集成模式：指向真实内容工作区做真树回归 | 无（单测用 fixture） |
-| `VIBE_VIDEO_FFMPEG` | 完整 ffmpeg 路径（须含 psnr/afade/alimiter，ffprobe 取同目录），只给 `render.engine = "hyperframes"` 的集用：HF 渲染与该集抽帧 QA 都读它；Remotion 集不读，照旧用 remotion 内置 ffmpeg | 无（HF 集未设即大声退出） |
+| `VIBE_VIDEO_FFMPEG` | 完整 ffmpeg 路径（须含 psnr/afade/alimiter，ffprobe 取同目录），只给 `render.engine = "hyperframes"` 的集用：HF 渲染、该集抽帧 QA 与 archify 录制（`--project` 指向该集时）都读它；Remotion 集不读，照旧用 remotion 内置 ffmpeg | 无（HF 集未设即大声退出） |
 
 ## 二、工程目录约定
 
@@ -130,7 +130,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build
 | [scripts/prospect_ref.py](../scripts/prospect_ref.py) | 参考样本选段勘探（按 F0/起伏/音节率/限带质心筛「更亮更轻快」的候选起点）+ `--accept` **保真度验收**（削波/底噪/动态/有效带宽/超 15s，与风格分正交；损伤事后无法弥补故只否决不加权） | 无工程薄包装，从 $T 调用：`uv run --no-project --with soundfile --with numpy $T/scripts/prospect_ref.py <源音频…>`，见 [VOICE-CLONING.md §3.2](./VOICE-CLONING.md) |
 | [scripts/pipeline.py](../scripts/pipeline.py) | **单入口编排**（上表） | `uv run --no-project $T/scripts/pipeline.py --project $P tts` |
 | [scripts/timeline.py](../scripts/timeline.py) | 时间轴 Python 侧实现（与 timing.ts 同构，直读 timing.json） | 被 qa_frames/captions/check_script/hf_compile 复用 |
-| [scripts/engines.py](../scripts/engines.py) | 渲染引擎注册处：引擎 → 骨架模板目录、分集引擎判定（读 `render.engine`）、ffmpeg 选择（Remotion 集用内置 ffmpeg，HF 集读 `VIBE_VIDEO_FFMPEG`） | 库，被 scaffold、verify_skeleton、pipeline、qa_frames、tempo_audio、check_script 复用 |
+| [scripts/engines.py](../scripts/engines.py) | 渲染引擎注册处：引擎 → 骨架模板目录、分集引擎判定（读 `render.engine`）、ffmpeg 选择（Remotion 集用内置 ffmpeg，HF 集读 `VIBE_VIDEO_FFMPEG`） | 库，被 scaffold、verify_skeleton、pipeline、qa_frames、tempo_audio、check_script、record_archify、archify_lead 复用 |
 | [scripts/hf_compile.py](../scripts/hf_compile.py) | HyperFrames 集的时间轴编译：manifest 经 timeline.py 算帧号 → 生成根 `video/index.html`（幕宿主、字幕与音频的 `data-start`/`data-duration`，句级帧号注入 `window.__VV__`）；同时执法场景契约（幕文件缺失、`data-composition-id` 不符、直写系统字体族名即 FAIL）。只给 `render.engine = "hyperframes"` 的集用，场景写法见 [08b](./08b-hyperframes-implementation.md) | `render` 子命令自动调用；单跑 `uv run --no-project $T/scripts/hf_compile.py --project $P` |
 | [scripts/storyboard.py](../scripts/storyboard.py) | 分镜表行文法唯一实现（镜号/句区间/画面三列行集 + beat 区间解析，纯函数库、无 IO） | 被 check_script/check_archify_coverage/qa_frames 复用 |
 | [scripts/check_script.py](../scripts/check_script.py) | ④⑥ 内容门：beat 覆盖性 / 时长预算双口径 / SceneFade 不变式 / 画面文字复述口播（缺省 FAIL）/ `--check-scenes` 分镜↔代码互比 / `--pron-gate` 语义读音门（FAIL，I-014）/ `--term-density` 术语密度预算（WARN，I-015，见 04 B 节） | `uv run --no-project scripts/check_script.py --check-scenes` |
@@ -150,7 +150,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build
 | [scripts/tts_progress.py](../scripts/tts_progress.py) | IndexTTS 长跑**旁路**监视：按逐句 mp3 的 mtime 序列重建墙钟进度 + 滚动秒/字 vs 基线（与合成进程零耦合、退出码恒 0——监视器不打断长跑；越阈先分因：负载竞争可继续只重排期，热节流才须中止验证环境） | 长跑期间另开终端：`uv run --no-project $T/scripts/tts_progress.py --project $P` |
 | [scripts/tts_bench.py](../scripts/tts_bench.py) | 合成耗时基准与**测量环境体检**（**运行于 index-tts 环境**，同 vibe-tts 的 vibe_tts_server.py）：A/A 复现性判定 + 分段计时 + 换页/分配器诊断。本机漂移已定因为热节流，做任何耗时 A/B 前先用它确认环境合格 | 在 `~/tools/index-tts` 内：`./.venv/bin/python $T/scripts/tts_bench.py --check-only`；A/A 见 [INDEXTTS-2.5-ADVANCED.md §6.5](./INDEXTTS-2.5-ADVANCED.md) |
 | [scripts/tts_resume.py](../scripts/tts_resume.py) | IndexTTS 长跑**自愈编排**（I-022，纯标准库）：健康检查（`/health`，`ok` 为真）→ 不健康或客户端失败后**按端口**冷重启服务（kill 判据=作用面，只杀该端口 LISTEN，勿 pkill -f）→ 以**真实退出码**（subprocess.run 直取 returncode，禁 ``cmd \| tail; $?`` 管道尾食）续跑 tts.py（幂等缓存从断点续）；连续 N 轮失败（`--max-restarts`，缺省 3）放弃并非零退出；入口硬门禁客户端依赖（mutagen 缺即大声退出，不进循环——否则首句合成成功、测时长才崩）；`--` 之后参数原样转发 tts.py——**入口预检：转发参数缺 `--final-voice` 即拒（先于任何冷重启；I-040 人为触发——授权缺失不出现在循环内，循环保持 I-022 既有自愈语义不变）** | 工作区内：`uv run --no-project --with mutagen $T/scripts/tts_resume.py -- --engine indextts --final-voice --project $P --ref $V/<样本>.wav --expect-ref-sha1 <指纹>`；服务启动命令缺省从 tts.py 同构派生（`--server-cmd` 覆写、根走 `VIBE_VIDEO_INDEX_TTS_ROOT`）；服务端能力透传 `--use-qwen-emo`（`--emo-text` 自然语言情感的长跑必传，缺省不带——story 档块情感走台本向量，I-035）；MPS 显存上限走 `--mps-mem-limit-gib` flag 直传（0=禁用 high watermark；缺省命令路径 env 兜底被服务端缺省 setter 覆盖、实测无效，I-036——`--mps-high-ratio` env 兜底仅 `--server-cmd` 自定义命令生效且须配对，I-017） |
-| [scripts/record_archify.py](../scripts/record_archify.py) | archify 图解录制器：Playwright 驱动系统 Chrome 的**无头**实例，逐章录 mp4/webm + 末帧 PNG + sidecar（单 browser 跨章复用、每章独立 context；生命周期纪律见 §十） | `uv run --with playwright $T/scripts/record_archify.py <图.html> /dev/null <sidecar.json> --mode chapter --all-chapters --out-dir <目录>`（批量重录走下行） |
+| [scripts/record_archify.py](../scripts/record_archify.py) | archify 图解录制器：Playwright 驱动系统 Chrome 的**无头**实例，逐章录 mp4/webm + 末帧 PNG + sidecar（单 browser 跨章复用、每章独立 context；生命周期纪律见 §十）；编码用的 ffmpeg 按 `--project` 指定分集的引擎取，省略时借工作区任一 Remotion 集的内置 ffmpeg | `uv run --with playwright $T/scripts/record_archify.py <图.html> /dev/null <sidecar.json> --mode chapter --all-chapters --out-dir <目录>`（批量重录走下行） |
 | [scripts/record_archify_all.py](../scripts/record_archify_all.py) | archify 逐图批量重录驱动：默认**进程内跨图复用单 Headless Chrome 实例 + 单图异常隔离重启 supervisor**（`--reuse-browser` 缺省开启，`--no-reuse-browser` 退回逐图独立子进程；见 §十）；含产物新鲜度 / 章节集对齐跳过判据与帧率基线比对 | `uv run --with playwright $T/scripts/record_archify_all.py --project $P` |
 
 中心脚本以 `--project <工程根>` 参数化；工程内 `scripts/*.py` 与工作区 `scripts/*.py` 为薄包装（透传参数、保持原 CLI）。改造/迭代只改 `$T/scripts/`，验证门 = 受影响工程的 `narration.json` / `manifest.json` 字节级不变。
@@ -266,7 +266,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
    > `pnpm-workspace.yaml` 的 `allowBuilds`（[ISSUE-076](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/.agents/issue.md)）。骨架已显式允许
    > `esbuild`，勿改回旧字段；缺失该许可会以 `ERR_PNPM_IGNORED_BUILDS` 中断安装并留下半残
    > `node_modules`。
-4. **登记到 `$W/series.json`**（阻塞门：`check_series.py` 规则 4 反向执法——未登记目录一旦写下 `script/narration.md` 即 FAIL；脚手架期为 WARN 分级）：顶层是 `seriesList[]`，新系列追加一个 series 对象（`id` / `title` / `sourceKind` / `rule` / `episodes`），既有系列的新集追加到其 `episodes`；集条目至少写 `episode` / `slug` / `title` / `cardSub` / `path`（build 从 `cardSub` 派生系列层，缺这个键会以 KeyError 中断 build）。同步 `$W/series.md` 的分节表格。**分级是刻意的**：脚手架期（还没写 `narration.md`）只报 WARN，否则「先登记要先定色板色值、先写要先登记」会把新集夹死在两条门之间；`narration.md` 一落盘即转 FAIL——那一刻规则 1 的反串线扫描才真正需要看见它。`verify_skeleton.py` 也会点名孤儿工程目录，但保持 WARN 不计入未登记漂移（`--strict` 不失败）：漂移门管骨架一致性，登记是清单问题，阻塞执法只放在 `check_series.py` 一处。
+4. **登记到 `$W/series.json`**（阻塞门：`check_series.py` 规则 4 反向执法——未登记目录一旦写下 `script/narration.md` 即 FAIL；脚手架期为 WARN 分级）：顶层是 `seriesList[]`，新系列追加一个 series 对象（`id` / `title` / `sourceKind` / `rule` / `episodes`），既有系列的新集追加到其 `episodes`；集条目至少写 `episode` / `slug` / `title` / `cardSub` / `path`（build 从 `cardSub` 的「 · 」前一段派生系列层，缺 `title`、缺 `cardSub` 或层名为空时 build 报 FAIL 并点名是哪几条）。同步 `$W/series.md` 的分节表格。**分级是刻意的**：脚手架期（还没写 `narration.md`）只报 WARN，否则「先登记要先定色板色值、先写要先登记」会把新集夹死在两条门之间；`narration.md` 一落盘即转 FAIL——那一刻规则 1 的反串线扫描才真正需要看见它。`verify_skeleton.py` 也会点名孤儿工程目录，但保持 WARN 不计入未登记漂移（`--strict` 不失败）：漂移门管骨架一致性，登记是清单问题，阻塞执法只放在 `check_series.py` 一处。
 5. 按阶段规格 01→06 顺序走内容层（④ 校验后 ⑤ 成文优化定稿），再进生产层。Stage ① 先判**信源型别**：论文型走 A 型（`paper_extract.py` + `paper-notes.md`），文档/代码/课程站点型走 B 型（`source_ledger.py` + `source-notes.md` + 证据三级），guided-learn 精读产物走 C 型（`gl-notes.md` + 原始信源清单 + 穿透抽查），见 [references/01](./01-source-extraction.md)。
 
 ## 七、工程模式
