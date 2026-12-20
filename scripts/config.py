@@ -42,6 +42,9 @@ import tomllib
 
 import langs
 
+#: render.engine 取值域（默认值仍只住 SCHEMA；分派实现见 engines.py）
+RENDER_ENGINES = ("remotion", "hyperframes")
+
 #: (点分键路径, 类型, 默认值, 必填条件, 说明)
 #: 必填条件：True = 恒必填；str = 条件表达式（当前只支持 "engine==indextts"）；False = 可选
 SCHEMA: tuple[tuple[str, type, object, object, str], ...] = (
@@ -132,6 +135,13 @@ SCHEMA: tuple[tuple[str, type, object, object, str], ...] = (
     ),
     ("render.draft_scale", float, 0.5, False, "机制常数；qa --scale 推断依赖它"),
     ("render.draft_jpeg_quality", int, 60, False, "机制常数"),
+    (
+        "render.engine",
+        str,
+        "remotion",
+        False,
+        "渲染引擎 remotion | hyperframes；② 策划按路由协议判定，系列内固定",
+    ),
     (
         "archify.min_diagrams",
         int,
@@ -296,6 +306,24 @@ def default(dotted: str):
     if dotted not in _DEFAULTS:
         raise KeyError(f"{dotted} 不在 SCHEMA 中（拼错？可选键表见本模块 SCHEMA）")
     return _DEFAULTS[dotted]
+
+
+def render_engine(root: Path) -> str:
+    """→ 分集渲染引擎：缺 pipeline.toml 或缺键 = SCHEMA 默认值（remotion）。
+
+    只读 `[render] engine` 一键、不跑全量校验：骨架门与渲染/QA 分派要在配置
+    别处有错时照样认得引擎。取值域外抛 ValueError——拼错的引擎名若静默落回
+    remotion，HF 集会被当 Remotion 集过骨架门，满屏「缺失」反而掩盖真因。"""
+    path = root / "pipeline.toml"
+    raw = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    val = _get(raw, "render.engine")
+    if val is None:
+        return default("render.engine")
+    if val not in RENDER_ENGINES:
+        raise ValueError(
+            f"{path}: render.engine 应为 {' | '.join(RENDER_ENGINES)}，实际 {val!r}"
+        )
+    return val
 
 
 def _get(cfg: dict, dotted: str):
@@ -472,6 +500,9 @@ def validate(
     ds = _get(cfg, "render.draft_scale") if in_scope("render.x") else None
     if isinstance(ds, (int, float)) and not (0 < ds <= 1):
         fails.append(f"render.draft_scale 应落在 (0, 1]，实际 {ds}")
+    eng = _get(cfg, "render.engine") if in_scope("render.x") else None
+    if isinstance(eng, str) and eng not in RENDER_ENGINES:
+        fails.append(f"render.engine 应为 {' | '.join(RENDER_ENGINES)}，实际 {eng!r}")
     sha = _get(cfg, "tts.ref_sha1") if in_scope("tts.x") else None
     if isinstance(sha, str) and len(sha) != 12:
         fails.append(f"tts.ref_sha1 应为 12 位（同 tts.py 口径），实际 {len(sha)} 位")

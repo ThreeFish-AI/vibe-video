@@ -42,6 +42,7 @@ V=$W/voices                   # 音色样本目录（整目录 gitignored，生�
 | `INDEXTTS_SERVER` | IndexTTS 服务地址，覆盖 `pipeline.toml` 的 `tts.server`（见下方字段表） | 无（回落 `tts.server` 缺省 `http://127.0.0.1:8766`） |
 | `VIBE_VIDEO_DELIVER_ROOT` | 交付归档根路径（`deliver` 子命令；`--root` 一次性优先于此） | 无（未配置时 deliver 大声退出并列两渠道） |
 | `VIBE_VIDEO_TEST_WORKSPACE` | 测试集成模式：指向真实内容工作区做真树回归 | 无（单测用 fixture） |
+| `VIBE_VIDEO_FFMPEG` | 完整 ffmpeg 路径（须含 psnr/afade/alimiter，ffprobe 取同目录），只给 `render.engine = "hyperframes"` 的集用：HF 渲染与该集抽帧 QA 都读它；Remotion 集不读，照旧用 remotion 内置 ffmpeg | 无（HF 集未设即大声退出） |
 
 ## 二、工程目录约定
 
@@ -174,6 +175,7 @@ schema、默认值与校验的单一事实源是 [scripts/config.py](../scripts/
 | `tts.server`                    |                 | `http://127.0.0.1:8766` | **机器属性**：可用 `INDEXTTS_SERVER` 覆盖，永不写进 toml                                                                       |
 | `render.draft_scale`            |                 | `0.5`                   | 机制常数（`qa --scale` 推断依赖它）                                                                                            |
 | `render.draft_jpeg_quality`     |                 | `60`                    | 机制常数                                                                                                                       |
+| `render.engine`                 |                 | `"remotion"`            | **策略声明**：渲染引擎 `remotion` \| `hyperframes`；② 策划按路由协议判定、系列内固定，缺键即 Remotion（存量集零改动） |
 | `qa.max_dark_sec`               |                 | `8.0`                   | 机制常数（I-020 纯底色段门：qa_frames `--check` 内容区无内容像素持续 ≥ 此秒数 FAIL；0 = 关闭）                                                              |
 | `archify.min_diagrams`          |                 | `1`                     | 丰富度地板：views 图数下限；目标值由本集 toml 覆写（策略声明）                                                                 |
 | `archify.min_cues`              |                 | `2`                     | cue 总数下限；同上                                                                                                             |

@@ -10,6 +10,10 @@
   I2 模板不过期：baselineOf 指定的系列必须与 assets/video-skeleton 一致
       —— 单集系列的 I1 是空条件（无比较对象），故 I2 不可省
 
+双引擎：每集按 pipeline.toml 的 `[render] engine`（缺键 = remotion）各对各的模板
+（engines.TEMPLATES），I1 按（系列, 引擎）分组。全 Remotion 工作区的输出与单引擎
+时代逐字相同：引擎相关的行只在出现非 remotion 集或引擎声明有误时才打印。
+
 两者**共用同一个逃逸口**（工作区 vibe-video.toml 的 `[[skeleton.drift]]`，格式见
 skeleton.toml「合法偏离登记」节，判定见 exempt()）：语义不一致
 会让单集系列拿不到文档承诺的豁免（I1 放行、I2 仍红，登记者无路可走）。豁免按
@@ -40,9 +44,11 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import config  # noqa: E402
+import engines  # noqa: E402
 import paths  # noqa: E402 - SKILL 模块级、WORKSPACE 惰性解析
 
-TEMPLATE = paths.SKILL / "assets" / "video-skeleton"
+TEMPLATE = engines.TEMPLATES["remotion"]
 SKELETON_TOML = TEMPLATE / "skeleton.toml"
 #: 登记表键：条目指向具体集（内容），只许住工作区 vibe-video.toml 的 [skeleton]。
 REGISTRY_KEYS = ("drift", "generation")
@@ -84,15 +90,15 @@ def structured_package(text: str) -> str:
     )
 
 
-def template_source(rel: str) -> Path:
+def template_source(rel: str, template: Path = TEMPLATE) -> Path:
     """模板侧路径：`.tmpl` 是唯一例外——scaffold 渲染前后的同构性由 scaffold.py
     保证（frozen 档字节直拷、structured 档只比结构键），故比对时读渲染前原文。
     structured 的占位符 {{SLUG}}/{{TITLE}} 恰在被忽略的 name/description 里，
     json 解析不受影响；frozen 档无 .tmpl 文件，此回退对它不生效。"""
-    plain = TEMPLATE / rel
-    if plain.is_file() or not (TEMPLATE / f"{rel}.tmpl").is_file():
+    plain = template / rel
+    if plain.is_file() or not (template / f"{rel}.tmpl").is_file():
         return plain
-    return TEMPLATE / f"{rel}.tmpl"
+    return template / f"{rel}.tmpl"
 
 
 def fingerprint(path: Path, rel: str, cls: str) -> str | None:
@@ -220,12 +226,50 @@ def registry_problems(reg: dict, classes: dict[str, list[str]]) -> list[str]:
     return out
 
 
-def load_registry(skel: dict) -> dict:
+def engine_skeletons() -> dict[str, dict]:
+    """→ {引擎: skeleton.toml}；模板未落地的引擎不在表内（声明它的集按缺模板点名）。"""
+    return {
+        eng: tomllib.loads((t / "skeleton.toml").read_text(encoding="utf-8"))
+        for eng, t in engines.TEMPLATES.items()
+        if (t / "skeleton.toml").is_file()
+    }
+
+
+def union_classes(skels: dict[str, dict]) -> dict[str, list[str]]:
+    """→ 各引擎受门档位的并集：工作区登记表的路径校验面（两份模板共有的路径
+    档位须一致，由 tests/test_skeleton.py 钉住）。"""
+    out: dict[str, list[str]] = {}
+    for skel in skels.values():
+        for cls, rels in skel["classes"].items():
+            bucket = out.setdefault(cls, [])
+            bucket.extend(r for r in rels if r not in bucket)
+    return out
+
+
+def load_registry(skels: dict[str, dict]) -> dict:
     """→ 工作区 vibe-video.toml 的 [skeleton] 表；文件/表缺失 = 无登记（新工作区默认态）。
 
     登记指向具体集（内容），随内容走而不随模板分发：skill 侧 skeleton.toml 出现
     登记键即大声退出——静默忽略会让登记者以为已豁免，合并两处则是 split-brain。
     工作区登记格式不合法同样大声退出（判据见 registry_problems）。"""
+    for eng, skel in skels.items():
+        _refuse_skill_side_registry(skel, engines.TEMPLATES[eng] / "skeleton.toml")
+    ws_toml = paths.WORKSPACE / "vibe-video.toml"
+    if not ws_toml.is_file():
+        return {}
+    reg = tomllib.loads(ws_toml.read_text(encoding="utf-8")).get("skeleton", {})
+    if problems := registry_problems(reg, union_classes(skels)):
+        sys.exit(
+            f"FAIL: {ws_toml} 的 [skeleton] 登记不合法（{len(problems)} 处）：\n  · "
+            + "\n  · ".join(problems)
+            + "\n  格式见 skeleton.toml「合法偏离登记」「骨架分代」两节；"
+            "指纹当前值先移出该条目跑一次本门，取报告里的 12 位值"
+        )
+    return reg
+
+
+def _refuse_skill_side_registry(skel: dict, toml_path: Path) -> None:
+    """skill 侧 skeleton.toml 出现登记键即大声退出（理由见 load_registry）。"""
     if leaked := [k for k in LEAK_KEYS if k in skel]:
         how = []
         if old := [k for k in leaked if k in REGISTRY_KEYS]:
@@ -237,23 +281,11 @@ def load_registry(skel: dict) -> dict:
         if "skeleton" in leaked:
             how.append("[skeleton.*] 已是工作区写法：整段原样移入，勿再加前缀")
         sys.exit(
-            f"FAIL: {SKELETON_TOML} 含登记表 {leaked}——合法偏离登记在工作区 "
+            f"FAIL: {toml_path} 含登记表 {leaked}——合法偏离登记在工作区 "
             "$W/vibe-video.toml 的 [[skeleton.drift]] / [[skeleton.generation]]（"
             + "；".join(how)
             + "；格式见 skeleton.toml「合法偏离登记」节），skill 模板不携带集名"
         )
-    ws_toml = paths.WORKSPACE / "vibe-video.toml"
-    if not ws_toml.is_file():
-        return {}
-    reg = tomllib.loads(ws_toml.read_text(encoding="utf-8")).get("skeleton", {})
-    if problems := registry_problems(reg, skel["classes"]):
-        sys.exit(
-            f"FAIL: {ws_toml} 的 [skeleton] 登记不合法（{len(problems)} 处）：\n  · "
-            + "\n  · ".join(problems)
-            + "\n  格式见 skeleton.toml「合法偏离登记」「骨架分代」两节；"
-            "指纹当前值先移出该条目跑一次本门，取报告里的 12 位值"
-        )
-    return reg
 
 
 def main() -> int:
@@ -261,10 +293,9 @@ def main() -> int:
     ap.add_argument("--strict", action="store_true", help="有未登记漂移即退出码 1")
     args = ap.parse_args()
 
-    skel = tomllib.loads(SKELETON_TOML.read_text(encoding="utf-8"))
-    classes: dict[str, list[str]] = skel["classes"]
-    baseline_series = skel.get("baselineOf")
-    reg = load_registry(skel)
+    skels = engine_skeletons()
+    baseline_series = skels["remotion"].get("baselineOf")
+    reg = load_registry(skels)
     #: 登记表 → (reason, fingerprint)。**指纹钉住的是「已知的那处偏离」**：
     #: 不带指纹的豁免以 (episode, path) 为键无条件放行，于是该文件此后对任何改动
     #: 都永久免检——而 Main.tsx 恰是每集都要动的文件，等于把最该看的地方蒙上。
@@ -300,7 +331,31 @@ def main() -> int:
             "模板时新性暂无担保（新工作区首个系列落成后自愈）"
         )
 
-    gated = [(rel, cls) for cls in GATED_CLASSES for rel in classes.get(cls, [])]
+    gated_of = {
+        eng: [(rel, cls) for cls in GATED_CLASSES for rel in sk["classes"].get(cls, [])]
+        for eng, sk in skels.items()
+    }
+    gated = gated_of["remotion"]
+
+    #: 每集引擎：取值域外、或声明了模板未落地的引擎，单独点名并计入未登记，
+    #: 不拿去比任何模板（拿 Remotion 模板比只会刷一屏「缺失」掩盖真因）。
+    engine_of: dict[str, str] = {}
+    engine_problems: list[str] = []
+    for s in series_list:
+        for e in s["episodes"]:
+            root = paths.WORKSPACE / e.get("path", f"episodes/{e['slug']}")
+            try:
+                eng = config.render_engine(root)
+            except ValueError as err:
+                engine_problems.append(f"{e['slug']}：{err}")
+                continue
+            if eng not in skels:
+                engine_problems.append(
+                    f"{e['slug']}：render.engine = {eng!r}，"
+                    f"模板 {engines.TEMPLATES[eng]} 未落地"
+                )
+                continue
+            engine_of[e["slug"]] = eng
 
     unregistered = 0
     #: (代 id, slug) → {rel: 'new' | 'old'}：分代状态收集——GENERATION-MIXED
@@ -309,10 +364,16 @@ def main() -> int:
     #: 优先，报告归 drift 语义）；既非当代模板、亦非登记旧代或 drift 放行的文件
     #: 走普通 DRIFT 路径，不入表。
     gen_states: dict[tuple[str, str], dict[str, str]] = {}
-    print(f">> 骨架漂移门 · 模板 {TEMPLATE} · 受门 {len(gated)} 文件\n")
+    head = f">> 骨架漂移门 · 模板 {TEMPLATE} · 受门 {len(gated)} 文件"
+    for eng in [e for e in skels if e != "remotion" and e in engine_of.values()]:
+        head += f"\n   {eng} 集模板 {engines.TEMPLATES[eng]} · 受门 {len(gated_of[eng])} 文件"
+    print(head + "\n")
+    for msg in engine_problems:
+        unregistered += 1
+        print(f"    ENGINE {msg}")
 
     for series in series_list:
-        eps = [e["slug"] for e in series["episodes"]]
+        all_eps = [e["slug"] for e in series["episodes"]]
         #: 集工程根按 series.json `path` 字段解析（I-081）：一级系列子文件夹
         #: （episodes/<组>/<集目录>）经它登记；缺省回退平面惯例 episodes/<slug>
         #: （存量清单兼容）。旧口径直拼 episodes/<slug> 对嵌套集全数落空、
@@ -321,97 +382,114 @@ def main() -> int:
             e["slug"]: paths.WORKSPACE / e.get("path", f"episodes/{e['slug']}")
             for e in series["episodes"]
         }
-        is_baseline = series["id"] == baseline_series
-        tag = " [模板基线]" if is_baseline else ""
-        print(f"  系列 {series['id']}（{len(eps)} 集）{tag}")
-        for rel, cls in gated:
-            tmpl_path = template_source(rel)
-            tmpl_fp = fingerprint(tmpl_path, rel, cls)
-            fps = {
-                slug: fingerprint(dir_of[slug] / rel, rel, cls) or "缺失"
-                for slug in eps
-            }
+        tag = " [模板基线]" if series["id"] == baseline_series else ""
+        print(f"  系列 {series['id']}（{len(all_eps)} 集）{tag}")
+        groups = [
+            (eng, [s for s in all_eps if engine_of.get(s) == eng])
+            for eng in skels
+            if any(engine_of.get(s) == eng for s in all_eps)
+        ]
+        if len(groups) > 1:
+            mix = " / ".join(f"{eng} {len(g)} 集" for eng, g in groups)
+            print(
+                f"    ⚠️  系列内混用引擎（{mix}）：路由协议 R1 规定系列内引擎固定，"
+                "owner 显式指定时可保留；各组分别比对各自模板"
+            )
+        for engine, eps in groups:
+            if engine != "remotion":
+                print(f"    引擎 {engine}（{len(eps)} 集）")
+            is_baseline = series["id"] == skels[engine].get("baselineOf")
+            tmpl_root = engines.TEMPLATES[engine]
+            for rel, cls in gated_of[engine]:
+                tmpl_path = template_source(rel, tmpl_root)
+                tmpl_fp = fingerprint(tmpl_path, rel, cls)
+                fps = {
+                    slug: fingerprint(dir_of[slug] / rel, rel, cls) or "缺失"
+                    for slug in eps
+                }
 
-            # 分代状态收集 + 旧代可见性：独立于 I1 参照系——纯旧代系列里旧代指纹
-            # 恰是系列多数（I1 对它无话可说），旧代集仍须在报告里点名（INFO），
-            # 否则「13 集都停在旧代」会静默得像一切如常。旧代集在 I2 参照系选择
-            # 中同样静默（见下），这份 INFO 是唯一的逐集可见性。
-            for slug in eps:
-                g = gen_owner(generations, slug, rel)
-                if g is None:
-                    continue
-                if fps[slug] == tmpl_fp:
-                    gen_states.setdefault((g.id, slug), {})[rel] = "new"
-                elif (slug, rel) in registered:
-                    if exempt(registered, slug, rel, fps[slug]):
+                # 分代状态收集 + 旧代可见性：独立于 I1 参照系——纯旧代系列里旧代指纹
+                # 恰是系列多数（I1 对它无话可说），旧代集仍须在报告里点名（INFO），
+                # 否则「13 集都停在旧代」会静默得像一切如常。旧代集在 I2 参照系选择
+                # 中同样静默（见下），这份 INFO 是唯一的逐集可见性。
+                for slug in eps:
+                    g = gen_owner(generations, slug, rel)
+                    if g is None:
+                        continue
+                    if fps[slug] == tmpl_fp:
+                        gen_states.setdefault((g.id, slug), {})[rel] = "new"
+                    elif (slug, rel) in registered:
+                        if exempt(registered, slug, rel, fps[slug]):
+                            gen_states.setdefault((g.id, slug), {})[rel] = "old"
+                    elif fps[slug] == g.legacy[rel]:
                         gen_states.setdefault((g.id, slug), {})[rel] = "old"
-                elif fps[slug] == g.legacy[rel]:
-                    gen_states.setdefault((g.id, slug), {})[rel] = "old"
-                    print(f"    INFO  {rel} · {slug} 停在旧代 {g.id}（重渲时整组同步）")
-
-            seen: dict[str, list[str]] = {}
-            for slug, fp in fps.items():
-                seen.setdefault(fp, []).append(slug)
-
-            # 参照系：优先取模板指纹，其次取系列内多数——否则「与某人不一致」
-            # 会把符合模板的多数集反过来报成偏离方（判据必须有方向）。
-            if tmpl_fp and tmpl_fp in seen:
-                ref = tmpl_fp
-            else:
-                ref = max(seen, key=lambda k: (len(seen[k]), k))
-
-            # I1：系列内一致（相对参照系）
-            for fp, slugs in sorted(seen.items()):
-                if fp == ref:
-                    continue
-                for slug in slugs:
-                    if exempt(registered, slug, rel, fp):
-                        continue
-                    if (slug, rel) in registered:  # 登记在册但指纹已变
-                        unregistered += 1
                         print(
-                            f"    DRIFT-CHANGED {rel} · {slug} 现为 {fp}，"
-                            f"登记的是 {registered[(slug, rel)][1]}"
-                            f" —— 偏离内容已变，豁免失效：请复核后更新 $W/vibe-video.toml"
-                            " 的 [[skeleton.drift]]"
+                            f"    INFO  {rel} · {slug} 停在旧代 {g.id}（重渲时整组同步）"
                         )
-                        continue
-                    if generation_hit(generations, slug, rel, fp):
-                        # 整组停在旧代：合法态（逐文件 INFO 已在上方状态收集中
-                        # 打过）；半同步的原子性执法在主循环后的 GENERATION-MIXED。
-                        continue
-                    if cls == "overridable":
-                        print(f"    INFO  {rel} · {slug} 行使了覆写许可（{fp}）")
-                        continue
-                    unregistered += 1
-                    print(f"    DRIFT {rel} · {slug}（{fp}）≠ 参照（{ref}）")
 
-            # I2：模板不过期 / 不被绕过。**当前只有一份模板**，故对全部系列执法：
-            # 每集的 frozen 指纹必须等于模板，除非登记为漂移。只对基线系列执法的
-            # 初版被自己的正控击穿——单集系列的 I1 是空条件（无同侪可比较），
-            # 非基线的单集系列就完全落进了盲区。待将来出现第二份模板
-            # （跨系列基线分叉），才回退为「仅基线系列」的窄语义。
-            # I2 同样尊重逃逸口：全部偏离集都已登记时不报 STALE。否则**单集系列**
-            # 拿不到文档承诺的豁免——I1 放行、I2 仍红，登记者无路可走（I1 的
-            # 空条件性质正是 I2 存在的理由，两者对逃逸口的语义必须一致）。
-            # 同理 I2 必须**尊重档位**：`overridable` 的覆写许可在 I1 只换来 INFO，
-            # 若 I2 仍判 STALE，则「全系列都行使许可」——而**单集系列行使一次即是**
-            # ——会让 --strict 变红，逼人为一次合法覆写去登记 [[skeleton.drift]]，等于把
-            # 档位声明的许可撤回一半（timing.json 恰是文档鼓励「改节奏只动 JSON」
-            # 的那个文件，claude-code-explained 今天恰是单集系列）。
-            unreg = [
-                s
-                for s in eps
-                if not exempt(registered, s, rel, fps[s])
-                and not generation_hit(generations, s, rel, fps[s])
-            ]
-            if cls != "overridable" and tmpl_fp and tmpl_fp not in seen and unreg:
-                unregistered += 1
-                scope = "基线系列" if is_baseline else "系列"
-                print(
-                    f"    STALE {rel} · {scope} {series['id']} 无一集匹配模板"
-                    f"（模板 {tmpl_fp}，实际 {sorted(seen)}；未登记 {unreg}）"
-                )
+                seen: dict[str, list[str]] = {}
+                for slug, fp in fps.items():
+                    seen.setdefault(fp, []).append(slug)
+
+                # 参照系：优先取模板指纹，其次取系列内多数——否则「与某人不一致」
+                # 会把符合模板的多数集反过来报成偏离方（判据必须有方向）。
+                if tmpl_fp and tmpl_fp in seen:
+                    ref = tmpl_fp
+                else:
+                    ref = max(seen, key=lambda k: (len(seen[k]), k))
+
+                # I1：系列内一致（相对参照系）
+                for fp, slugs in sorted(seen.items()):
+                    if fp == ref:
+                        continue
+                    for slug in slugs:
+                        if exempt(registered, slug, rel, fp):
+                            continue
+                        if (slug, rel) in registered:  # 登记在册但指纹已变
+                            unregistered += 1
+                            print(
+                                f"    DRIFT-CHANGED {rel} · {slug} 现为 {fp}，"
+                                f"登记的是 {registered[(slug, rel)][1]}"
+                                f" —— 偏离内容已变，豁免失效：请复核后更新 $W/vibe-video.toml"
+                                " 的 [[skeleton.drift]]"
+                            )
+                            continue
+                        if generation_hit(generations, slug, rel, fp):
+                            # 整组停在旧代：合法态（逐文件 INFO 已在上方状态收集中
+                            # 打过）；半同步的原子性执法在主循环后的 GENERATION-MIXED。
+                            continue
+                        if cls == "overridable":
+                            print(f"    INFO  {rel} · {slug} 行使了覆写许可（{fp}）")
+                            continue
+                        unregistered += 1
+                        print(f"    DRIFT {rel} · {slug}（{fp}）≠ 参照（{ref}）")
+
+                # I2：模板不过期 / 不被绕过。**当前只有一份模板**，故对全部系列执法：
+                # 每集的 frozen 指纹必须等于模板，除非登记为漂移。只对基线系列执法的
+                # 初版被自己的正控击穿——单集系列的 I1 是空条件（无同侪可比较），
+                # 非基线的单集系列就完全落进了盲区。待将来出现第二份模板
+                # （跨系列基线分叉），才回退为「仅基线系列」的窄语义。
+                # I2 同样尊重逃逸口：全部偏离集都已登记时不报 STALE。否则**单集系列**
+                # 拿不到文档承诺的豁免——I1 放行、I2 仍红，登记者无路可走（I1 的
+                # 空条件性质正是 I2 存在的理由，两者对逃逸口的语义必须一致）。
+                # 同理 I2 必须**尊重档位**：`overridable` 的覆写许可在 I1 只换来 INFO，
+                # 若 I2 仍判 STALE，则「全系列都行使许可」——而**单集系列行使一次即是**
+                # ——会让 --strict 变红，逼人为一次合法覆写去登记 [[skeleton.drift]]，等于把
+                # 档位声明的许可撤回一半（timing.json 恰是文档鼓励「改节奏只动 JSON」
+                # 的那个文件，claude-code-explained 今天恰是单集系列）。
+                unreg = [
+                    s
+                    for s in eps
+                    if not exempt(registered, s, rel, fps[s])
+                    and not generation_hit(generations, s, rel, fps[s])
+                ]
+                if cls != "overridable" and tmpl_fp and tmpl_fp not in seen and unreg:
+                    unregistered += 1
+                    scope = "基线系列" if is_baseline else "系列"
+                    print(
+                        f"    STALE {rel} · {scope} {series['id']} 无一集匹配模板"
+                        f"（模板 {tmpl_fp}，实际 {sorted(seen)}；未登记 {unreg}）"
+                    )
 
     # 孤儿工程：scaffold 出来但忘了登记 series.json 的目录。这类目录对
     # check_series（只遍历 series.json）与本门（同）**双向不可见**——脚手架

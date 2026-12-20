@@ -72,6 +72,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config  # noqa: E402
+import engines  # noqa: E402
 import langs  # noqa: E402
 from storyboard import (  # noqa: E402 - 分镜行文法唯一实现；第二解析器即 split-brain
     parse_storyboard,
@@ -1119,7 +1120,7 @@ def _run_beat_heads(
     if not samples:
         parser.error("--beat-heads 未选中任何可抽取 beat")
     out.mkdir(parents=True, exist_ok=True)
-    ffmpeg = ["pnpm", "exec", "remotion", "ffmpeg"]
+    ffmpeg = engines.ffmpeg_cmd(root)
     extracted: list[str] = []
     for name, ts in samples:
         dst = out / f"{name}.png"
@@ -1170,7 +1171,7 @@ def _run_custom_sampling(
         js_round(constants["tailSec"] * constants["fps"]),
     )
     out.mkdir(parents=True, exist_ok=True)
-    ffmpeg = ["pnpm", "exec", "remotion", "ffmpeg"]
+    ffmpeg = engines.ffmpeg_cmd(root)
     extracted: list[str] = []
     for name, timestamp in samples:
         dst = out / f"{name}.png"
@@ -1223,7 +1224,7 @@ def _run_compare(
         parser.error("--compare 未选中任何可对拍句")
     out_ab = root / "out" / "frames-ab"
     out_ab.mkdir(parents=True, exist_ok=True)
-    ffmpeg = ["pnpm", "exec", "remotion", "ffmpeg"]
+    ffmpeg = engines.ffmpeg_cmd(root)
     rows: list[tuple[str, dict]] = []
     for sid in ids:
         if sid not in tl:
@@ -1334,7 +1335,7 @@ def main() -> None:
     ids = _select_ids(args, tl)
 
     out.mkdir(parents=True, exist_ok=True)
-    ffmpeg = ["pnpm", "exec", "remotion", "ffmpeg"]
+    ffmpeg = engines.ffmpeg_cmd(root)
     extracted = _extract_samples(ffmpeg, video, root, out, ids, tl, offset)
 
     if args.check:
