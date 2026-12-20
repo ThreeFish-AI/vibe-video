@@ -1,0 +1,62 @@
+# 《{{TITLE}}》科普视频工程（HyperFrames）
+
+> 交付状态：**脚手架已生成，内容待撰写**。发布顺序见 [../../series.json](../../series.json)（工作区根；集挪入一级系列子文件夹后为 `../../../series.json`）。本集渲染引擎为 HyperFrames（`pipeline.toml` 的 `[render] engine`），系列内引擎固定。
+
+## 目录结构
+
+| 路径 | 说明 |
+|---|---|
+| `research/` | Stage ① 取证产物：全部口播断言须可回溯至此 |
+| `script/planning.md` | Stage ② 策划案（六节齐，含本集视觉契约与渲染引擎声明） |
+| `script/narration.md` | Stage ③ 逐字稿 **★单一事实源**（勿改 narration.json） |
+| `script/storyboard.md` | Stage ⑥ 分镜表（镜号 ↔ 句 id 区间 ↔ 画面 ↔ 动效） |
+| `scripts/*.py` | 薄包装 → vibe-video skill 的 scripts/（解析器定位，保 CLI 契约） |
+| `video/compositions/` | Stage ⑧ 场景：每幕一个子合成 `<幕 id>.html`（全部新写） |
+| `video/src/design/theme.css` | 本集概念色（底座 token 勿改） |
+| `video/chrome/`、`video/vendor/` | 字幕带、进度条、幕间呼吸与 GSAP（frozen，勿改） |
+| `video/index.html` | 派生物：`pipeline.py render` 每次由 hf_compile.py 重编（gitignored） |
+| `out/` | 渲染产物（gitignored） |
+| `pipeline.toml` | 本集可执行参数的唯一来源（字段表见 [vibe-video skill 的 references/PIPELINE.md](https://github.com/ThreeFish-AI/vibe-video/blob/main/references/PIPELINE.md)） |
+
+## 复现流水线
+
+```bash
+# 在工作区内执行。$T/$W/$P/$V 的定义见 vibe-video skill 的 references/PIPELINE.md 路径变量约定（唯一定义处）
+P=$W/episodes/{{SLUG}}   # 挪入一级系列子文件夹后按 series.json `path` 改锚（如 $W/episodes/<组>/{{SLUG}}）
+export VIBE_VIDEO_FFMPEG=/opt/homebrew/bin/ffmpeg   # 完整 ffmpeg（含 ffprobe 同目录），HF 渲染与抽帧都读它
+
+# ① 信源核验（B 型信源；A 型论文集跳过）
+uv run --no-project $T/scripts/source_ledger.py --project $P verify
+
+# ② 逐字稿派生 + 内容门（分镜覆盖性 / 时长预算双口径 / 淡入不变式）
+uv run --no-project $T/scripts/pipeline.py --project $P build
+uv run --no-project $T/scripts/pipeline.py --project $P check --check-scenes
+
+# ③ 配音（参数全部取自 pipeline.toml，勿在命令行另写 --style/--ref）
+uv run --no-project $T/scripts/pipeline.py --project $P tts --plan   # 排期对账
+uv run --no-project $T/scripts/pipeline.py --project $P tts
+
+# ④ 渲染与体检（render 先编 index.html、跑 hyperframes lint，再渲染）
+cd $P/video && pnpm install && cd -
+uv run --no-project $T/scripts/pipeline.py --project $P render
+uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --scene P1 --check   # 按幕体检，逐幕各跑一次
+uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 6 --check   # 尾幕渐黑必查
+
+# ⑤ 交付
+uv run --no-project $T/scripts/pipeline.py --project $P captions
+uv run --no-project $T/scripts/pipeline.py --project $P render --final
+uv run --no-project $T/scripts/pipeline.py --project $P deliver
+```
+
+## 内容修改守则
+
+- 逐字稿只改 `script/narration.md`；`narration.json` / `manifest.json` / `video/index.html` 是派生物。
+- 时序常数只在 `video/src/timing.json`（hf_compile.py 与 qa_frames.py 经 timeline.py 共读）。
+- 场景里不写任何秒数：句级时点一律经 `VV.scene()` 的 `w('id','id')` / `at('id')` 取（写法见 skill 的 references/08b-hyperframes-implementation.md）。
+- **口播永不出现他集标题与集数序号**：顺序只在视觉层与 series.json（`check_series.py` 执法）。
+- 骨架冻结档位见 [vibe-video skill 的 skeleton.toml](https://github.com/ThreeFish-AI/vibe-video/blob/main/assets/hyperframes-skeleton/skeleton.toml)；改动前先跑 `uv run --no-project $T/scripts/verify_skeleton.py`。
+- 字体只在 macOS 成立（PingFang / 宋体经 `local()` 自声明）；Linux 渲染会回落通用字体，需求出现时再评估 vendor Noto。
+
+## 许可
+
+源论文/文档版权归原作者；本工程仅为解读与再创作，画面与口播为原创。GSAP 许可见 `video/vendor/GSAP-LICENSE.md`。

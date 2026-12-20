@@ -83,6 +83,32 @@ from timeline import blend, compute, js_round, load_constants  # noqa: E402
 THEME_COLOR_RE = re.compile(
     r"^\s{2}(?P<key>\w+):\s*'(?P<val>#[0-9A-Fa-f]{6})'", re.MULTILINE
 )
+#: HyperFrames 集 theme.css 的颜色令牌（`--panel-border: #2A3242;`）；注释掉的行不命中
+THEME_CSS_COLOR_RE = re.compile(
+    r"^\s*--(?P<key>[a-z][a-z0-9-]*):\s*(?P<val>#[0-9A-Fa-f]{6})\s*;", re.MULTILINE
+)
+
+
+def theme_path(root: Path) -> Path:
+    """本集主题文件：Remotion 集 theme.ts，HyperFrames 集同目录 theme.css；都缺 → theme.ts（供报错）。"""
+    design = root / "video" / "src" / "design"
+    return next(
+        (design / n for n in ("theme.ts", "theme.css") if (design / n).is_file()),
+        design / "theme.ts",
+    )
+
+
+def theme_colors(path: Path) -> dict[str, str]:
+    """→ {令牌名: '#RRGGBB'}。CSS 变量名转驼峰（--panel-border → panelBorder），与 theme.ts 同名比对。"""
+    src = path.read_text(encoding="utf-8")
+    if path.suffix == ".css":
+        return {
+            re.sub(
+                r"-([a-z0-9])", lambda m: m.group(1).upper(), m.group("key")
+            ): m.group("val")
+            for m in THEME_CSS_COLOR_RE.finditer(src)
+        }
+    return {m.group("key"): m.group("val") for m in THEME_COLOR_RE.finditer(src)}
 
 
 def resolve_timeline(
@@ -664,13 +690,10 @@ def wcag_ratio(fg: tuple[int, int, int], bg: tuple[int, int, int]) -> float:
 
 
 def check_theme(root: Path, msgs: list[str]) -> None:
-    theme = root / "video" / "src" / "design" / "theme.ts"
+    theme = theme_path(root)
     if not theme.is_file():
-        sys.exit(f"theme.ts 不存在: {theme}")
-    colors = {
-        m.group("key"): m.group("val")
-        for m in THEME_COLOR_RE.finditer(theme.read_text(encoding="utf-8"))
-    }
+        sys.exit(f"{theme.name} 不存在: {theme}")
+    colors = theme_colors(theme)
     if "bg" not in colors:
         sys.exit(f"{theme} 未解析出 bg 颜色令牌")
 

@@ -1,0 +1,26 @@
+/*
+ * 本集视觉契约（seeded：scaffold 复制后按本集改写概念色）。
+ *
+ * 底座 token 与 Remotion 骨架 theme.ts 同值，跨集通用，不要改；frozen 的 vv-chrome.css
+ * 读其中的 --bg / --panel-border / --text / --dim。概念色是每集独立设计的产物，规则见
+ * references/08b-hyperframes-implementation.md：
+ *   - 2 到 3 个概念色，映射「深度轴」而非枚举条目
+ *   - 对 --bg 对比度 ≥ 4.5:1（qa_frames.py --check-theme 实测，读本文件）
+ *   - 色相不得与系列已用色撞车（check_series.py 打印各集实占色值）
+ *   - 覆写任何底座 token 须在 theme.css / planning.md / README 三处留决策记录
+ * hf_compile.py 把本文件内联进 index.html，场景里用 var(--concept) 一类引用。
+ */
+:root {
+  /* 底座（跨集通用，勿改） */
+  --bg: #0E1116;
+  --panel: #171C26;
+  --panel-border: #2A3242;
+  --text: #F2F5FA;
+  --dim: #9AA7B8;
+  --danger: #FF5C5C;
+  --ok: #7ED321;
+
+  /* 本集概念色：按 08b 设计后取消注释并填值 */
+  /* --concept: #RRGGBB; */
+  /* --concept-deep: #RRGGBB; */
+}

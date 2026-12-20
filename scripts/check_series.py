@@ -89,7 +89,7 @@ from paths import PROJECT, WORKSPACE
 # WCAG 对比度执法三件（令牌正则 / 比值算法 / 阈值）复用 qa_frames 既有实现
 # ——单一事实源，防本脚本另拷一套算法后两门漂移（qa_frames 顶层零重依赖，
 # --check-theme 本就零依赖设计，import 实测 <0.1s）
-from qa_frames import CONTRAST_MIN, THEME_COLOR_RE, wcag_ratio
+from qa_frames import CONTRAST_MIN, theme_colors, theme_path, wcag_ratio
 
 SERIES_JSON = WORKSPACE / "series.json"
 WORKSPACE_TOML = WORKSPACE / "vibe-video.toml"
@@ -519,19 +519,17 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
             for need in ("README.md", "script/narration.md"):
                 if not (root / need).is_file():
                     msgs.append(f"FAIL 规则4：{e['slug']} 缺 {need}")
-            theme = root / "video" / "src" / "design" / "theme.ts"
+            theme = theme_path(root)  # Remotion 集 theme.ts，HF 集 theme.css
             if theme.is_file():
                 src = theme.read_text(encoding="utf-8")
-                tokens = {
-                    m.group("key"): m.group("val") for m in THEME_COLOR_RE.finditer(src)
-                }
+                tokens = theme_colors(theme)
                 bg = tokens.get("bg")
                 for hexv in e.get("accents", []):
                     by_hex.setdefault(hexv, []).append(e["slug"])
                     if hexv not in src:
                         msgs.append(
                             f"FAIL 规则4：{e['slug']} 的 accents 色值 {hexv} "
-                            "未出现在其 theme.ts"
+                            f"未出现在其 {theme.name}"
                         )
                     #: 概念色可达性预检（I-086）：与撞值门同执法点，见函数 docstring
                     if bg is not None:
@@ -545,12 +543,14 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
                             )
                 if bg is None and e.get("accents"):
                     msgs.append(
-                        f"WARN 规则4：{e['slug']} theme.ts 未解析出 bg 令牌，"
+                        f"WARN 规则4：{e['slug']} {theme.name} 未解析出 bg 令牌，"
                         "跳过 accents 对比度预检（qa_frames --check-theme "
                         "仍末端执法）"
                     )
             else:
-                msgs.append(f"WARN 规则4：{e['slug']} 缺 theme.ts（工程未初始化？）")
+                msgs.append(
+                    f"WARN 规则4：{e['slug']} 缺 {theme.name}（工程未初始化？）"
+                )
                 for hexv in e.get("accents", []):
                     by_hex.setdefault(hexv, []).append(e["slug"])
         for hexv, slugs in by_hex.items():

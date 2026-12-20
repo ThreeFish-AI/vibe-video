@@ -1,0 +1,158 @@
+/*
+ * vibe-video HyperFrames chrome 样式（frozen：逐字节同模板，verify_skeleton.py 执法）。
+ *
+ * 几何与 Remotion 骨架同值：字幕带对 Subtitle.tsx，章节进度条对 ChapterProgress.tsx。
+ * 改一边须同步另一边，否则同一频道两种引擎的集长得不一样。
+ *
+ * 字体：自有族名加 local() 逐字重声明，src 写 PostScript 名。HyperFrames 渲染时会把
+ * 常见系统族名（PingFang SC 等）替换成 Noto；自有族名不在替换表里，字形才与 Remotion
+ * 集一致。这些字体只有 macOS 自带，Linux 渲染会回落到通用族（见 08b）。
+ * 场景一律写 var(--vv-sans) / var(--vv-serif) / var(--vv-mono)，不要直写系统族名，
+ * hf_compile.py 会拦。
+ */
+
+@font-face { font-family: "VV Sans"; font-weight: 100; src: local("PingFangSC-Ultralight"); }
+@font-face { font-family: "VV Sans"; font-weight: 200; src: local("PingFangSC-Thin"); }
+@font-face { font-family: "VV Sans"; font-weight: 300; src: local("PingFangSC-Light"); }
+@font-face { font-family: "VV Sans"; font-weight: 400; src: local("PingFangSC-Regular"); }
+@font-face { font-family: "VV Sans"; font-weight: 500; src: local("PingFangSC-Medium"); }
+/* PingFang 最重只到 Semibold：600 以上都落这一档，与 Chrome 对原族的匹配结果相同 */
+@font-face { font-family: "VV Sans"; font-weight: 600 900; src: local("PingFangSC-Semibold"); }
+
+@font-face { font-family: "VV Serif"; font-weight: 300; src: local("STSongti-SC-Light"); }
+@font-face { font-family: "VV Serif"; font-weight: 400; src: local("STSongti-SC-Regular"); }
+@font-face { font-family: "VV Serif"; font-weight: 700; src: local("STSongti-SC-Bold"); }
+@font-face { font-family: "VV Serif"; font-weight: 900; src: local("STSongti-SC-Black"); }
+
+/* SF Mono 不是系统级字体（随 Xcode/Terminal 分发），没装时回落 Menlo，与 Remotion 栈一致 */
+@font-face { font-family: "VV Mono"; font-weight: 400; src: local("SFMono-Regular"), local("Menlo-Regular"); }
+@font-face { font-family: "VV Mono"; font-weight: 500; src: local("SFMono-Medium"), local("Menlo-Regular"); }
+@font-face { font-family: "VV Mono"; font-weight: 600; src: local("SFMono-Semibold"), local("Menlo-Bold"); }
+@font-face { font-family: "VV Mono"; font-weight: 700; src: local("SFMono-Bold"), local("Menlo-Bold"); }
+
+:root {
+  --vv-sans: "VV Sans", sans-serif;
+  --vv-serif: "VV Serif", serif;
+  --vv-mono: "VV Mono", monospace;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+}
+
+#main {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--vv-sans);
+}
+
+/* 幕：每幕一个子合成宿主，幕间呼吸由 vv-runtime.js 补间宿主 opacity（同 SceneFade） */
+.vv-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+/* 字幕带（同 Subtitle.tsx 的 zh 档：单行、30 到 44px 按宽度拟合、底距 54） */
+.vv-sub {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.vv-sub-text {
+  box-sizing: border-box;
+  margin-bottom: 54px;
+  max-width: 1600px;
+  padding: 12px 36px;
+  border-radius: 12px;
+  background: rgba(6, 8, 12, 0.68);
+  color: var(--text);
+  font-family: var(--vv-sans);
+  font-size: 44px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* 顶部分段章节进度条（同 ChapterProgress.tsx：整带收在 y<56） */
+#vv-progress {
+  position: absolute;
+  left: 4px;
+  top: 14px;
+  width: 1912px;
+  height: 28px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.vv-seg {
+  position: absolute;
+  top: 0;
+  height: 28px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.vv-seg-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 28px;
+  background: var(--panel-border);
+}
+
+.vv-seg-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 28px;
+  overflow: hidden;
+}
+
+.vv-seg-fill-bg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 28px;
+  background: var(--text);
+  opacity: 0.9;
+}
+
+.vv-seg-label {
+  position: absolute;
+  left: 14px;
+  top: 0;
+  height: 28px;
+  line-height: 28px;
+  text-align: center;
+  font-family: var(--vv-sans);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vv-seg-label.vv-mono {
+  font-family: var(--vv-mono);
+  font-size: 15px;
+}
+
+.vv-seg-fill .vv-seg-label {
+  color: var(--bg);
+}

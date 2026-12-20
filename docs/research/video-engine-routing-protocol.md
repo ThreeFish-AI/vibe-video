@@ -1,6 +1,6 @@
-# 视频引擎路由协议（提案）：按任务特征在 Remotion 与 HyperFrames 之间选型
+# 视频引擎路由协议（已批准）：按任务特征在 Remotion 与 HyperFrames 之间选型
 
-> **状态**：提案，与 [实施方案](video-engine-dual-implementation-plan.md) 一起等 owner 批准。批准并实施后整篇迁入 `references/`，在那之前不改技能工程面（[RSI.md](../../RSI.md) 的 G3 自检：工程面只放已落地的规格）。证据见 [审计报告](video-engine-dual-audit.md)，台账 [I-146](../.agents/issue.md)。
+> **状态**：owner 2026-12-20 已批准（四项决策见 [实施方案](video-engine-dual-implementation-plan.md) 第六章），按 A 到 D 期实施中；C 期整篇迁入 `references/`，在那之前技能工程面只放已落地的部分（[RSI.md](../../RSI.md) 的 G3 自检）。证据见 [审计报告](video-engine-dual-audit.md)，台账 [I-146](../.agents/issue.md)。
 
 > **一句话**：② 策划阶段按第二章的决策表自上而下匹配，第一条命中的规则决定引擎，没有规则命中就用 Remotion；系列首集定下的引擎，系列内不再切换。
 

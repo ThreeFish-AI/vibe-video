@@ -25,6 +25,7 @@
 * 回写 manifest.json 的 durationSec（mutagen 实测），TS 与 Python 两侧 timeline、captions、
   qa 自动一致；其余字段与排版同 tts.py（indent=1）。
 * ffmpeg 取 Remotion 自带二进制（`video/node_modules/.bin/remotion ffmpeg`，含 atempo/libmp3lame）。
+  HyperFrames 集取 `VIBE_VIDEO_FFMPEG` 指向的完整构建（engines.full_ffmpeg）。
 
 收编溯源（I-144）：实现取自维护者内容工作区的实测可用版本（CC harness 系列
 1.25× 提速同款），store 原语与时长读数改经本仓 `tts.py` 的 vibe-tts 再导出复用，不另拷副本。
@@ -45,6 +46,7 @@ from pathlib import Path
 # tts.py 与本脚本同目录：显式注入 sys.path，令任意 cwd / 调用方式（含 python -m）均可导入
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import engines  # noqa: E402 - HF 集的 ffmpeg 取完整构建
 from tts import (  # noqa: E402 - 必须在 sys.path 注入之后导入
     DEFAULT_STORE,
     mp3_duration,
@@ -91,6 +93,8 @@ def store_root() -> Path:
 def find_ffmpeg(project: Path, override: str | None) -> list[str]:
     if override:
         return [override]
+    if engines.engine_of(project) == "hyperframes":
+        return [str(engines.full_ffmpeg())]  # HF 集没有 remotion 内置 ffmpeg
     remotion = project / "video" / "node_modules" / ".bin" / "remotion"
     if not remotion.is_file():
         raise TempoError(

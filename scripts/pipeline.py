@@ -48,6 +48,7 @@ SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))  # noqa: E402 - 复用 timeline 的 load_constants
 
 import config  # noqa: E402 - 必须在 sys.path 注入之后导入
+import engines  # noqa: E402 - 渲染引擎分派（render/qa/doctor 的 HF 分支）
 import langs  # noqa: E402 - 语言注册表与选择解析的唯一事实源
 import paths  # noqa: E402 - WORKSPACE/PROJECT 惰性解析，stages 子命令不依赖工作区
 
@@ -222,9 +223,11 @@ def load_config(root: Path) -> tuple[dict, dict[str, str]]:
     return cfg, origin
 
 
-def run(cmd: list[str], cwd: Path | None = None) -> int:
+def run(
+    cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None
+) -> int:
     print(f"\n$ {' '.join(cmd)}" + (f"   (cwd={cwd})" if cwd else ""))
-    return subprocess.run(cmd, cwd=cwd, check=False).returncode
+    return subprocess.run(cmd, cwd=cwd, env=env, check=False).returncode
 
 
 def run_capture(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
@@ -602,6 +605,8 @@ def cmd_doctor(
             )
     if not (root / "video" / "node_modules").is_dir():
         print("  ⚠️  video/node_modules 未安装（渲染前: cd video && pnpm install）")
+    if cfg.get("render", {}).get("engine") == "hyperframes":
+        ok = _doctor_hyperframes() and ok
     # 交付归档根是工作区级机器属性（不在 pipeline.toml SCHEMA 内），doctor 只报
     # env 渠道存在性——解析序 SSOT 在 deliver.py，此处不复制。
     if env_root := os.environ.get("VIBE_VIDEO_DELIVER_ROOT", "").strip():
@@ -931,10 +936,86 @@ def check_skeleton_for_lang(root: Path, lang: str) -> int:
     return 0
 
 
+def _doctor_hyperframes() -> bool:
+    """HF 集的机器前置：完整 ffmpeg 与同目录 ffprobe（engines.full_ffmpeg 的同一判据，不退出）。"""
+    raw = os.environ.get(engines.FFMPEG_ENV, "").strip()
+    ff = Path(raw).expanduser() if raw else None
+    if ff is None:
+        print(
+            f"  ❌ hyperframes 集缺完整 ffmpeg：设 {engines.FFMPEG_ENV}"
+            "（含 psnr/afade/alimiter，如 /opt/homebrew/bin/ffmpeg；ffprobe 须同目录）"
+        )
+        return False
+    if not ff.is_file() or not ff.with_name("ffprobe").is_file():
+        print(f"  ❌ {engines.FFMPEG_ENV}={raw} 不是文件，或同目录缺 ffprobe")
+        return False
+    print(f"  ✅ 完整 ffmpeg：{ff}（ffprobe 同目录；HF 渲染与抽帧共用）")
+    return True
+
+
+#: HyperFrames CLI 的四个外联开关（遥测、更新检查、自动安装、skill 安装）：渲染期由
+#: 编排器强制关闭，不靠作者记得；ffmpeg/ffprobe 指向完整构建（Remotion 内置版缺滤镜）。
+HF_ENV_OFF = {
+    "HYPERFRAMES_NO_TELEMETRY": "1",
+    "HYPERFRAMES_NO_UPDATE_CHECK": "1",
+    "HYPERFRAMES_NO_AUTO_INSTALL": "1",
+    "HYPERFRAMES_SKIP_SKILLS": "1",
+}
+
+
+def hf_env() -> dict[str, str]:
+    """HF 子进程环境：继承当前环境，叠加四个关闭开关与完整 ffmpeg 路径（缺即大声退出）。"""
+    return {
+        **os.environ,
+        **HF_ENV_OFF,
+        "HYPERFRAMES_FFMPEG_PATH": str(engines.full_ffmpeg()),
+        "HYPERFRAMES_FFPROBE_PATH": str(engines.full_ffprobe()),
+    }
+
+
+def render_hyperframes(root: Path, final: bool, lang: str) -> int:
+    """HF 集渲染：编译 index.html → hyperframes lint → hyperframes render。
+
+    只出主语言版：双语集按路由协议 R3 走 Remotion，HF 骨架没有 i18n 层。草渲与终渲都是
+    1080p（HyperFrames 不做降采样渲染），差别只在编码档：草渲 draft、终渲默认 looks。"""
+    if lang != LANG_PRIMARY:
+        print(
+            f"❌ HyperFrames 集只出 {LANG_PRIMARY} 版（ENGINE-ROUTING R3：双语集走 Remotion）"
+        )
+        return 2
+    import hf_compile  # 惰性：只有 HF 集的渲染路径需要
+
+    env = hf_env()
+    video = root / "video"
+    if not (video / "node_modules").is_dir():
+        print("先安装依赖（嵌套 workspace 自锚隔离）…")
+        rc = run(["pnpm", "install"], cwd=video)
+        if rc:
+            return rc
+    if rc := hf_compile.write_index(root):
+        return rc
+    print(
+        "  （HyperFrames 子进程：关闭遥测/更新检查/自动安装/skill 安装，ffmpeg 取完整构建）"
+    )
+    hf = "./node_modules/.bin/hyperframes"
+    if rc := run([hf, "lint", "."], cwd=video, env=env):
+        return rc
+    out = langs.render_out(root, "final" if final else "draft", lang)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [hf, "render", ".", "--output", str(out)]
+    if not final:
+        cmd += ["--quality", "draft"]
+    return run(cmd, cwd=video, env=env)
+
+
 def cmd_render(
     root: Path, cfg: dict, final: bool, langs: list[str] | None = None
 ) -> int:
+    hyperframes = engines.engine_of(root) == "hyperframes"
+
     def per(lang: str) -> int:
+        if hyperframes:
+            return render_hyperframes(root, final, lang)
         if lang != LANG_PRIMARY and (rc := check_skeleton_for_lang(root, lang)):
             return rc
         video = root / "video"
@@ -1013,6 +1094,8 @@ def cmd_qa(
         # 字幕带/亮块间隔是全分辨率像素常数：草渲（0.5x）不折算则带高×2、间隔×2，
         # 侵入判据双向失真。显式 --scale 优先；未给时按产物名推断（draft → pipeline.toml）
         eff = scale
+        if eff is None and engines.engine_of(root) == "hyperframes":
+            eff = 1.0  # HF 草渲也是 1080p，不按 draft_scale 折算
         if eff is None and video and Path(video).name.startswith("draft"):
             eff = cfg.get("render", {}).get(
                 "draft_scale", config.default("render.draft_scale")

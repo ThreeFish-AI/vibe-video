@@ -1,0 +1,4 @@
+# HyperFrames 派生物：index.html 由 hf_compile.py 从 manifest 与 compositions/ 生成，
+# .hyperframes/ 是 CLI 的本地状态与缓存，二者都不入库
+/index.html
+/.hyperframes/

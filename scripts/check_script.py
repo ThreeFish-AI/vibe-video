@@ -94,6 +94,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # noqa: E402
 import config  # noqa: E402 - 同目录模块，须在 sys.path 注入之后
+import engines  # noqa: E402
 import langs  # noqa: E402
 from build_narration import read_lock, stale_ids  # noqa: E402
 from pron_marks import (  # noqa: E402 - 同目录模块，须在 sys.path 注入之后
@@ -118,6 +119,17 @@ SCENE_CALL_RE = re.compile(r"\bw\(\s*'([a-z0-9-]+)'(?:\s*,\s*'([a-z0-9-]+)')?\s*
 #: at()/dur() 引用不在任何形态断言内——p1-23 跳号句嵌套窗 tsc 与覆盖门全放行、
 #: 渲染期才抛。此正则把那类引用拉进同一存在性门。
 SCENE_ANCHOR_RE = re.compile(r"\b(?:at|dur)\(\s*'([a-z0-9-]+)'\s*\)")
+
+
+def scene_files(root: Path) -> list[Path] | None:
+    """→ 本集场景源文件：Remotion 集 video/src/scenes/*.tsx，HyperFrames 集
+    video/compositions/*.html（同一组正则近似扫描，w('id','id') 契约两边一致）。
+    场景目录不存在 → None，调用方据此整门跳过（build 先于场景撰写是常态时序）。"""
+    if engines.engine_of(root) == "hyperframes":
+        d, pattern = root / "video" / "compositions", "*.html"
+    else:
+        d, pattern = root / "video" / "src" / "scenes", "*.tsx"
+    return sorted(d.glob(pattern)) if d.is_dir() else None
 
 
 def fail(msgs: list[str], text: str) -> None:
@@ -445,9 +457,22 @@ def check_subtitle_width(root: Path, items: list[dict], msgs: list[str]) -> None
 
     代际感知：单行前提 = 当前模板的 `twoLine = !isZh && …` 守卫。旧代 Subtitle
     的 zh 可折行（无守卫），本门对其是假阳——点名跳过，拷齐当前模板即自动生效
-    （15 集实测校准：25cf 代 2 集 4 句真溢出；cacb/7faa 旧代跳过后零误报）。"""
-    sub = root / "video" / "src" / "components" / "Subtitle.tsx"
-    if not (sub.is_file() and "twoLine = !isZh" in sub.read_text(encoding="utf-8")):
+    （15 集实测校准：25cf 代 2 集 4 句真溢出；cacb/7faa 旧代跳过后零误报）。
+    HyperFrames 集的单行前提是 frozen 的 chrome/vv-runtime.js 里的 ZH_SINGLE_LINE 标记，
+    物理预算同值（vv-chrome.css 与 Subtitle.tsx 几何一致）。"""
+    if engines.engine_of(root) == "hyperframes":
+        sub = root / "video" / "chrome" / "vv-runtime.js"
+        single_line = (
+            "ZH_SINGLE_LINE" in sub.read_text(encoding="utf-8")
+            if sub.is_file()
+            else False
+        )
+    else:
+        sub = root / "video" / "src" / "components" / "Subtitle.tsx"
+        single_line = sub.is_file() and "twoLine = !isZh" in sub.read_text(
+            encoding="utf-8"
+        )
+    if not single_line:
         print(
             "  字幕宽度：本集 Subtitle 为旧代（zh 可折行）——门不适用，点名跳过（拷齐当前模板后自动生效）"
         )
@@ -882,11 +907,11 @@ def check_caption_duplication(root: Path, items: list[dict], msgs: list[str]) ->
     同屏两层），其余文件比全片。同幕跨镜回扣、章节标题卡等刻意复述，在命中行或
     上一行注 `caption-dup-ok: <理由>` 豁免，降为 WARN 留痕。
     """
-    scenes_dir = root / "video" / "src" / "scenes"
-    if not scenes_dir.is_dir():
+    files = scene_files(root)
+    if files is None:
         return
     sents = [(it["id"], it["scene"], _dup_norm(it["text"])) for it in items]
-    for tsx in sorted(scenes_dir.glob("*.tsx")):
+    for tsx in files:
         m = _SCENE_FILE_RE.match(tsx.name)
         pool = [(i, s) for i, sc, s in sents if s and m and sc == m.group(1)] or [
             (i, s) for i, _sc, s in sents if s
@@ -927,12 +952,12 @@ def check_scenes(
     msgs: list[str],
     known_ids: set[str] | None = None,
 ) -> None:
-    scenes_dir = root / "video" / "src" / "scenes"
-    if not scenes_dir.is_dir():
+    files = scene_files(root)
+    if files is None:
         return
     code_pairs: set[tuple[str, str]] = set()
     anchor_ids: set[str] = set()
-    for tsx in sorted(scenes_dir.glob("*.tsx")):
+    for tsx in files:
         src = tsx.read_text(encoding="utf-8")
         for m in SCENE_CALL_RE.finditer(src):
             left, right = m.group(1), m.group(2) or m.group(1)

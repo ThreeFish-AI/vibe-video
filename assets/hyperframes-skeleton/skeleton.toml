@@ -1,0 +1,44 @@
+# HyperFrames 骨架冻结清单：机器可读的单一事实源。
+#
+# 档位语义、分组语义、合法偏离登记（[[skeleton.drift]]）与骨架分代全部同
+# assets/video-skeleton/skeleton.toml 文件头，这里不复述，只写本模板的差异。
+#
+# 消费者：scripts/scaffold.py --engine hyperframes（实例化）与 scripts/verify_skeleton.py
+# （漂移门：按集的 `[render] engine` 选模板，I1 在同一系列的同引擎集之间比较，I2 对本模板
+# 单独执法）。系列内引擎固定，路由规则见 references/ENGINE-ROUTING.md。
+#
+# 与 Remotion 骨架的对应：chrome/ 两件承担 Subtitle、ChapterProgress、SceneFade 的职责，几何
+# 同值；vendor/gsap.min.js 是渲染期唯一的动画库，钉死文件而不是走 CDN；npm 依赖只有
+# hyperframes 一项，由 structured 档的 package.json 门住版本。三份薄包装与 Remotion 骨架逐字节
+# 相同（引擎无关，tests/test_hf_skeleton.py 钉住）；两份模板共有路径的档位必须一致。
+#
+# 不设 baselineOf：单一 HF 模板下 I2 已全覆盖，理由同 Remotion 骨架。
+
+[classes]
+frozen = [
+  # 隔离契约：缺此文件时嵌套 install 会覆写根 lockfile（ISSUE-175）
+  "video/pnpm-workspace.yaml",
+  # index.html 与 .hyperframes/ 是派生物，忽略规则跟模板走（不改工作区根 .gitignore）
+  "video/.gitignore",
+  # 全片 chrome：字幕带、章节进度条、幕间呼吸与 VV.scene() 注册入口
+  "video/chrome/vv-runtime.js",
+  "video/chrome/vv-chrome.css",
+  "video/vendor/gsap.min.js",
+  "video/vendor/GSAP-LICENSE.md",
+  "scripts/build_narration.py",
+  "scripts/tts.py",
+  "scripts/qa_frames.py",
+]
+# 时序常数 SSOT：hf_compile.py 与 qa_frames.py 经 timeline.py 直读同一文件
+overridable = ["video/src/timing.json"]
+regioned = []
+structured = ["video/package.json"]
+seeded = [
+  "video/pnpm-lock.yaml",
+  # 概念色每集独立设计；底座 token 与 Remotion theme.ts 同值
+  "video/src/design/theme.css",
+  # build_narration 每次 build 从幕标题全量重写
+  "video/src/chapters.json",
+  "pipeline.toml",
+  "README.md",
+]

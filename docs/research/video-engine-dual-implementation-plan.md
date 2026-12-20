@@ -1,4 +1,4 @@
-# 双引擎实施方案（待批准）：改动清单、爆炸半径与版本建议
+# 双引擎实施方案（已批准）：改动清单、爆炸半径与版本建议
 
 > **结论先行**：分四期落地。A 期只做引擎中立的地基（`render.engine` 字段、ffmpeg 解析器、按引擎选模板的骨架门），存量 Remotion 集零行为变化，由前后输出逐字对拍证明；B 期加 HyperFrames 骨架、时间轴编译与渲染分派；C 期把 [路由协议](video-engine-routing-protocol.md) 迁入 `references/` 并接上策划声明；D 期由 owner 选一集真实内容试点。改动约 20 个文件，爆炸半径最大的是 `verify_skeleton.py`，所有存量集都过它。版本我建议 0.1.0（兼容的大功能新增，符合 minor 的定义），按约定须 owner 声明，不声明就按默认 patch。审批前不动任何代码，证据见 [审计报告](video-engine-dual-audit.md)，台账 [I-146](../.agents/issue.md)。
 
@@ -61,7 +61,7 @@
 
 具体建议：先把现有 `[Unreleased]` 按已定的 0.0.3 发掉；双引擎在 A 到 C 期全部合并后发 0.1.0。前提是 owner 明确声明 minor；不声明就按默认发 0.0.4。A 期单独合并时不发版，跟随 C 期一起发，避免出现一个只有地基、没有功能的版本。
 
-## 六、风险、回滚与待 owner 决策
+## 六、风险、回滚与 owner 决策
 
 | 风险 | 概率 | 影响 | 应对 |
 |---|---|---|---|
@@ -73,9 +73,9 @@
 
 回滚：A 期对行为中立，可单独保留；B、C 期新增文件为主，回滚等于删除 HF 骨架、编译脚本与分派分支，Remotion 路径不受影响。
 
-请 owner 决策四件事（审批前我不动代码）：
+owner 2026-12-20 按推荐全部批准四项决策：
 
-1. 是否批准「Remotion 默认、HF 按系列 opt-in」与第二章的路由表，按 A 到 D 期推进？
-2. 字段名用 `[render] engine` 是否可以？
-3. 双引擎合并后发 0.1.0（需要你声明 minor），还是按默认 patch 发 0.0.4？
-4. HF 骨架字体走 `local()` 自声明（与 Remotion 一致、仅 macOS）还是 vendor Noto 字体（跨平台、字形与 Remotion 集不同）？我推荐前者。
+1. 批准「Remotion 默认、HF 按系列 opt-in」与第二章的路由表，按 A 到 D 期推进。
+2. 字段名用 `[render] engine`。
+3. 双引擎合并后发 0.1.0（owner 已声明 minor）。
+4. HF 骨架字体走 `local()` 自声明，文档标明仅 macOS；出现 Linux 渲染需求时再评估 vendor Noto。

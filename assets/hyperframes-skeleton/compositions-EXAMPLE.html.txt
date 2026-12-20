@@ -1,0 +1,60 @@
+HyperFrames 场景子合成样例（刻意不是 .html 后缀，scaffold 不复制进新集：场景是创作产物，
+抄骨架的过程本身有价值）。写场景前先读 references/08b-hyperframes-implementation.md。
+
+每幕一个文件：video/compositions/<幕 id>.html（如 P1.html），幕 id 与 narration.md 的
+`## P1 幕标题` 一致。根 index.html 由 hf_compile.py 生成，按 manifest 把本文件挂到该幕的
+时间窗上；文件里的时间一律是本幕局部秒（0 = 本幕第一句起点）。
+
+────────────────────────────────────────────────────────────────────────────
+<template id="P1-template">
+  <div data-composition-id="P1" data-width="1920" data-height="1080">
+    <div class="stage">
+      <div class="headline">上下文窗口</div>
+      <div class="meter"><div class="bar"></div></div>
+      <div class="count"><span class="num">0</span>%</div>
+    </div>
+
+    <style>
+      [data-composition-id="P1"] .stage {
+        position: absolute; inset: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+      }
+      [data-composition-id="P1"] .headline {
+        font-family: var(--vv-serif); font-weight: 700; font-size: 96px; color: var(--text);
+      }
+      [data-composition-id="P1"] .meter {
+        margin-top: 48px; width: 960px; height: 24px; border-radius: 12px; background: var(--panel);
+      }
+      [data-composition-id="P1"] .bar {
+        width: 100%; height: 100%; border-radius: 12px; background: var(--concept, var(--ok));
+        transform-origin: 0 50%; transform: scaleX(0);
+      }
+      [data-composition-id="P1"] .count {
+        margin-top: 24px; font-family: var(--vv-mono); font-size: 56px; color: var(--dim);
+      }
+    </style>
+
+    <script>
+      VV.scene("P1", ({ tl, q, w, at }) => {
+        // w('p1-01', 'p1-03') 的字面形态是 check_script.py --check-scenes 的解析契约：
+        // 单引号句 id，函数名就叫 w。at('id') 只取某句起点，不是分镜窗口。
+        const bA = w('p1-01', 'p1-02');
+        tl.from(q(".headline"), { y: 40, opacity: 0, duration: 0.6, ease: "power3.out" }, bA.start);
+        // 数据本体不过冲：柱长与计数同一窗口、同一缓动；计数用 textContent 属性补间
+        //（seek 渲染下 onUpdate 一类回调会被跳过，不能靠回调改文字）
+        tl.fromTo(q(".bar"), { scaleX: 0 }, { scaleX: 0.72, duration: 1.2, ease: "power2.out" }, at('p1-02'));
+        tl.fromTo(q(".num"), { textContent: 0 },
+          { textContent: 72, snap: { textContent: 1 }, duration: 1.2, ease: "power2.out" }, at('p1-02'));
+      });
+    </script>
+  </div>
+</template>
+────────────────────────────────────────────────────────────────────────────
+
+要点（细则见 08b）：
+- 选择器一律挂 [data-composition-id="P1"] 前缀，元素用 q() / qa() 在本幕根下取，幕与幕互不串。
+- 颜色只引 theme.css 的变量（var(--text)、var(--concept)），字体只引 var(--vv-sans|serif|mono)；
+  直写 PingFang 一类系统族名会被 HyperFrames 换成 Noto，hf_compile.py 直接拦下。
+- 不写 data-start 秒数，不 play/pause/seek 媒体，不在脚本里按时间显隐元素：时间轴归 hf_compile.py
+  与 HyperFrames，场景只往 tl 上挂补间。
+- 末幕自己做尾幕渐黑（从末 beat 推导）；幕间呼吸由 vv-runtime.js 统一做，场景里不要再叠。

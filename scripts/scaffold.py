@@ -21,7 +21,11 @@
 
 用法：
   uv run --no-project $T/scripts/scaffold.py <slug> --title "本集标题"
+  uv run --no-project $T/scripts/scaffold.py <slug> --title "本集标题" --engine hyperframes
   uv run --no-project $T/scripts/scaffold.py --init-workspace [dir]
+
+`--engine` 选骨架模板（engines.TEMPLATES），缺省 remotion，产物与不带该参数时逐字节相同；
+引擎按系列固定，判定见 references/ENGINE-ROUTING.md。
 
 slug 即分集目录名（= series.json 的 slug），机制对 -video 后缀无假设；
 既有集目录带 -video 后缀仍合法（历史命名形态）。
@@ -37,10 +41,19 @@ import tomllib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import config  # noqa: E402
+import engines  # noqa: E402
 import paths  # noqa: E402 - SKILL 模块级解析；WORKSPACE 惰性（init 须在无工作区处可跑）
 
-#: 模板随 skill 分发（机制），不随内容工作区。
-TEMPLATE = paths.SKILL / "assets" / "video-skeleton"
+#: 模板随 skill 分发（机制），不随内容工作区。缺省引擎的模板根，其余见 engines.TEMPLATES。
+TEMPLATE = engines.TEMPLATES["remotion"]
+#: 只留在模板里、不复制进新集的文件。场景样例是刻意的（见文件头「不生成 scenes/」）：
+#: 抄骨架的过程本身有价值，样例留在模板供查阅。
+TEMPLATE_ONLY = {
+    "skeleton.toml",
+    "scenes-EXAMPLE.tsx.txt",
+    "compositions-EXAMPLE.html.txt",
+}
 WORKSPACE_TEMPLATE = paths.SKILL / "assets" / "workspace"
 
 
@@ -138,6 +151,12 @@ def main() -> int:
         help="终声档锚点（默认 story 段落演绎）：edge 草声期仅作预算门估算口径"
         "与重配预置，engine=indextts 时生效（见 VOICE-CLONING §4.5）",
     )
+    ap.add_argument(
+        "--engine",
+        choices=config.RENDER_ENGINES,
+        default=config.default("render.engine"),
+        help="渲染引擎（选骨架模板）；系列内固定，判定见 references/ENGINE-ROUTING.md",
+    )
     ap.add_argument("--force", action="store_true", help="目标已存在时仍继续（危险）")
     ap.add_argument(
         "--init-workspace",
@@ -164,7 +183,8 @@ def main() -> int:
     if dest.exists() and not args.force:
         sys.exit(f"目标已存在：{dest}（如确要覆盖请加 --force）")
 
-    skel = tomllib.loads((TEMPLATE / "skeleton.toml").read_text(encoding="utf-8"))
+    template = engines.TEMPLATES[args.engine]
+    skel = tomllib.loads((template / "skeleton.toml").read_text(encoding="utf-8"))
     subs = {
         "SLUG": args.slug,
         "TITLE": args.title,
@@ -173,15 +193,11 @@ def main() -> int:
         "STYLE": args.style,
     }
 
-    #: 只留在模板里、不复制进新集的文件。scenes-EXAMPLE 是刻意的（见文件头
-    #: 「不生成 scenes/」）：抄骨架的过程本身有价值，样例留在模板供查阅。
-    TEMPLATE_ONLY = {"skeleton.toml", "scenes-EXAMPLE.tsx.txt"}
-
     copied, rendered = 0, 0
-    for src in sorted(TEMPLATE.rglob("*")):
+    for src in sorted(template.rglob("*")):
         if not src.is_file() or src.name in TEMPLATE_ONLY:
             continue
-        rel = src.relative_to(TEMPLATE)
+        rel = src.relative_to(template)
         if src.suffix == ".tmpl":
             target = dest / rel.with_suffix("")  # 去掉 .tmpl
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -196,10 +212,15 @@ def main() -> int:
             copied += 1
 
     # 内容层空目录（写作阶段的产物落点，刻意不给模板内容）
-    for d in ("research", "script"):
+    content_dirs = ["research", "script"]
+    if args.engine == "hyperframes":
+        content_dirs.append("video/compositions")
+    for d in content_dirs:
         (dest / d).mkdir(parents=True, exist_ok=True)
 
     print(f">> 已实例化 {dest}：复制 {copied} 文件 / 渲染 {rendered} 模板\n")
+    if args.engine == "hyperframes":
+        return _next_steps_hyperframes(template, skel)
     print("接下来**必须**人工完成的（脚手架刻意不代做）：")
     print(
         "  1. research/ 取证：Stage ① —— A 型论文走 paper_extract.py，B 型走 source_ledger.py，"
@@ -238,6 +259,50 @@ def main() -> int:
     )
     print(
         f"\n  冻结档位与漂移判据见 {TEMPLATE / 'skeleton.toml'}"
+        f"（{len(skel['classes'].get('frozen', []))} 个 frozen 文件已复制，勿改）"
+    )
+    print("  实例化后立刻跑一次：uv run --no-project $T/scripts/verify_skeleton.py")
+    return 0
+
+
+def _next_steps_hyperframes(template: Path, skel: dict) -> int:
+    """HF 集的人工步骤清单（Remotion 分支的输出保持原样，不与本函数共用）。"""
+    print("接下来**必须**人工完成的（脚手架刻意不代做）：")
+    print(
+        "  1. research/ 取证：Stage ① —— A 型论文走 paper_extract.py，B 型走 source_ledger.py，"
+        "guided-learn 精读产物走 C 型（research/gl-notes.md，见 01）"
+    )
+    print(
+        "  2. script/planning.md：Stage ② 六节齐 + 档位声明 + 渲染引擎声明，含本集视觉契约（色彩语义）"
+    )
+    print(
+        "  3. video/src/design/theme.css：换本集概念色（≥4.5:1，色相不与系列已用色撞车）"
+    )
+    print(
+        "  4. script/narration.md → storyboard.md → video/compositions/<幕>.html（每幕一个子合成，"
+        f"全部新写；样例 {template / 'compositions-EXAMPLE.html.txt'}，写法见 references/08b）"
+    )
+    print(
+        "  5. 渲染前设 VIBE_VIDEO_FFMPEG（完整 ffmpeg，ffprobe 同目录）；"
+        "video/index.html 由 pipeline.py render 自动编译，不要手写"
+    )
+    print(
+        "  6. 登记到 series.json（漏登无阻塞门：verify_skeleton.py 会点名警告孤儿目录）"
+    )
+    print(
+        "  7. cd video && pnpm install（裸 install——分集 pnpm-workspace.yaml 已自锚；装完核对根 lockfile 零变更）"
+    )
+    pkg = json.loads(
+        (template / "video" / "package.json.tmpl").read_text(encoding="utf-8")
+    )
+    pinned = pkg.get("dependencies", {}).get("hyperframes", "?")
+    print(
+        f"  ⚠ 模板钉 hyperframes {pinned}（撰写时快照，发布满一天才过 pnpm 冷却期）。同 minor 内"
+        " patch 追新逐集登记 [[skeleton.drift]]；跨 minor 走 RSI（pre-1.0 的 minor 即 breaking）；"
+        "规则见 references/PIPELINE.md §九"
+    )
+    print(
+        f"\n  冻结档位与漂移判据见 {template / 'skeleton.toml'}"
         f"（{len(skel['classes'].get('frozen', []))} 个 frozen 文件已复制，勿改）"
     )
     print("  实例化后立刻跑一次：uv run --no-project $T/scripts/verify_skeleton.py")
