@@ -199,6 +199,72 @@ def test_series_layers_nested_episode_via_sentinel(tmp_path):
     assert data["activeIndex"] == 1 and data["next"] == "下集"
 
 
+def _series_site(tmp_path: Path, series_list: list[dict]) -> Path:
+    """哨兵工作区 + series.json + 本集（episodes/ep-a）→ 本集根。"""
+    ws = tmp_path / "ws"
+    root = ws / "episodes" / "ep-a"
+    (root / "script").mkdir(parents=True)
+    (root / "script" / "narration.md").write_text(
+        "## P0\n- [p0-01] 测试。\n", encoding="utf-8"
+    )
+    (ws / ".vibe-video-root").write_text("# 哨兵\n", encoding="utf-8")
+    (ws / "series.json").write_text(
+        json.dumps({"seriesList": series_list}, ensure_ascii=False), encoding="utf-8"
+    )
+    return root
+
+
+_EP_A = {
+    "slug": "ep-a",
+    "path": "episodes/ep-a",
+    "title": "本集",
+    "cardSub": "甲层 · 循环",
+}
+
+
+def test_series_layers_missing_card_sub_fails_with_fix_hint(tmp_path):
+    """缺 cardSub 改前以 KeyError traceback 中断 build；改后点名同系列全部缺项、给补法，
+    不写 series-layers.json（空层名会在身份装置上渲染成空白）。"""
+    eps = [
+        _EP_A,
+        {"slug": "ep-b", "path": "episodes/ep-b", "title": "下集"},
+        {
+            "slug": "ep-c",
+            "path": "episodes/ep-c",
+            "title": "末集",
+            "cardSub": " · 只有副题",
+        },
+        {"path": "episodes/ep-d", "cardSub": "丁层"},
+    ]
+    root = _series_site(tmp_path, [{"id": "s1", "episodes": eps}])
+    r = run_build(root)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "Traceback" not in r.stderr and "KeyError" not in r.stderr, r.stderr
+    assert "系列 's1'" in r.stderr
+    assert "ep-b 缺 cardSub" in r.stderr
+    assert "ep-c 缺 cardSub" in r.stderr  # 层名段为空同样算缺
+    assert "episodes/ep-d 缺 title" in r.stderr  # 无 slug 退回 path 点名
+    assert "ep-a 缺" not in r.stderr
+    assert '"cardSub": "<层名> · <副题>"' in r.stderr
+    assert "新集脚手架清单" in r.stderr
+    assert not (root / "video" / "src" / "series-layers.json").exists()
+
+
+def test_series_layers_ignore_gaps_in_other_series(tmp_path):
+    """层表只取本集所属系列：别的系列缺 cardSub 不拦本集 build。"""
+    other = {
+        "id": "s0",
+        "episodes": [{"slug": "x", "path": "episodes/x", "title": "X"}],
+    }
+    root = _series_site(tmp_path, [other, {"id": "s1", "episodes": [_EP_A]}])
+    r = run_build(root)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(
+        (root / "video" / "src" / "series-layers.json").read_text(encoding="utf-8")
+    )
+    assert [layer["layer"] for layer in data["layers"]] == ["甲层"]
+
+
 def test_chapters_json_emitted_from_scene_titles(tmp_path):
     """`## Pn 标题` 的标题文字此前被 SCENE_RE 丢弃；现须落盘 chapters.json（顶部
     进度条数据面），按 narration.md 出现序；重跑 build 字节不变（纯派生幂等）。"""

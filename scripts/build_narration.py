@@ -698,6 +698,14 @@ def emit_series_layers(root: Path) -> None:
         for k, ep in enumerate(eps):
             if (series_json.parent / ep["path"]).resolve() != root:
                 continue
+            if bad := _layer_entry_problems(eps):
+                sys.exit(
+                    f"FAIL: {series_json} 系列 {series.get('id', '?')!r} 的集条目缺字段，"
+                    f"系列层无从派生：{'；'.join(bad)}\n"
+                    '      每个集条目都要写 "title" 与 "cardSub": "<层名> · <副题>"'
+                    "（层名取「 · 」之前一段，如「执行层 · 循环」派生「执行层」）；"
+                    "集条目字段清单见 references/PIPELINE.md「新集脚手架清单」第 4 步"
+                )
             layers = [
                 {
                     "index": i + 1,
@@ -728,6 +736,28 @@ def emit_series_layers(root: Path) -> None:
             )
             print(f"系列层: {series['id']} 第 {k + 1}/{len(eps)} 集 · layers 已派生")
             return
+
+
+def _layer_entry_problems(eps: list[dict]) -> list[str]:
+    """系列层派生逐集要读的 title 与 cardSub 层名 → 缺项清单（空即齐）。
+
+    层表含系列全部集，任一集缺项都会让本系列每一集的 build 失败，故一次点名全部。
+    cardSub 是字符串但「 · 」前一段为空同样算缺：空层名会在身份装置上渲染成空白。"""
+    bad = []
+    for i, e in enumerate(eps, 1):
+        cs = e.get("cardSub")
+        miss = [
+            key
+            for key, ok in (
+                ("title", isinstance(e.get("title"), str)),
+                ("cardSub", isinstance(cs, str) and cs.split(" · ")[0].strip()),
+            )
+            if not ok
+        ]
+        if miss:
+            name = e.get("slug") or e.get("path") or f"第 {i} 条"
+            bad.append(f"{name} 缺 {'、'.join(miss)}")
+    return bad
 
 
 if __name__ == "__main__":
