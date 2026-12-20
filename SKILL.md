@@ -77,7 +77,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver   # → <根>/<�
 | ⑤ 成文优化 | 四稿按结构→衔接→句子→词句四层 pass 改成人写模样；只改表达不改事实 | [05](references/05-prose-refinement.md) | —（authored；改后 `build` + `check`，无分镜时 `check_script.py --pre-tts`） | 成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0 |
 | ⑥ 分镜表 | 前四列 + 可选 Visual Lock；Morph 见 06 | [06](references/06-storyboard.md) | `check --check-scenes` | beat 覆盖率无缺句（--check-scenes 分镜↔代码互比） |
 | ⑦ TTS 配音 | edge 草声直配（全程默认）；IndexTTS-2.5 克隆本人点名后升档（manifest 契约一致） | [07](references/07-tts-voice.md) | `tts` / `captions` | edge 草声直行；indextts 另过本人显式授权（--final-voice）+ refs 指纹门 + 试听定档 + ETA 排期 |
-| ⑧ Remotion 场景 | 代码动画实现；动效走 `src/motion/` 运动模型 | [08](references/08-remotion-implementation.md) | 工程内直调 `tsc --noEmit` 与 motion 测试 | tsc --noEmit 零错误 + 七条渲染红线 + 运动层铁律 |
+| ⑧ 场景实现 | 代码动画；动效走 `src/motion/` | [08](references/08-remotion-implementation.md) | 工程内直调 `tsc --noEmit` 与 motion 测试 | tsc --noEmit 零错误 + 七条渲染红线 + 运动层铁律；HF 集 lint 零 error + seek 红线 |
 | ⑨ 草渲 + 抽帧 QA | 草渲与 Transition/Loop 抽帧 | [09](references/09-render-qa.md) | `render` + `qa` | qa --check 自动体检零 FAIL（含尾幕渐黑必查） |
 | ⑩ 终渲 + 交付 | 1080p30 成片 + srt/vtt 字幕 + 按系列/标题 vN 归档；终渲沿用既有音轨（未显式重配即 edge 成片） | [10](references/10-final-render.md) | `render --final` + `captions` + `deliver` | 实测时长落在 pipeline.toml 的预算窗内 |
 
@@ -92,10 +92,11 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver   # → <根>/<�
 - 声音样本是生物特征：不入库（`voices/refs.toml` 只存指纹），试听后即删。
 - **配音人为触发**：IndexTTS 克隆仅本人显式点名启用（实跑必带 `--final-voice`、zh/en 各算一次；agent 不得主动建议）——细则见 [07](references/07-tts-voice.md)；其余一律 edge 草声，终渲不自动升档。
 - **复用边界**：Python 脚本集中共享（SSOT）；Remotion 原语复制不共享——复制源头 `assets/video-skeleton/`，`scaffold.py` 实例化、`verify_skeleton.py` 字节级执法漂移。
-- **依赖版本策略**：优先最新稳定版（模板钉版/README 地板只是快照下限）；建集先 `npm view remotion version` 对照，Remotion 全家桶同 major 整组追新（drift 登记）、跨 major 走 RSI；细则见 PIPELINE §九。
+- **依赖版本策略**：优先最新稳定版（钉版与地板只是快照下限），规则见 PIPELINE §九。
+- **渲染引擎**：Remotion 缺省、HyperFrames（HF）按系列 opt-in，**系列内固定**（判定见 [路由协议](references/ENGINE-ROUTING.md)）。
 - **双锚点**：skill 根随安装位置（脚本自 `__file__` 向上找 `SKILL.md`），工作区根由哨兵搜索定位——机制与内容物理分离，互不牵连。
 - **RSI 纪律**：本 Skill 自身缺陷与改进走 [RSI.md](RSI.md) 回路（登记 ledger → 另起子代理 → G0–G4 门禁 → PR 回流）；制作中 `$T` 机制文件只读（例外仅 ledger 与建模手册候选区两处仅追加），禁顺手改。
-- **双语对齐**（双语集）：`narration.en.md` 与主稿句 id 1:1（build/check 执法）+ 基线锁防译稿静默失鲜；语言常数只在 `scripts/langs.py`（tts.py 内联镜像测试钉住）；tts/render/deliver 缺省只跑主语言、显式 `--lang` 才多版本（见 [PIPELINE.md §五「双语渲染」](references/PIPELINE.md)）。
+- **双语对齐**（双语集）：`narration.en.md` 与主稿句 id 1:1（build/check 执法）+ 基线锁防译稿静默失鲜；语言常数只在 `scripts/langs.py`；tts/render/deliver 缺省只跑主语言、显式 `--lang` 才多版本（见 [PIPELINE.md §五「双语渲染」](references/PIPELINE.md)）。
 
 ## 运行时陷阱
 

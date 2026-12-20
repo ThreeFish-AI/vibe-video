@@ -177,7 +177,7 @@ schema、默认值与校验的单一事实源是 [scripts/config.py](../scripts/
 | `tts.server`                    |                 | `http://127.0.0.1:8766` | **机器属性**：可用 `INDEXTTS_SERVER` 覆盖，永不写进 toml                                                                       |
 | `render.draft_scale`            |                 | `0.5`                   | 机制常数（`qa --scale` 推断依赖它）                                                                                            |
 | `render.draft_jpeg_quality`     |                 | `60`                    | 机制常数                                                                                                                       |
-| `render.engine`                 |                 | `"remotion"`            | **策略声明**：渲染引擎 `remotion` \| `hyperframes`；② 策划按路由协议判定、系列内固定，缺键即 Remotion（存量集零改动） |
+| `render.engine`                 |                 | `"remotion"`            | **策略声明**：渲染引擎 `remotion` \| `hyperframes`；建集预判、② 策划定案（[ENGINE-ROUTING.md](./ENGINE-ROUTING.md)），系列内固定，缺键即 Remotion（存量集零改动） |
 | `qa.max_dark_sec`               |                 | `8.0`                   | 机制常数（I-020 纯底色段门：qa_frames `--check` 内容区无内容像素持续 ≥ 此秒数 FAIL；0 = 关闭）                                                              |
 | `archify.min_diagrams`          |                 | `1`                     | 丰富度地板：views 图数下限；目标值由本集 toml 覆写（策略声明）                                                                 |
 | `archify.min_cues`              |                 | `2`                     | cue 总数下限；同上                                                                                                             |
@@ -254,7 +254,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
    uv run --no-project $T/scripts/scaffold.py <slug> --title "本集标题"
    # 开箱即 edge 草声（无需样本）；--ref/--ref-sha1 首次重配前补齐、--style 是终声档锚点
    ```
-   scaffold 按 skeleton.toml 复制 frozen 文件 + 渲染 4 个模板（package.json / theme.ts / pipeline.toml / README），**刻意不生成 scenes/**（样例留在模板里）、不改 .gitignore（ignore 规则随工作区模板落盘、已通配到分集级）、不写 series.json。slug 即目录名（= series.json 的 slug），机制对 -video 后缀无假设；既有集目录带 -video 后缀仍合法（历史命名形态）。跑完立刻 `uv run --no-project $T/scripts/verify_skeleton.py` 确认新集与模板零漂移。HyperFrames 集加 `--engine hyperframes`：模板换成 [assets/hyperframes-skeleton/](../assets/hyperframes-skeleton/skeleton.toml)，渲染 3 个模板（package.json / pipeline.toml / README），`theme.css` 原样复制，另建空的 `video/compositions/`；引擎按 ② 策划的路由判定选，系列内固定。
+   scaffold 按 skeleton.toml 复制 frozen 文件 + 渲染 4 个模板（package.json / theme.ts / pipeline.toml / README），**刻意不生成 scenes/**（样例留在模板里）、不改 .gitignore（ignore 规则随工作区模板落盘、已通配到分集级）、不写 series.json。slug 即目录名（= series.json 的 slug），机制对 -video 后缀无假设；既有集目录带 -video 后缀仍合法（历史命名形态）。跑完立刻 `uv run --no-project $T/scripts/verify_skeleton.py` 确认新集与模板零漂移。HyperFrames 集加 `--engine hyperframes`：模板换成 [assets/hyperframes-skeleton/](../assets/hyperframes-skeleton/skeleton.toml)，渲染 3 个模板（package.json / pipeline.toml / README），`theme.css` 原样复制，另建空的 `video/compositions/`；引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判、② 策划定案，系列内固定。
 2. `theme.ts` 换本集概念色；`video/src/scenes/*` 与 `Main.tsx` 注册表全部新写。HF 集改 `video/src/design/theme.css` 的 `--concept` 一族，每幕写一个 `video/compositions/<幕>.html`（契约见 [08b](./08b-hyperframes-implementation.md)），没有注册表，hf_compile 按幕 id 挂载。
 3. `cd video && pnpm install`（**裸 install，勿加 `--ignore-workspace`**）；装完检查宿主仓库根 lockfile 零变更。HF 集另需完整 ffmpeg：`export VIBE_VIDEO_FFMPEG=<路径>`（ffprobe 同目录），`pipeline.py doctor` 会查。
    > pnpm ≥12 加 `--ignore-workspace` 会把工程自身 `video/pnpm-workspace.yaml`（`packages: []`
@@ -271,7 +271,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
 
 ## 七、工程模式
 
-分集工程是代码动画加 manifest 自动对轨、可编程复渲的工程模式，渲染引擎两选一：**Remotion**（默认，`pipeline.toml` 缺 `[render] engine` 即是）与 **HyperFrames**（按系列 opt-in，只出 zh 版）。引擎在 ② 策划按 [路由协议](../docs/research/video-engine-routing-protocol.md) 判定、写进 `pipeline.toml`，系列内固定。两种引擎共用 ① 到 ⑦ 的产物、同一份时间轴算法（`timeline.py` 与 `timing.ts` 同构）、⑨ 抽帧 QA 与 ⑩ 交付，分叉只在 ⑧ 场景实现（[08](./08-remotion-implementation.md) / [08b](./08b-hyperframes-implementation.md)）与渲染命令。选型证据见 [双引擎审计](../docs/research/video-engine-dual-audit.md)；更早的横向选型（Remotion 增强簇 / HyperFrames / Motion Canvas·Revideo / Lottie 设计师资产管线）见 [动效建模与 Web 可视化搭建工具调研](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/research/video-production/160-video-motion-modeling-web-visual-tooling.md)（永久链）。早期的单文件 Canvas 轻量制作包模式已于 2026-08 废弃移除（negentropy 仓 commit `f7d72814`）。
+分集工程是代码动画加 manifest 自动对轨、可编程复渲的工程模式，渲染引擎两选一：**Remotion**（默认，`pipeline.toml` 缺 `[render] engine` 即是）与 **HyperFrames**（按系列 opt-in，只出 zh 版）。引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判，② 策划定案并写进 planning.md 第二行，与 `pipeline.toml` 的取值由 `check` 执法一致，系列内固定。两种引擎共用 ① 到 ⑦ 的产物、同一份时间轴算法（`timeline.py` 与 `timing.ts` 同构）、⑨ 抽帧 QA 与 ⑩ 交付，分叉只在 ⑧ 场景实现（[08](./08-remotion-implementation.md) / [08b](./08b-hyperframes-implementation.md)）与渲染命令。选型证据见 [双引擎审计](../docs/research/video-engine-dual-audit.md)；更早的横向选型（Remotion 增强簇 / HyperFrames / Motion Canvas·Revideo / Lottie 设计师资产管线）见 [动效建模与 Web 可视化搭建工具调研](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/research/video-production/160-video-motion-modeling-web-visual-tooling.md)（永久链）。早期的单文件 Canvas 轻量制作包模式已于 2026-08 废弃移除（negentropy 仓 commit `f7d72814`）。
 
 ## 八、许可注意
 

@@ -18,6 +18,7 @@
 | [stages.toml](../../references/stages.toml) | 全部阶段的唯一机器可读声明（id / 序号 / 规格指针 / 子命令 / 通过门） |
 | [01](../../references/01-source-extraction.md) · [02](../../references/02-planning.md) · [03](../../references/03-narration.md) · [04](../../references/04-verification.md) · [05](../../references/05-prose-refinement.md) · [06](../../references/06-storyboard.md) | 内容层阶段规格 ①–⑥：信源取证、策划、逐字稿、双重校验、成文优化、分镜 |
 | [07](../../references/07-tts-voice.md) · [08](../../references/08-remotion-implementation.md) · [08b](../../references/08b-hyperframes-implementation.md) · [09](../../references/09-render-qa.md) · [10](../../references/10-final-render.md) | 生产层阶段规格 ⑦–⑩（⑧ 按引擎分两支：Remotion 读 08，HyperFrames 读 08b） |
+| [ENGINE-ROUTING.md](../../references/ENGINE-ROUTING.md) | 视频引擎路由协议：输入特征 F0 至 F9、R0 至 R9 决策表与判定流程（表图 ID 由测试钉住）、建集预判与 ② 定案、planning.md 引擎声明与 `pipeline.py check` 一致性门、回退与改判（I-146） |
 | [VOICE-CLONING.md](../../references/VOICE-CLONING.md) | 声音克隆操作手册：部署、样本、风格档、合成、缓存、排障 |
 | [INDEXTTS-2.5-ADVANCED.md](../../references/INDEXTTS-2.5-ADVANCED.md) | 上游能力面与进阶：机制循证、配音质量提升路线图 |
 | [PRON-GLOSSARY.md](../../references/PRON-GLOSSARY.md) | 易错字台账：发音标注跨集复用表 |
@@ -50,7 +51,6 @@
 | [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) | MoneyPrinterTurbo ↔ vibe-video 机制映射报告：画面拼接机制与底层规律、核心争议共 13 个机制点的判定（7 已对齐 / 3 只差本仓执法残差 / 3 不可迁移），需引入的机制为零；净增量是六处仓内残差的登记（I-118 至 I-123）与两处事实订正（I-116） |
 | [core-goal-and-evaluability.md](../research/core-goal-and-evaluability.md) | 核心目标重审与可评测改进：核心目标重述与度量原则、理论与行业实践证据（IEEE 引用）、现状盘点与实测基线、缺口映射、候选改进方案比选与分阶段计划、以客观端点为主的评测设计、不做与待信号清单及撤销条件（I-093）、本批实测效果（I-109） |
 | [video-engine-dual-audit.md](../research/video-engine-dual-audit.md) | 视频引擎双引擎审计：再评估触发器现状核验（一手来源，IEEE 引用）、HyperFrames 与 Remotion 八维能力矩阵、同样本试跑实证、原论据化解与撤销条件（I-146） |
-| [video-engine-routing-protocol.md](../research/video-engine-routing-protocol.md) | 视频引擎路由协议（已批准，C 期迁入 references/）：输入特征 F0 至 F9、R0 至 R9 决策表与判定流程、planning 声明、`[render] engine` 与 `scaffold.py --engine` 落点（I-146） |
 | [video-engine-dual-implementation-plan.md](../research/video-engine-dual-implementation-plan.md) | 双引擎实施方案（已批准）：硬约束、改动清单与爆炸半径、A 至 D 四期验收、关键设计决策、SemVer 建议与 owner 四项决策（I-146） |
 
 ## 资产

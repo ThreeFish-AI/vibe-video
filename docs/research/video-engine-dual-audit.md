@@ -1,6 +1,6 @@
 # 视频引擎双引擎审计：触发器核验、能力矩阵与同样本试跑
 
-> **结论先行**：两条再评估触发器截至 2026-12-20 都没有触发。HyperFrames 仍是 0.10.56，没有 1.0，也没有成文的 API 稳定承诺，近两个 minor 都写明 breaking [1][2][3]；Remotion 停在 4.0.550，5.0 未发布，收紧条款还在一个开了 20 个月的 PR 里 [4][5]。所以这次转向双引擎属于 owner 决策启动，审计要回答的是「怎么做才安全」。我的推荐：**Remotion 保持默认引擎，HyperFrames 作为按系列 opt-in 的第二引擎**，只接 HTML 原生信源、数据图表与地图这类 Remotion 现有资产帮不上忙的任务，系列内引擎固定，集内不混用。同样本试跑（24.7 秒、741 帧、4 句 edge 配音）证明 HyperFrames 能吃下现有 manifest 时间轴：帧数与 `timeline.py` 相等，5 次渲染字节相同，抽帧 QA `FAIL 0 · WARN 0`，热渲 10.4 秒，同机 Remotion 15.8 秒。代价也测到了三处：中文字体被静默换成 Noto Sans SC，Remotion 自带的裁剪版 ffmpeg 跑不动它的音频混流，遥测默认开启。路由规则见 [路由协议](video-engine-routing-protocol.md)，改动清单与版本建议见 [实施方案](video-engine-dual-implementation-plan.md)，台账 [I-146](../.agents/issue.md)。
+> **结论先行**：两条再评估触发器截至 2026-12-20 都没有触发。HyperFrames 仍是 0.10.56，没有 1.0，也没有成文的 API 稳定承诺，近两个 minor 都写明 breaking [1][2][3]；Remotion 停在 4.0.550，5.0 未发布，收紧条款还在一个开了 20 个月的 PR 里 [4][5]。所以这次转向双引擎属于 owner 决策启动，审计要回答的是「怎么做才安全」。我的推荐：**Remotion 保持默认引擎，HyperFrames 作为按系列 opt-in 的第二引擎**，只接 HTML 原生信源、数据图表与地图这类 Remotion 现有资产帮不上忙的任务，系列内引擎固定，集内不混用。同样本试跑（24.7 秒、741 帧、4 句 edge 配音）证明 HyperFrames 能吃下现有 manifest 时间轴：帧数与 `timeline.py` 相等，5 次渲染字节相同，抽帧 QA `FAIL 0 · WARN 0`，热渲 10.4 秒，同机 Remotion 15.8 秒。代价也测到了三处：中文字体被静默换成 Noto Sans SC，Remotion 自带的裁剪版 ffmpeg 跑不动它的音频混流，遥测默认开启。路由规则见 [路由协议](../../references/ENGINE-ROUTING.md)，改动清单与版本建议见 [实施方案](video-engine-dual-implementation-plan.md)，台账 [I-146](../.agents/issue.md)。
 
 ## 一、触发器现状核验
 

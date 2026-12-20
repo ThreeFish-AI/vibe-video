@@ -1,12 +1,12 @@
-# 视频引擎路由协议（已批准）：按任务特征在 Remotion 与 HyperFrames 之间选型
+# 视频引擎路由协议：按任务特征在 Remotion 与 HyperFrames 之间选型
 
-> **状态**：owner 2026-12-20 已批准（四项决策见 [实施方案](video-engine-dual-implementation-plan.md) 第六章），按 A 到 D 期实施中；C 期整篇迁入 `references/`，在那之前技能工程面只放已落地的部分（[RSI.md](../../RSI.md) 的 G3 自检）。证据见 [审计报告](video-engine-dual-audit.md)，台账 [I-146](../.agents/issue.md)。
+> **适用**：每个新集在建集与 ② 策划时按本协议判渲染引擎。选型证据见 [审计报告](../docs/research/video-engine-dual-audit.md)，实施分期见 [实施方案](../docs/research/video-engine-dual-implementation-plan.md)，台账 [I-146](../docs/.agents/issue.md)；HF 集的场景写法见 [08b](./08b-hyperframes-implementation.md)。
 
 > **一句话**：② 策划阶段按第二章的决策表自上而下匹配，第一条命中的规则决定引擎，没有规则命中就用 Remotion；系列首集定下的引擎，系列内不再切换。
 
 ## 一、判定时机与输入特征
 
-判定时机：② 策划写 `script/planning.md` 头部声明时判一次，建集（`scaffold.py`）之前必须已有结论。⑧ 写场景时发现判错，按第五章回退，不在原集里就地换引擎。
+判定分两步。建集时用当时已知的特征预判一次，决定 `scaffold.py` 带不带 `--engine hyperframes`：F0、F1、F3、F7、F8 通常在接需求时就清楚，其余特征按「否」计。② 策划写 `script/planning.md` 头部声明时用全部特征定案；两次结论不同按第五章改判，这时还没有场景代码，只需换 `video/` 子树。`pipeline.py check` 的一致性门保证定案与 `[render] engine` 一致。⑧ 写场景时发现判错，同样按第五章回退，整棵 `video/` 子树换骨架，不在一集里混用两种引擎的场景。
 
 输入特征由 agent 从 owner 指令、信源、策划与系列状态读出，每个特征只取布尔值或枚举值：
 
@@ -18,7 +18,7 @@
 | F3 `bilingual` | 要出英文版 | owner 指令或策划声明 |
 | F4 `archify_replay` | 要录制或回放 archify 图 | 策划的素材清单 |
 | F5 `serif_cjk_hero` | 金句卡或标题依赖宋体衬线等特定中文字形 | 策划的风格档与视觉契约 |
-| F6 `host_ffmpeg_full` | 本机 ffmpeg 带 psnr、afade、alimiter 滤镜 | `pipeline.py doctor`（实施后提供） |
+| F6 `host_ffmpeg_full` | 本机有带 psnr、afade、alimiter 滤镜的完整 ffmpeg | `VIBE_VIDEO_FFMPEG` 指向的 ffmpeg，`"$VIBE_VIDEO_FFMPEG" -hide_banner -filters` 可查；HF 集建好后 `pipeline.py doctor` 复查路径与同目录 ffprobe |
 | F7 `html_native_source` | 信源本身是网页、HTML/CSS/SVG 原型或站点，成片要复用它的 DOM 与样式 | ① 信源类型 |
 | F8 `data_viz_led` | 全集主体是图表竞速、地图流向、计数仪表这类数据动效 | 策划的分镜意图 |
 | F9 `long_episode` | `[narration] target_minutes` 上限超过 10 | pipeline.toml |
@@ -67,18 +67,18 @@ flowchart TD
   R8 -- 否 --> R9[R9 缺省 remotion]
 ```
 
-图与表的规则 ID 集合必须一致（R0 至 R9）。迁入 `references/` 时加一条测试钉住两处的 ID 集合，防止改了表忘了图。
+图与表的规则 ID 集合必须一致（R0 至 R9），由 [tests/test_engine_routing.py](../tests/test_engine_routing.py) 连同一致性门的规则 ID 取值域一起钉住，防止改了表忘了图。
 
 ## 四、落点：策划声明、pipeline.toml 与 scaffold
 
-1. **planning.md 头部声明**：现有第一行是 `成本档位: 草集 | 正集 | 大集`（[02 规格](../../references/02-planning.md)）。第二行新增 `渲染引擎: <remotion|hyperframes>（<规则 ID>；回退 <引擎|无>）`，例如 `渲染引擎: hyperframes（R8；回退 remotion）`。格式固定，供 grep 与后续门禁解析；两个头部声明相互正交，成本档位不因引擎变化。
+1. **planning.md 头部声明**：第一行是 `成本档位: 草集 | 正集 | 大集`（[02 规格](./02-planning.md)），第二行是 `渲染引擎: <remotion|hyperframes>（<规则 ID>；回退 <remotion|hyperframes|无>）`，例如 `渲染引擎: hyperframes（R8；回退 remotion）`。格式固定，`pipeline.py check` 按它解析（括号与分号全角半角都认，右括号之后的文字不解析，留给第五章的回退说明）；两个头部声明相互正交，成本档位不因引擎变化。
 2. **pipeline.toml 字段**：`[render] engine = "remotion" | "hyperframes"`，缺字段等同 remotion，存量集零改动。不用裸 `engine`：`[tts] engine` 已经是配音引擎（edge 或 indextts），`[render]` 表本来就放 `draft_scale` 与 `draft_jpeg_quality`，渲染引擎归这里语义最贴。
 3. **scaffold 参数**：`scaffold.py <slug> --title … --engine hyperframes`。缺省 remotion，产物与现在逐字节相同；`--engine hyperframes` 复制 `assets/hyperframes-skeleton/`，并在 pipeline.toml 写入 `[render] engine = "hyperframes"`。
-4. **下游消费**：`pipeline.py render` 按字段分派；`verify_skeleton.py` 按字段选模板，系列内一致性按（系列, 引擎）分组；`pipeline.py doctor` 对 hyperframes 集检查 F6。
-5. **一致性门**：planning.md 的声明与 pipeline.toml 字段不一致时，`pipeline.py check` 报 FAIL 并点名两处取值。
+4. **下游消费**：`pipeline.py render`、`qa` 与 `check` 按字段分派；`verify_skeleton.py` 按字段选模板，系列内一致性按（系列, 引擎）分组；`pipeline.py doctor` 对 hyperframes 集检查完整 ffmpeg。
+5. **一致性门**：`pipeline.py check` 在内容门之前先过这一道，实现是 [engines.py](../scripts/engines.py) 的 `check_declaration`。声明的引擎与 `[render] engine` 生效值不一致时报 FAIL 并点名两处取值；声明格式不对、引擎名或规则 ID 不在取值域内，同样 FAIL；hyperframes 集的 planning.md 缺声明也 FAIL，因为 HF 是 opt-in，须写明命中的规则。Remotion 集缺声明不报（存量集与缺省路径），还没有 planning.md 的集跳过。
 
 ## 五、回退与改判
 
-回退只在建集前或 ⑧ 早期发生。HF 集回退到 Remotion 的步骤：改 planning.md 的引擎声明与 `[render] engine`；重建 `video/` 子树为 Remotion 骨架（逐字稿、manifest、mp3 与 timing.json 都与引擎无关，原样复用）；重写场景；照常走 ⑨ 抽帧 QA。反方向同理。回退时在 planning.md 的声明行写明「回退自 hyperframes，原因：…」，回退原因计入撤销条件的统计（[审计报告第六章](video-engine-dual-audit.md)）。
+回退只在建集前或 ⑧ 早期发生。HF 集回退到 Remotion 的步骤：改 planning.md 的引擎声明与 `[render] engine`；重建 `video/` 子树为 Remotion 骨架（逐字稿、manifest、mp3 与 timing.json 都与引擎无关，原样复用）；重写场景；照常走 ⑨ 抽帧 QA。反方向同理。回退时在 planning.md 的声明行写明「回退自 hyperframes，原因：…」，回退原因计入撤销条件的统计（[审计报告第六章](../docs/research/video-engine-dual-audit.md)）。
 
 改判规则（增删 R 行、调整顺序或谓词）走 RSI，同一个 PR 同步改表格、流程图与测试。新增 HF 入口规则时，须附至少一集的实投证据，不能只凭上游文档。

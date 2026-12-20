@@ -92,13 +92,14 @@ gate = "edge 草声直行；indextts 另过本人显式授权（--final-voice）
 [[stage]]
 id = "remotion-scenes"
 ordinal = "⑧"
-name = "Remotion 场景实现"
+name = "场景实现"
+# 引擎中立：Remotion 集读 skill（08），HyperFrames 集读 08b；id 保留旧名（改名牵动测试与外部引用）。
 # commands 为空是实情——tsc 与 remotion 均直调 ./node_modules/.bin/
-#   （防污染根 workspace），不经 pipeline.py。
+#   （防污染根 workspace），不经 pipeline.py；HF 集的 hyperframes lint 由 render 自动跑。
 skill = "references/08-remotion-implementation.md"
 kind = "authored"
 commands = []
-gate = "tsc --noEmit 零错误 + 七条渲染红线 + 运动层铁律"
+gate = "tsc --noEmit 零错误 + 七条渲染红线 + 运动层铁律；HF 集 lint 零 error + seek 红线"
 
 [[stage]]
 id = "render-qa"

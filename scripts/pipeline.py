@@ -694,6 +694,11 @@ def cmd_check(
     motion: bool = False,
     langs: list[str] | None = None,
 ) -> int:
+    # 引擎声明门先于内容门：引擎认错时，分镜↔代码互比读的是另一套场景目录，后面的报告全不可信。
+    if problems := engines.check_declaration(root):
+        for p in problems:
+            print(f"FAIL 渲染引擎声明 · {p}")
+        return 1
     extra = []
     if scenes:
         extra.append("--check-scenes")

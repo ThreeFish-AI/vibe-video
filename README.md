@@ -38,8 +38,8 @@
 | ⑤ 成文优化 | 研究笔记 / 策划案 / 逐字稿 / 分镜按「结构 → 衔接 → 句子 → 词句」四层改成人写模样，只改表达不改事实 |
 | ⑥ 分镜表生成 | storyboard.md（`check` 执法 beat 覆盖与分镜↔代码互比） |
 | ⑦ TTS 配音 | 逐句 mp3 + 时长 manifest（`tts`，幂等续跑），`captions` 导出 srt/vtt |
-| ⑧ Remotion 场景实现 | React 场景组件、全代码动画（tsc + 运动层单测） |
-| ⑨ 草渲 + 抽帧 QA | 半分辨率 draft.mp4 + 抽帧自动体检（`render` / `qa`） |
+| ⑧ 场景实现 | 全代码动画：Remotion 集写 React 场景组件（tsc + 运动层单测），HyperFrames 集写 HTML 子合成加 GSAP（hyperframes lint）；引擎按 [路由协议](references/ENGINE-ROUTING.md) 判定，系列内固定 |
+| ⑨ 草渲 + 抽帧 QA | draft.mp4（Remotion 半分辨率，HyperFrames 全分辨率）+ 抽帧自动体检（`render` / `qa`） |
 | ⑩ 终渲与交付 | 1080p30 final.mp4（`render --final`）+ `deliver` 按系列子目录与集标题 vN 归档到可配根路径 |
 
 全部阶段的唯一声明源是 [`references/stages.toml`](references/stages.toml)；各阶段**通过门**的权威速查见 [SKILL.md 十阶段速查](SKILL.md)（门列与 `stages.toml` 的 `gate` 逐字同源、测试执法），本表不再抄录——无执法的抄本必漂移（② 门曾缺「钩子候选矩阵」而无人察觉）。每阶段的代理规格见 [`references/`](references/)。

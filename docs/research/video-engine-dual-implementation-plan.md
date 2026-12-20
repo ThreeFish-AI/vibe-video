@@ -1,6 +1,6 @@
 # 双引擎实施方案（已批准）：改动清单、爆炸半径与版本建议
 
-> **结论先行**：分四期落地。A 期只做引擎中立的地基（`render.engine` 字段、ffmpeg 解析器、按引擎选模板的骨架门），存量 Remotion 集零行为变化，由前后输出逐字对拍证明；B 期加 HyperFrames 骨架、时间轴编译与渲染分派；C 期把 [路由协议](video-engine-routing-protocol.md) 迁入 `references/` 并接上策划声明；D 期由 owner 选一集真实内容试点。改动约 20 个文件，爆炸半径最大的是 `verify_skeleton.py`，所有存量集都过它。版本我建议 0.1.0（兼容的大功能新增，符合 minor 的定义），按约定须 owner 声明，不声明就按默认 patch。审批前不动任何代码，证据见 [审计报告](video-engine-dual-audit.md)，台账 [I-146](../.agents/issue.md)。
+> **结论先行**：分四期落地。A 期只做引擎中立的地基（`render.engine` 字段、ffmpeg 解析器、按引擎选模板的骨架门），存量 Remotion 集零行为变化，由前后输出逐字对拍证明；B 期加 HyperFrames 骨架、时间轴编译与渲染分派；C 期把 [路由协议](../../references/ENGINE-ROUTING.md) 迁入 `references/` 并接上策划声明；D 期由 owner 选一集真实内容试点。改动约 20 个文件，爆炸半径最大的是 `verify_skeleton.py`，所有存量集都过它。版本我建议 0.1.0（兼容的大功能新增，符合 minor 的定义），按约定须 owner 声明，不声明就按默认 patch。审批前不动任何代码，证据见 [审计报告](video-engine-dual-audit.md)，台账 [I-146](../.agents/issue.md)。
 
 ## 一、目标与硬约束
 

@@ -140,7 +140,7 @@ SCHEMA: tuple[tuple[str, type, object, object, str], ...] = (
         str,
         "remotion",
         False,
-        "渲染引擎 remotion | hyperframes；② 策划按路由协议判定，系列内固定",
+        "渲染引擎 remotion | hyperframes；建集预判、② 策划定案（references/ENGINE-ROUTING.md），系列内固定",
     ),
     (
         "archify.min_diagrams",

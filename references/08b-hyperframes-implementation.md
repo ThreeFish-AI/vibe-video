@@ -1,6 +1,6 @@
 # Stage ⑧ HyperFrames 场景实现（skill 规格 · 08b）
 
-> Stage ⑧ 的 HyperFrames 分支：把 `script/storyboard.md` 的分镜实现为 `video/compositions/<幕>.html` 子合成，直至草渲抽帧 QA 通过、终渲出片。只适用于 `pipeline.toml` 声明 `[render] engine = "hyperframes"` 的集；Remotion 集读 [08](./08-remotion-implementation.md)。引擎在 ② 策划按 [路由协议](../docs/research/video-engine-routing-protocol.md) 判定，系列内固定。
+> Stage ⑧ 的 HyperFrames 分支：把 `script/storyboard.md` 的分镜实现为 `video/compositions/<幕>.html` 子合成，直至草渲抽帧 QA 通过、终渲出片。只适用于 `pipeline.toml` 声明 `[render] engine = "hyperframes"` 的集；Remotion 集读 [08](./08-remotion-implementation.md)。引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判、② 策划定案，系列内固定。
 
 **结论先行**：HF 集与 Remotion 集共用 ① 到 ⑦ 的全部产物、⑨ 的抽帧 QA 与 ⑩ 的字幕和交付，分叉只有两处：场景写成 HTML 子合成加 GSAP 补间，渲染走 `hyperframes render`。时间轴仍只有一份算法（`timeline.py`，与 Remotion 的 `timing.ts` 同构），根 `index.html` 由 [hf_compile.py](../scripts/hf_compile.py) 从 manifest 生成，场景里不写任何秒数。字幕带、章节进度条与幕间呼吸是 frozen chrome，几何与 Remotion 骨架同值。
 
