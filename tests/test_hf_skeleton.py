@@ -284,13 +284,18 @@ def test_compile_carries_timeline_frames_exactly(tmp_path):
     total = total_duration_in_frames(items, c)
     assert summary["total_frames"] == total
     assert float(_attrs(doc, "main")["data-duration"]) == total / fps
+    media = {it["id"]: it["durationSec"] for it in items}
     for r in rows:
         a, b = r["fromFrame"], r["fromFrame"] + r["durationInFrames"]
-        for prefix in ("vv-sub-", "vv-audio-"):
-            at = _attrs(doc, prefix + r["id"])
-            start, dur = float(at["data-start"]), float(at["data-duration"])
-            assert start == a / fps
-            assert start + dur == b / fps, (r["id"], start, dur)
+        sub = _attrs(doc, "vv-sub-" + r["id"])
+        start, dur = float(sub["data-start"]), float(sub["data-duration"])
+        assert start == a / fps
+        assert start + dur == b / fps, (r["id"], start, dur)
+        # 音频槽 = mp3 实测时长（不含句间停顿），起点与字幕同帧、不越出句窗
+        aud = _attrs(doc, "vv-audio-" + r["id"])
+        assert float(aud["data-start"]) == a / fps
+        assert float(aud["data-duration"]) == round(media[r["id"]], 3)
+        assert float(aud["data-start"]) + float(aud["data-duration"]) <= b / fps
     vv = _vv(doc)
     assert vv["total"] == total and vv["fps"] == fps
     assert [s["scene"] for s in vv["scenes"]] == ["P0", "P1"]

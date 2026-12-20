@@ -20,7 +20,7 @@
 
 数据流：narration.md → `build` → `tts`（manifest 每句实测时长）→ hf_compile 调 `timeline.compute()` 得帧号 → 写 `index.html`：音频、字幕与幕宿主的 `data-start` 是「帧 ÷ fps」的 double，句级帧号注入 `window.__VV__` → `hyperframes lint` → `hyperframes render` → `qa --check`。
 
-边界帧的口径：`data-duration` 取满足「start + duration ≤ 末帧 ÷ fps」的最大 double，按秒判可见时相邻两句既不重叠一帧也不空一帧（`tests/test_hf_skeleton.py` 的 span 用例在四种帧率上钉住）。
+边界帧的口径：`data-duration` 取满足「start + duration ≤ 末帧 ÷ fps」的最大 double，按秒判可见时相邻两句既不重叠一帧也不空一帧（`tests/test_hf_skeleton.py` 的 span 用例在四种帧率上钉住）。音频槽例外：`<audio>` 的 `data-duration` 取 mp3 实测时长（毫秒取整、不超句窗），因为句窗含句间停顿，槽比媒体长时 HyperFrames 每句报一条 compile WARN 再自行截短。
 
 ## 二、场景写法（契约）
 
@@ -82,7 +82,7 @@ HyperFrames 渲染时会把常见系统族名（PingFang SC 等）换成 Noto（
 | `nested_structure_needs_subcomposition`（每句字幕一条） | 字幕外层 clip 归 HyperFrames 管显隐，内层盒归 vv-runtime 管字号与淡入；合成一层会让两边抢同一个元素的样式 |
 | `timeline_track_too_dense` | 根 `index.html` 每句一条字幕与音频，句数就是元素数；场景已拆成子合成 |
 
-lint 的 error 会让 `pipeline.py render` 停在渲染之前。
+lint 的 error 会让 `pipeline.py render` 停在渲染之前。渲染日志里的 `drawElement blank-frame suspect; re-capturing` 出现在开场近乎纯底色的帧上，是 HyperFrames 的自检重拍，不影响产物，不用追。
 
 ## 五、渲染、QA 与版本
 
@@ -100,7 +100,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P render --final
 - **外联开关由编排器关掉**：render 子进程强制注入 `HYPERFRAMES_NO_TELEMETRY`、`HYPERFRAMES_NO_UPDATE_CHECK`、`HYPERFRAMES_NO_AUTO_INSTALL`、`HYPERFRAMES_SKIP_SKILLS` 四个开关，并把 `HYPERFRAMES_FFMPEG_PATH` / `HYPERFRAMES_FFPROBE_PATH` 指向完整构建。HyperFrames 首次渲染会把 chrome-headless-shell 下载到 `~/.cache/hyperframes/chrome/`，之后离线可用。
 - **草渲也是 1080p**：HyperFrames 不做降采样渲染，草渲与终渲只差编码档（草渲 `--quality draft`，终渲默认 looks）。`qa --check` 对 HF 集自动按 `--scale 1.0` 体检，不读 `render.draft_scale`。
 - **只出 zh 版**：HF 骨架没有 i18n 层，`render --lang en` 直接拒绝；双语集按路由协议走 Remotion。
-- **可复现**：同一输入两次渲染逐字节相同。B 期验证集（4 句 2 幕、475 帧）两次草渲 md5 均为 `5b77ae1f67c0c332d89db1bb8ad23d73`，`qa --check` 为 FAIL 0、WARN 0，渲染 8.4 s。
+- **可复现**：同一输入两次渲染逐字节相同。D 期试点集《同一份配音，两种引擎》（edge 配音 8 句、3 幕、1430 帧）两次草渲 md5 均为 `9886518beae6df5207ed178717ed96e8`；按幕与 `--last-n 6` 的 `qa --check` 均为 FAIL 0、WARN 0；M4 单机草渲 13.9 至 16.4 s，终渲 17.1 s。
 - **钉版**：`hyperframes` 精确钉版，GSAP 钉死一份 vendor 文件；追新与升级规则见 [PIPELINE.md](./PIPELINE.md)「依赖与版本策略」节的 HyperFrames 与 GSAP 条。
 
 **已知局限**：archify 录制工具（`record_archify.py` 一族）仍借工作区里任一 Remotion 集的内置 ffmpeg，纯 HF 工作区暂时录不了 archify 动效；HF 场景没有 `tsc` 一类的类型门，静态检查只有 `hyperframes lint` 与 hf_compile 的契约门，场景脚本写错要到渲染或 `hyperframes check` 才暴露。

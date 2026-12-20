@@ -210,8 +210,12 @@ def build_index(root: Path) -> tuple[str, dict]:
             f' data-duration="{dur}" data-track-index="{TRACK_SUB}">'
             f'<div class="vv-sub-text">{html.escape(display_text(r["text"]))}</div></div>'
         )
+    media = {it["id"]: float(it["durationSec"]) for it in items}
     for r in rows:
         start, dur = span(r["fromFrame"], r["fromFrame"] + r["durationInFrames"], fps)
+        # 音频槽取 mp3 实测时长（毫秒取整、不超句窗）：句窗含句间停顿，槽比媒体长时
+        # HyperFrames 每句报一条 compile WARN 再自行截短（D 期实测）。
+        dur = repr(min(float(dur), round(media[r["id"]], 3)))
         body.append(
             f'    <audio id="vv-audio-{r["id"]}" data-start="{start}" data-duration="{dur}"'
             f' data-track-index="{TRACK_AUDIO}" src="{audio_rel}/{r["id"]}.mp3"></audio>'
