@@ -49,6 +49,9 @@
 | [anatomy-skill-mapping.md](../research/anatomy-skill-mapping.md) | Anatomy ↔ vibe-video 机制映射报告：10 条映射判定（7 对齐 / 2 并入 / 1 落地），另 4 项暂缓住 ledger，净增量收敛于规模成本门控行为学（I-071） |
 | [moneyprinterturbo-mapping.md](../research/moneyprinterturbo-mapping.md) | MoneyPrinterTurbo ↔ vibe-video 机制映射报告：画面拼接机制与底层规律、核心争议共 13 个机制点的判定（7 已对齐 / 3 只差本仓执法残差 / 3 不可迁移），需引入的机制为零；净增量是六处仓内残差的登记（I-118 至 I-123）与两处事实订正（I-116） |
 | [core-goal-and-evaluability.md](../research/core-goal-and-evaluability.md) | 核心目标重审与可评测改进：核心目标重述与度量原则、理论与行业实践证据（IEEE 引用）、现状盘点与实测基线、缺口映射、候选改进方案比选与分阶段计划、以客观端点为主的评测设计、不做与待信号清单及撤销条件（I-093）、本批实测效果（I-109） |
+| [video-engine-dual-audit.md](../research/video-engine-dual-audit.md) | 视频引擎双引擎审计：再评估触发器现状核验（一手来源，IEEE 引用）、HyperFrames 与 Remotion 八维能力矩阵、同样本试跑实证、原论据化解与撤销条件（I-146） |
+| [video-engine-routing-protocol.md](../research/video-engine-routing-protocol.md) | 视频引擎路由协议（提案，批准实施后迁入 references/）：输入特征 F0 至 F9、R0 至 R9 决策表与判定流程、planning 声明、`[render] engine` 与 `scaffold.py --engine` 落点（I-146） |
+| [video-engine-dual-implementation-plan.md](../research/video-engine-dual-implementation-plan.md) | 双引擎实施方案（待批准）：硬约束、改动清单与爆炸半径、A 至 D 四期验收、关键设计决策、SemVer 建议与待 owner 决策项（I-146） |
 
 ## 资产
 

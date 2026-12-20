@@ -150,6 +150,7 @@
 | I-143 | 词级落点核对工具收编（whisper 词级时间戳核对场景 r 值落点） | ✅ 已完成 | 2026-12-04 | [详情](#I-143) |
 | I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | ✅ 已完成 | 2026-12-04 | [详情](#I-144) |
 | I-145 | ④ Fixture 答案键没有「期望 ANALOGY」槽位，比喻句的正确判级只能记成漏检或误报 | 🔄 进行中 | — | [详情](#I-145) |
+| I-146 | 视频引擎双引擎审计：两条触发器均未触发，推荐 Remotion 默认、HyperFrames 按系列 opt-in | 🔄 进行中 | — | [详情](#I-146) |
 
 ---
 
@@ -2270,3 +2271,18 @@
 
 **同类问题影响**：V1 没有登记比喻句，`analogy_sentences` 视为空，自检照过；V2 干净句总数由 18 变 17，植入数不变（17 句级 + 1 幕级）。
 
+---
+<a id="I-146"></a>
+## I-146：视频引擎双引擎审计：两条触发器均未触发，推荐 Remotion 默认、HyperFrames 按系列 opt-in
+
+**表因**：（2026-12-20 登记）owner 决定从 Remotion 单引擎转向 HyperFrames 与 Remotion 双引擎，并要求一套按任务类型自动选引擎的路由策略。现行结论（[PIPELINE.md §七](../../references/PIPELINE.md)、[dependency-policy §二](../research/dependency-policy-and-asset-tools.md)，2026-09-27）是「Remotion 唯一引擎、不与 HyperFrames 共用双引擎」，带两条再评估触发器。
+
+**根因**：09-27 的结论按「唯一引擎」设计了时序 SSOT、骨架字节门与抽帧 QA 门。转向双引擎之前，要先核验触发器现状、补齐两引擎的能力证据，并找出脚本层对 Remotion 的隐性耦合，否则第二引擎会以双份事实源的形式进来。
+
+**定性**：选型复审（owner 决策启动，非触发器驱动）· T2（牵动 SKILL、PIPELINE、骨架门与建集入口）。
+
+**处理方式**：分支 `audit-video-engine-dual`。三份研究文档入库：[审计报告](../research/video-engine-dual-audit.md)（触发器核验、八维能力矩阵、同样本试跑）、[路由协议提案](../research/video-engine-routing-protocol.md)（R0 至 R9 决策表、planning 声明、`[render] engine`、`scaffold.py --engine`）、[实施方案](../research/video-engine-dual-implementation-plan.md)（A 至 D 四期、约 20 个文件的爆炸半径、SemVer 建议）。核验结论：HyperFrames 0.10.56 没有 1.0 与稳定承诺，0.9.0 与 0.10.0 都写明 breaking；Remotion 4.0.550 没有 5.x，收紧条款停在未合并的 PR #3750。同样本试跑：两引擎帧数都是 741，与 `timeline.py` 相等，同机重复渲染 md5 全同，HF 产物抽帧 QA `FAIL 0 · WARN 0`；同时测到 HF 把 PingFang 与 Songti 静默映射成 Noto Sans SC、Remotion 裁剪版 ffmpeg 跑不动 HF 的音频混流、遥测默认开启三处代价。技能工程面（SKILL.md、references/、scripts/、assets/）本轮零改动，等 owner 批准后从实施方案 A 期起步。
+
+**后续防范**：① 外部引擎选型的触发器核验要给一手来源与实测日期；触发器没触发而 owner 主动复审时，写明启动口径。② 引入第二引擎前，先盘点脚本层对现役引擎的隐性耦合（本次 7 处），把耦合点收敛成引擎中立的接口，再加引擎。③ 上游字体回退、别名映射这类静默行为，验收必须看帧，lint 与 QA 全绿不代表字形对。
+
+**同类问题影响**：dependency-policy §2.4 的触发器定义不变，本条只补现状核验并加一句指针；text-to-cad 按集 opt-in 的结论不受影响，3D 与 CAD 仍归 Remotion（路由规则 R2）。
