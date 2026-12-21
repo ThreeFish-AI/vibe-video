@@ -84,6 +84,7 @@ from pathlib import Path
 from build_narration import LINE_RE
 
 # 同目录模块：作为脚本运行时脚本目录即 sys.path[0]，无需注入
+import config
 from paths import PROJECT, WORKSPACE
 
 # WCAG 对比度执法三件（令牌正则 / 比值算法 / 阈值）复用 qa_frames 既有实现
@@ -519,6 +520,16 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
             for need in ("README.md", "script/narration.md"):
                 if not (root / need).is_file():
                     msgs.append(f"FAIL 规则4：{e['slug']} 缺 {need}")
+            try:  # 先认引擎：读不出时只记该集，不让 theme_path 整体退出（第三轮评审 N1）
+                config.render_engine(root)
+            except ValueError as err:  # 含 ConfigSyntaxError（TOML 语法错）与引擎名越界
+                msgs.append(
+                    f"FAIL 规则4：{e['slug']} 的渲染引擎读不出（{err}），"
+                    "跳过本集的主题与 accents 对比度检查"
+                )
+                for hexv in e.get("accents", []):
+                    by_hex.setdefault(hexv, []).append(e["slug"])
+                continue  # 主题检查是本循环的最后一段
             theme = theme_path(root)  # Remotion 集 theme.ts，HF 集 theme.css
             if theme.is_file():
                 src = theme.read_text(encoding="utf-8")

@@ -333,9 +333,9 @@ def _rule_problems(declared: str, rule_id: str, slot: str, note: str) -> list[st
             ]
         return []
     if r.recommended is not None and slot not in {r.fallback or "无", "无"}:
-        ok = f"{r.fallback} 或「无」" if r.fallback else "「无」"
+        ok = f" {r.fallback} 或「无」" if r.fallback else "「无」"
         return [
-            f"{PLANNING} 规则 {rule_id} 的回退槽只能写 {ok}，实际是 {slot}"
+            f"{PLANNING} 规则 {rule_id} 的回退槽只能写{ok}，实际是 {slot}"
             "（references/ENGINE-ROUTING.md 第二章回退路径列）"
         ]
     return []

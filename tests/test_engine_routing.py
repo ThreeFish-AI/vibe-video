@@ -236,6 +236,13 @@ def test_declaration_gate_fails(tmp_path, engine, planning, needles):
         assert needle in problems[0], problems[0]
 
 
+def test_fallback_slot_message_has_no_stray_space(tmp_path):
+    """第三轮评审 N5：「只能写 「无」」多一个空格，全角括号前不留空格。"""
+    planning = HEAD + "渲染引擎: remotion（R9；回退 hyperframes）\n" + BODY
+    problems = engines.check_declaration(_episode(tmp_path / "ep", None, planning))
+    assert len(problems) == 1 and "回退槽只能写「无」" in problems[0], problems
+
+
 def test_missing_declaration_message_names_both_scan_boundaries(tmp_path):
     """S3：扫描遇 `##` 节标题或表格行即停，缺声明的报错要把两种边界都说出来。"""
     planning = (

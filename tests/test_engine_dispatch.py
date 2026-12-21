@@ -26,35 +26,145 @@ def _is_engine(node: ast.AST) -> bool:
     return isinstance(node, ast.Constant) and node.value in config.RENDER_ENGINES
 
 
-def _engine_branches(py: Path) -> list[str]:
-    hits = []
-    for node in ast.walk(ast.parse(py.read_text(encoding="utf-8"))):
-        operands: list[ast.AST] = []
-        if isinstance(node, ast.Compare):
-            for n in (node.left, *node.comparators):
-                operands += (
-                    n.elts if isinstance(n, (ast.Tuple, ast.List, ast.Set)) else [n]
-                )
-        elif isinstance(node, ast.Subscript):
-            operands = [node.slice]
-        elif isinstance(node, ast.Dict):
-            operands = [k for k in node.keys if k is not None]
-        if any(_is_engine(n) for n in operands):
-            hits.append(f"{py.name}:{node.lineno}")
-    return hits
+def _is_default_ref(node: ast.AST) -> bool:
+    """默认引擎的间接写法：engines.DEFAULT，或 config.default("render.engine")。"""
+    if isinstance(node, ast.Attribute):
+        return (
+            node.attr == "DEFAULT"
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "engines"
+        )
+    return (
+        isinstance(node, ast.Call)
+        and getattr(node.func, "attr", getattr(node.func, "id", None)) == "default"
+        and bool(node.args)
+        and isinstance(node.args[0], ast.Constant)
+        and node.args[0].value == "render.engine"
+    )
 
 
-def test_no_engine_name_branches_outside_the_dispatch_point():
-    hits = [
+def _flat(*nodes: ast.AST) -> list[ast.AST]:
+    out: list[ast.AST] = []
+    for n in nodes:
+        out += n.elts if isinstance(n, (ast.Tuple, ast.List, ast.Set)) else [n]
+    return out
+
+
+def _affix(node: ast.AST, method: str) -> bool:
+    """startswith / endswith 的实参是某个引擎名的前缀或后缀（≥3 字符）。"""
+    if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+        return False
+    v = node.value
+    return len(v) >= 3 and any(
+        e.startswith(v) if method == "startswith" else e.endswith(v)
+        for e in config.RENDER_ENGINES
+    )
+
+
+def _branch_kind(node: ast.AST) -> str | None:
+    """→ 命中的分支写法；None 即不是按引擎名分支。"""
+    engine_like = lambda n: _is_engine(n) or _is_default_ref(n)  # noqa: E731
+    if isinstance(node, ast.Compare):
+        if any(engine_like(n) for n in _flat(node.left, *node.comparators)):
+            return "比较"
+    elif isinstance(node, ast.Subscript):
+        if engine_like(node.slice):
+            return "下标"
+    elif isinstance(node, ast.Dict):
+        if any(_is_engine(k) for k in node.keys if k is not None):
+            return "字典键"
+    elif isinstance(node, ast.MatchValue):
+        if engine_like(node.value):
+            return "match 分支"
+    elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.NamedExpr)):
+        if node.value is not None and any(_is_engine(n) for n in _flat(node.value)):
+            return "别名常量"
+    elif isinstance(node, ast.Call):
+        callee = getattr(node.func, "attr", getattr(node.func, "id", None))
+        if callee != "pick" and any(
+            k.arg in config.RENDER_ENGINES for k in node.keywords
+        ):
+            return "关键字映射"
+        if callee in ("startswith", "endswith") and node.args:
+            if any(_affix(n, callee) for n in _flat(node.args[0])):
+                return "前后缀匹配"
+    return None
+
+
+def _branches(source: str, name: str) -> list[tuple[str, str, str]]:
+    """源码 → [(文件名, 写法, 表达式)]，表达式取 ast.unparse 供例外表逐条比对。"""
+    return [
+        (name, kind, ast.unparse(node))
+        for node in ast.walk(ast.parse(source))
+        if (kind := _branch_kind(node)) is not None
+    ]
+
+
+#: 经评审的例外（棘轮：多一处、少一处都变红）。verify_skeleton 按「默认引擎的模板 vs 其余模板」分组
+#: 打印，让存量 Remotion 集的报告与单引擎时代逐字相同；这是基线与非基线之分，不是按引擎名分派。
+ALLOWED = {
+    ("verify_skeleton.py", "下标", "engines.TEMPLATES[engines.DEFAULT]"),
+    ("verify_skeleton.py", "下标", "skels[engines.DEFAULT]"),
+    ("verify_skeleton.py", "下标", "gated_of[engines.DEFAULT]"),
+    ("verify_skeleton.py", "比较", "e != engines.DEFAULT"),
+    ("verify_skeleton.py", "比较", "engine != engines.DEFAULT"),
+}
+
+
+def _script_hits() -> list[tuple[str, str, str]]:
+    return [
         hit
         for py in sorted(SCRIPTS.glob("*.py"))
         if py.name not in OWNERS
-        for hit in _engine_branches(py)
+        for hit in _branches(py.read_text(encoding="utf-8"), py.name)
     ]
-    assert not hits, (
+
+
+def test_no_engine_name_branches_outside_the_dispatch_point():
+    hits = _script_hits()
+    new = [h for h in hits if h not in ALLOWED]
+    assert not new, (
         "按引擎名分支应改为查 engines.spec(...) 的事实字段，或用 engines.pick(...) 覆盖全部引擎："
-        + "、".join(hits)
+        + "、".join(f"{f} {k} `{e}`" for f, k, e in new)
     )
+    # 棘轮：每条例外恰好出现一次。代码里删掉的要同步删表，复制出第二处同样变红
+    assert sorted(h for h in hits if h in ALLOWED) == sorted(ALLOWED)
+
+
+@pytest.mark.parametrize(
+    "src, kind",
+    [
+        ('if e == "hyperframes":\n    pass\n', "比较"),
+        ('if "remotion" != e:\n    pass\n', "比较"),
+        ('if e in ("hyperframes", "x"):\n    pass\n', "比较"),
+        ('y = {"remotion": 1}[e]\n', "字典键"),
+        ('y = ENGINES["hyperframes"]\n', "下标"),
+        # 第三轮评审 N2 注入的五种绕行写法
+        ('match e:\n    case "hyperframes":\n        pass\n', "match 分支"),
+        ('HF = "hyperframes"\nif e == HF:\n    pass\n', "别名常量"),
+        ("if e != engines.DEFAULT:\n    pass\n", "比较"),
+        ("y = dict(remotion=1, hyperframes=2)[e]\n", "关键字映射"),
+        ('if e.startswith("hyper"):\n    pass\n', "前后缀匹配"),
+    ],
+)
+def test_guard_catches_each_branch_form(src, kind):
+    assert [k for _, k, _ in _branches(src, "t.py")] == [kind]
+
+
+@pytest.mark.parametrize(
+    "src",
+    [
+        "run = engines.pick(e, remotion=f, hyperframes=g)\n",
+        "if spec.ffmpeg_cli is None:\n    pass\n",
+        'exe = proj / "node_modules" / ".bin" / "remotion"\n',
+        'pinned = pkg.get("dependencies", {}).get("remotion", "?")\n',
+        'ap.add_argument("--engine", default=config.default("render.engine"))\n',
+        'match = re.fullmatch("x", v)\n',
+        'if name.startswith("re"):\n    pass\n',
+    ],
+)
+def test_guard_leaves_capability_checks_and_plain_strings_alone(src):
+    assert _branches(src, "t.py") == []
 
 
 def test_fact_table_covers_the_engine_domain():
