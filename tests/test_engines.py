@@ -42,6 +42,17 @@ def test_render_engine_rejects_unknown_value(tmp_path):
         config.render_engine(_episode(tmp_path / "ep", "hyperframe"))
 
 
+def test_render_engine_names_the_file_when_not_utf8(tmp_path):
+    """非 UTF-8 的 pipeline.toml（如编辑器存成 UTF-16）归 ConfigSyntaxError 并带路径（第四轮评审 M1）。"""
+    root = _episode(tmp_path / "ep")
+    (root / "pipeline.toml").write_bytes(
+        '[render]\nengine = "remotion"\n'.encode("utf-16")
+    )
+    with pytest.raises(config.ConfigSyntaxError, match="UTF-8") as err:
+        config.render_engine(root)
+    assert str(root / "pipeline.toml") in str(err.value)
+
+
 def test_validate_flags_unknown_engine(tmp_path):
     raw = {"render": {"engine": "blender"}}
     cfg, _origin = config.resolve(raw)

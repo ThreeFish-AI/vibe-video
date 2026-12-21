@@ -522,7 +522,7 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
                     msgs.append(f"FAIL 规则4：{e['slug']} 缺 {need}")
             try:  # 先认引擎：读不出时只记该集，不让 theme_path 整体退出（第三轮评审 N1）
                 config.render_engine(root)
-            except ValueError as err:  # 含 ConfigSyntaxError（TOML 语法错）与引擎名越界
+            except ValueError as err:  # 含解析失败（ConfigSyntaxError）与引擎名越界
                 msgs.append(
                     f"FAIL 规则4：{e['slug']} 的渲染引擎读不出（{err}），"
                     "跳过本集的主题与 accents 对比度检查"

@@ -1,8 +1,11 @@
 """引擎分派收到单点（I-146 评审建议 5、6、7）：事实表在 engines.ENGINES，调用方查字段或经 engines.pick 分派。
 
-结构门：scripts/ 下除 engines.py 与 config.py（取值域与默认值的家）外，不得拿引擎名字面量做比较、下标或
-字典键，否则就是第二个分派点，新增引擎时会静默落进 else。Remotion 分支的 argv 与 cwd 逐字不变由本文件与
-test_engines、test_archify_media_tools、test_stages 里的对拍用例共同钉住。
+结构门：scripts/ 下除 engines.py 与 config.py（取值域与默认值的家）外，不得拿引擎名字面量（含常量拼接与
+≥3 字符片段）做比较、下标、字典键、按键取值或属性名，否则就是第二个分派点，新增引擎时会静默落进 else。
+守卫只拦正常写码会出现的写法，刻意绕行的写法列在 test_guard_known_blind_spots。
+
+Remotion 分支的 argv 与 cwd 逐字不变由本文件与 test_engines、test_archify_media_tools、test_stages
+里的对拍用例共同钉住。
 """
 
 from __future__ import annotations
@@ -22,8 +25,28 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 OWNERS = {"config.py", "engines.py"}
 
 
+def _str_value(node: ast.AST) -> str | None:
+    """字符串常量折叠：字面量、片段全是字面量的 f-string、字面量相加；折不出返回 None。"""
+    if isinstance(node, ast.Constant):
+        return node.value if isinstance(node.value, str) else None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left, right = _str_value(node.left), _str_value(node.right)
+        return None if left is None or right is None else left + right
+    if isinstance(node, ast.JoinedStr):
+        parts = [
+            _str_value(v.value)
+            if isinstance(v, ast.FormattedValue)
+            and v.conversion == -1
+            and v.format_spec is None
+            else _str_value(v)
+            for v in node.values
+        ]
+        return None if None in parts else "".join(parts)
+    return None
+
+
 def _is_engine(node: ast.AST) -> bool:
-    return isinstance(node, ast.Constant) and node.value in config.RENDER_ENGINES
+    return _str_value(node) in config.RENDER_ENGINES
 
 
 def _is_default_ref(node: ast.AST) -> bool:
@@ -50,14 +73,23 @@ def _flat(*nodes: ast.AST) -> list[ast.AST]:
     return out
 
 
-def _affix(node: ast.AST, method: str) -> bool:
-    """startswith / endswith 的实参是某个引擎名的前缀或后缀（≥3 字符）。"""
-    if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
-        return False
-    v = node.value
-    return len(v) >= 3 and any(
-        e.startswith(v) if method == "startswith" else e.endswith(v)
-        for e in config.RENDER_ENGINES
+#: 片段匹配：startswith 认前缀、endswith 认后缀、in / not in 认任意子串。
+_FRAGMENT = {
+    "startswith": str.startswith,
+    "endswith": str.endswith,
+    "in": str.__contains__,
+}
+#: dict 按键取值的方法，第一个位置实参是键。
+_KEY_METHODS = ("get", "pop", "setdefault")
+
+
+def _affix(node: ast.AST, how: str) -> bool:
+    """实参是某个引擎名的片段（≥3 字符，匹配口径见 _FRAGMENT）。"""
+    v = _str_value(node)
+    return (
+        v is not None
+        and len(v) >= 3
+        and any(_FRAGMENT[how](e, v) for e in config.RENDER_ENGINES)
     )
 
 
@@ -67,6 +99,14 @@ def _branch_kind(node: ast.AST) -> str | None:
     if isinstance(node, ast.Compare):
         if any(engine_like(n) for n in _flat(node.left, *node.comparators)):
             return "比较"
+        pairs = zip([node.left, *node.comparators], node.ops)
+        if any(
+            isinstance(op, (ast.In, ast.NotIn)) and _affix(n, "in") for n, op in pairs
+        ):
+            return "子串匹配"
+    elif isinstance(node, ast.Attribute):
+        if node.attr in config.RENDER_ENGINES:
+            return "属性名"
     elif isinstance(node, ast.Subscript):
         if engine_like(node.slice):
             return "下标"
@@ -88,6 +128,10 @@ def _branch_kind(node: ast.AST) -> str | None:
         if callee in ("startswith", "endswith") and node.args:
             if any(_affix(n, callee) for n in _flat(node.args[0])):
                 return "前后缀匹配"
+        if callee in _KEY_METHODS and node.args and engine_like(node.args[0]):
+            return "按键取值"
+        if callee == "getattr" and len(node.args) > 1 and _is_engine(node.args[1]):
+            return "属性名"
     return None
 
 
@@ -102,12 +146,15 @@ def _branches(source: str, name: str) -> list[tuple[str, str, str]]:
 
 #: 经评审的例外（棘轮：多一处、少一处都变红）。verify_skeleton 按「默认引擎的模板 vs 其余模板」分组
 #: 打印，让存量 Remotion 集的报告与单引擎时代逐字相同；这是基线与非基线之分，不是按引擎名分派。
+#: scaffold 两处读模板 package.json 里与引擎同名的 npm 包版本，所在函数已经 engines.pick 分派。
 ALLOWED = {
     ("verify_skeleton.py", "下标", "engines.TEMPLATES[engines.DEFAULT]"),
     ("verify_skeleton.py", "下标", "skels[engines.DEFAULT]"),
     ("verify_skeleton.py", "下标", "gated_of[engines.DEFAULT]"),
     ("verify_skeleton.py", "比较", "e != engines.DEFAULT"),
     ("verify_skeleton.py", "比较", "engine != engines.DEFAULT"),
+    ("scaffold.py", "按键取值", "pkg.get('dependencies', {}).get('remotion', '?')"),
+    ("scaffold.py", "按键取值", "pkg.get('dependencies', {}).get('hyperframes', '?')"),
 }
 
 
@@ -139,16 +186,57 @@ def test_no_engine_name_branches_outside_the_dispatch_point():
         ('if e in ("hyperframes", "x"):\n    pass\n', "比较"),
         ('y = {"remotion": 1}[e]\n', "字典键"),
         ('y = ENGINES["hyperframes"]\n', "下标"),
-        # 第三轮评审 N2 注入的五种绕行写法
+        # 第三轮评审第 ② 节注入、建议 N4 补的五种绕行写法
         ('match e:\n    case "hyperframes":\n        pass\n', "match 分支"),
         ('HF = "hyperframes"\nif e == HF:\n    pass\n', "别名常量"),
         ("if e != engines.DEFAULT:\n    pass\n", "比较"),
         ("y = dict(remotion=1, hyperframes=2)[e]\n", "关键字映射"),
         ('if e.startswith("hyper"):\n    pass\n', "前后缀匹配"),
+        # 第四轮评审 M2 补的两种，及评审已验证拦得住的 match 或模式
+        ('y = engines.ENGINES.get("hyperframes")\n', "按键取值"),
+        ('if "hyper" in e:\n    pass\n', "子串匹配"),
+        ('match e:\n    case "hyperframes" | "x":\n        pass\n', "match 分支"),
+        # 第四轮自探（属性链、f-string 拼接、getattr）中拦下的 8 种，没拦的 7 种见 blind spots
+        ('if "frames" not in spec.template.name:\n    pass\n', "子串匹配"),
+        ("y = engines.ENGINES.get(engines.DEFAULT).theme\n", "按键取值"),
+        ('d.setdefault("remotion", [])\n', "按键取值"),
+        ("y = cfg.templates.hyperframes\n", "属性名"),
+        ('y = getattr(cfg.templates, "hyperframes")\n', "属性名"),
+        ('if e == f"hyperframes":\n    pass\n', "比较"),
+        ("if e == f\"hyper{'frames'}\":\n    pass\n", "比较"),
+        ('if e == "hyper" + "frames":\n    pass\n', "比较"),
     ],
 )
 def test_guard_catches_each_branch_form(src, kind):
     assert [k for _, k, _ in _branches(src, "t.py")] == [kind]
+
+
+@pytest.mark.xfail(strict=True, reason="刻意绕行，归代码评审；守卫哪天拦住了就挪进上表")
+@pytest.mark.parametrize(
+    "src",
+    [
+        # 第四轮评审列为刻意绕行、可接受的八种
+        "from engines import DEFAULT\nif e != DEFAULT:\n    pass\n",
+        "DEF = engines.DEFAULT\nif e != DEF:\n    pass\n",
+        "import engines as eg\nif e != eg.DEFAULT:\n    pass\n",
+        "if e == config.RENDER_ENGINES[1]:\n    pass\n",
+        'def f(e, hf="hyperframes"):\n    return e == hf\n',
+        'if re.match("hyper", e):\n    pass\n',
+        'if operator.eq(e, "hyperframes"):\n    pass\n',
+        'if e.find("hyper") == 0:\n    pass\n',
+        # 第四轮自探里没拦的：都要绕一道 getattr、dunder 或运行期拼接，正常写码不会这么写
+        'y = getattr(engines.ENGINES, "get")("hyperframes")\n',
+        'if e != getattr(engines, "DEFAULT"):\n    pass\n',
+        'if getattr(e, "startswith")("hyper"):\n    pass\n',
+        'y = engines.ENGINES.__getitem__("hyperframes")\n',
+        'if e == "".join(("hyper", "frames")):\n    pass\n',
+        'if e == "{}frames".format("hyper"):\n    pass\n',
+        # 按名动态分派：新引擎缺实现时 AttributeError 当场报错，不是静默落进 else
+        'run = getattr(mod, f"render_{e}")\n',
+    ],
+)
+def test_guard_known_blind_spots(src):
+    assert _branches(src, "t.py")
 
 
 @pytest.mark.parametrize(
@@ -157,10 +245,12 @@ def test_guard_catches_each_branch_form(src, kind):
         "run = engines.pick(e, remotion=f, hyperframes=g)\n",
         "if spec.ffmpeg_cli is None:\n    pass\n",
         'exe = proj / "node_modules" / ".bin" / "remotion"\n',
-        'pinned = pkg.get("dependencies", {}).get("remotion", "?")\n',
+        'deps = pkg.get("dependencies", {})\n',
         'ap.add_argument("--engine", default=config.default("render.engine"))\n',
         'match = re.fullmatch("x", v)\n',
         'if name.startswith("re"):\n    pass\n',
+        'if "re" in e or "xyz" not in e:\n    pass\n',
+        'page = f"{e}.html"\n',
     ],
 )
 def test_guard_leaves_capability_checks_and_plain_strings_alone(src):

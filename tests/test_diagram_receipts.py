@@ -42,7 +42,9 @@ def test_receipt_pins_the_committed_artifacts(path):
 
 
 @pytest.mark.parametrize("path", RECEIPTS, ids=lambda p: p.parent.name)
-def test_recorded_deliver_command_replays_to_the_committed_html(path):
+def test_recorded_deliver_command_carries_no_update_notice_flag(path):
+    """只查开关在不在，不真跑 archify（要装 archify 与浏览器，超出单测预算）；照回执真重出、
+    与入库 HTML 逐字节对拍是人工步骤，做法见 docs/.agents/knowledge-map.md 的 docs/diagrams 行。"""
     receipt = _load(path)
     html = (skill_root() / receipt["artifact"]["path"]).read_text(encoding="utf-8")
     commands = [

@@ -309,7 +309,7 @@ def default(dotted: str):
 
 
 class ConfigSyntaxError(ValueError):
-    """pipeline.toml 本身解析不了（TOML 语法错误）。与取值域外分开，调用方可单独归类。"""
+    """pipeline.toml 本身解析不了（TOML 语法错、非 UTF-8）。与取值域外分开，调用方可单独归类。"""
 
 
 def render_engine(root: Path) -> str:
@@ -324,6 +324,10 @@ def render_engine(root: Path) -> str:
         raw = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
     except tomllib.TOMLDecodeError as e:
         raise ConfigSyntaxError(f"{path}: TOML 解析失败：{e}") from e
+    except UnicodeDecodeError as e:
+        raise ConfigSyntaxError(
+            f"{path}: 不是 UTF-8 编码（TOML 只认 UTF-8）：{e}"
+        ) from e
     val = _get(raw, "render.engine")
     if val is None:
         return default("render.engine")
