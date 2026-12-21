@@ -112,7 +112,7 @@
       "type": "backend",
       "label": "⑦ TTS 合成",
       "sublabel": "逐句 mp3 + manifest",
-      "tag": "双引擎",
+      "tag": "edge / IndexTTS",
       "pos": [
         100,
         360

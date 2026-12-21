@@ -5,16 +5,16 @@
   "status": "pass",
   "type": "architecture",
   "quality": "showcase",
-  "startedAt": "2026-12-20T17:20:02.877Z",
+  "startedAt": "2026-12-21T01:57:15.433Z",
   "specification": {
     "path": "docs/diagrams/pipeline-layers/pipeline-layers.candidate.json",
-    "sha256": "4bf0bad14707bd19e9b71d5acdea3baa3089f20f5ab4ed0fb233b22cb6355208",
-    "bytes": 4728
+    "sha256": "85ae8bb135785dbf98b613ec7713e3c2041a11a8fe94dc669f1473e9584a9b49",
+    "bytes": 4734
   },
   "artifact": {
     "path": "docs/diagrams/pipeline-layers/pipeline-layers.html",
-    "sha256": "7346242f585cb6269b93ac42302186954e1af4698e26c54cfd8fa739df899dc6",
-    "bytes": 949598
+    "sha256": "9c1b8467fb490836a9eaf8ce1e8a2ee4bd497cfe0244e201cd72d99121ad51f4",
+    "bytes": 942877
   },
   "stages": {
     "validate": {
@@ -38,8 +38,8 @@
         "ok": true,
         "command": "validate",
         "specification": {
-          "sha256": "4bf0bad14707bd19e9b71d5acdea3baa3089f20f5ab4ed0fb233b22cb6355208",
-          "bytes": 4728
+          "sha256": "85ae8bb135785dbf98b613ec7713e3c2041a11a8fe94dc669f1473e9584a9b49",
+          "bytes": 4734
         },
         "validation": {
           "checksPassed": 9,
@@ -54,7 +54,7 @@
     "deliver": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 551,
+      "durationMs": 485,
       "command": [
         "node",
         "~/.agents/skills/archify/bin/archify.mjs",
@@ -68,19 +68,19 @@
       ],
       "receipt": {
         "schemaVersion": 1,
-        "receiptId": "e894e155-1fd2-4191-acad-b6f795b92b60",
+        "receiptId": "87d0743d-c3e2-4592-a5a2-0b6bed16ea2e",
         "ok": true,
         "command": "deliver",
         "type": "architecture",
         "input": "docs/diagrams/pipeline-layers/pipeline-layers.candidate.json",
         "output": "docs/diagrams/pipeline-layers/pipeline-layers.html",
         "specification": {
-          "sha256": "4bf0bad14707bd19e9b71d5acdea3baa3089f20f5ab4ed0fb233b22cb6355208",
-          "bytes": 4728
+          "sha256": "85ae8bb135785dbf98b613ec7713e3c2041a11a8fe94dc669f1473e9584a9b49",
+          "bytes": 4734
         },
         "artifact": {
-          "sha256": "7346242f585cb6269b93ac42302186954e1af4698e26c54cfd8fa739df899dc6",
-          "bytes": 949598
+          "sha256": "9c1b8467fb490836a9eaf8ce1e8a2ee4bd497cfe0244e201cd72d99121ad51f4",
+          "bytes": 942877
         },
         "validation": {
           "checksPassed": 9,
@@ -89,11 +89,6 @@
           "compositionStatus": "pass",
           "errors": 0,
           "warnings": 0
-        },
-        "updateNotice": {
-          "embedded": true,
-          "installedVersion": "3.3.5",
-          "availableVersion": "3.4.0"
         },
         "update": {
           "status": "unavailable",
@@ -123,8 +118,8 @@
         "ok": true,
         "file": "docs/diagrams/pipeline-layers/pipeline-layers.html",
         "artifact": {
-          "sha256": "7346242f585cb6269b93ac42302186954e1af4698e26c54cfd8fa739df899dc6",
-          "bytes": 949598
+          "sha256": "9c1b8467fb490836a9eaf8ce1e8a2ee4bd497cfe0244e201cd72d99121ad51f4",
+          "bytes": 942877
         },
         "checks": [
           {
@@ -250,13 +245,13 @@
           "issues": []
         },
         "provenance": "current",
-        "deliveryReceiptId": "e894e155-1fd2-4191-acad-b6f795b92b60"
+        "deliveryReceiptId": "87d0743d-c3e2-4592-a5a2-0b6bed16ea2e"
       }
     },
     "browser-check": {
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 1709,
+      "durationMs": 2235,
       "command": [
         "node",
         "~/.agents/skills/archify/bin/archify.mjs",
@@ -274,11 +269,11 @@
         "status": "pass",
         "visualReview": "not-requested",
         "provenance": "current",
-        "deliveryReceiptId": "e894e155-1fd2-4191-acad-b6f795b92b60",
+        "deliveryReceiptId": "87d0743d-c3e2-4592-a5a2-0b6bed16ea2e",
         "artifact": {
           "path": "docs/diagrams/pipeline-layers/pipeline-layers.html",
-          "sha256": "7346242f585cb6269b93ac42302186954e1af4698e26c54cfd8fa739df899dc6",
-          "bytes": 949598
+          "sha256": "9c1b8467fb490836a9eaf8ce1e8a2ee4bd497cfe0244e201cd72d99121ad51f4",
+          "bytes": 942877
         },
         "state": {
           "detail": "read",
@@ -1024,8 +1019,8 @@
     "browserCheckReceipt": "docs/diagrams/pipeline-layers/pipeline-layers.browser-check.json"
   },
   "visualReview": "not-requested",
-  "finishedAt": "2026-12-20T17:20:05.697Z",
-  "durationMs": 2819,
+  "finishedAt": "2026-12-21T01:57:18.698Z",
+  "durationMs": 3265,
   "update": {
     "status": "update_available",
     "installedVersion": "3.3.5",
