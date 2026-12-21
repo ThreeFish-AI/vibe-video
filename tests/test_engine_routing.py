@@ -43,7 +43,7 @@ def test_rule_ids_match_between_table_flowchart_and_gate():
 
 
 def test_rule_engine_map_matches_decision_table():
-    """声明门的「规则 → 可配引擎」= 决策表推荐引擎列 + 回退路径列里的引擎（F0/F1 两种都认）。"""
+    """声明门的规则表 = 决策表的推荐引擎列（F0/F1 记 None，两种都认）与回退路径列里的引擎。"""
     rows = re.findall(
         r"^\| (R\d+) [^|]*\| [^|]*\| ([^|]+?) \| ([^|]+?) \|",
         _section(ROUTING.read_text(encoding="utf-8"), "二、决策表"),
@@ -52,11 +52,11 @@ def test_rule_engine_map_matches_decision_table():
     assert len(rows) == len(engines.RULE_IDS), rows
     table = {}
     for rule, rec, fallback in rows:
-        allowed = set(engines.config.RENDER_ENGINES) if rec in ("F0", "F1") else {rec}
-        if m := re.match(r"(remotion|hyperframes)", fallback):
-            allowed.add(m[1])
-        table[rule] = allowed
-    assert table == {r: set(e) for r, e in engines.RULE_ENGINES.items()}
+        m = re.match(r"(remotion|hyperframes)", fallback)
+        table[rule] = engines.Rule(
+            None if rec in ("F0", "F1") else rec, m[1] if m else None
+        )
+    assert table == engines.RULES
 
 
 @pytest.mark.parametrize("doc", ["ENGINE-ROUTING.md", "02-planning.md"])
@@ -104,9 +104,27 @@ H1 = "# 策划案：示例集\n\n> 信源：示例论文；受众：泛科技。
             + "渲染引擎：remotion（R0；回退 无）回退自 hyperframes，原因：字重不对\n"
             + BODY,
         ),
-        # 第五章回退：规则不变、引擎换成该规则回退路径里的引擎
-        (None, HEAD + "渲染引擎: remotion（R8；回退 无）回退自 hyperframes\n" + BODY),
-        ("hyperframes", HEAD + "渲染引擎: hyperframes（R5；回退 remotion）\n" + BODY),
+        # 第五章回退：规则不变、引擎换成该规则回退路径里的引擎、回退槽写「无」
+        (
+            None,
+            HEAD
+            + "渲染引擎: remotion（R8；回退 无）回退自 hyperframes，原因：图表镜头超时\n"
+            + BODY,
+        ),
+        (
+            None,
+            HEAD
+            + "渲染引擎: remotion（R7; 回退 无）回退自 hyperframes, 原因: DOM 太重\n"
+            + BODY,
+        ),
+        (
+            "hyperframes",
+            HEAD
+            + "渲染引擎: hyperframes（R5；回退 无）回退自 remotion，原因：owner 看帧确认字重\n"
+            + BODY,
+        ),
+        # R0、R1 两种引擎都认，回退槽可写另一种
+        ("hyperframes", HEAD + "渲染引擎: hyperframes（R0；回退 remotion）\n" + BODY),
         # H1 与引用块在上：改前遇 H1 即停，HF 集被误报缺声明
         (
             "hyperframes",
@@ -165,6 +183,50 @@ def test_declaration_gate_passes(tmp_path, engine, planning):
             HEAD + "渲染引擎: hyperframes（R3；回退 无）\n" + BODY,
             ["规则 R3 只能配 remotion"],
         ),
+        # S1：引擎是该规则的回退引擎时，右括号后须写「回退自 <推荐引擎>，原因：…」
+        (
+            None,
+            HEAD + "渲染引擎: remotion（R7；回退 无）\n" + BODY,
+            ["回退自 hyperframes"],
+        ),
+        (
+            None,
+            HEAD + "渲染引擎: remotion（R8；回退 无）回退自 hyperframes\n" + BODY,
+            ["原因"],
+        ),
+        (
+            None,
+            HEAD + "渲染引擎: remotion（R8；回退 无）回退自 remotion，原因：x\n" + BODY,
+            ["回退自 hyperframes"],
+        ),
+        (
+            "hyperframes",
+            HEAD + "渲染引擎: hyperframes（R5；回退 remotion）\n" + BODY,
+            ["回退自 remotion"],
+        ),
+        # S2：回退槽对表——不能是自己，回退后写「无」，推荐引擎只能写表里的回退引擎或「无」
+        (
+            "hyperframes",
+            HEAD + "渲染引擎: hyperframes（R8；回退 hyperframes）\n" + BODY,
+            ["回退槽"],
+        ),
+        (
+            None,
+            HEAD + "渲染引擎: remotion（R9；回退 hyperframes）\n" + BODY,
+            ["回退槽"],
+        ),
+        (
+            None,
+            HEAD
+            + "渲染引擎: remotion（R7；回退 hyperframes）回退自 hyperframes，原因：x\n"
+            + BODY,
+            ["回退槽"],
+        ),
+        (
+            "hyperframes",
+            HEAD + "渲染引擎: hyperframes（R1；回退 hyperframes）\n" + BODY,
+            ["回退槽"],
+        ),
     ],
 )
 def test_declaration_gate_fails(tmp_path, engine, planning, needles):
@@ -172,6 +234,30 @@ def test_declaration_gate_fails(tmp_path, engine, planning, needles):
     assert len(problems) == 1, problems
     for needle in needles:
         assert needle in problems[0], problems[0]
+
+
+def test_missing_declaration_message_names_both_scan_boundaries(tmp_path):
+    """S3：扫描遇 `##` 节标题或表格行即停，缺声明的报错要把两种边界都说出来。"""
+    planning = (
+        HEAD + "| 平台 | B 站 |\n渲染引擎: hyperframes（R8；回退 remotion）\n" + BODY
+    )
+    problems = engines.check_declaration(
+        _episode(tmp_path / "ep", "hyperframes", planning)
+    )
+    assert len(problems) == 1 and "缺渲染引擎声明" in problems[0]
+    assert "`##` 节标题" in problems[0] and "表格行" in problems[0], problems[0]
+
+
+def test_fallback_chapter_sample_line_passes_the_gate(tmp_path):
+    """第五章的回退样例行照抄进 planning.md 必须过门：文档教的回退写法就是门认的写法。"""
+    chapter = _section(ROUTING.read_text(encoding="utf-8"), "五、回退与改判")
+    samples = re.findall(
+        r"`(渲染引擎: (remotion|hyperframes)（R\d+；[^`]*回退自[^`]+)`", chapter
+    )
+    assert samples, "第五章缺「回退自」样例行"
+    for i, (line, engine) in enumerate(samples):
+        root = _episode(tmp_path / f"ep{i}", engine, HEAD + line + "\n" + BODY)
+        assert engines.check_declaration(root) == [], line
 
 
 def test_check_runs_declaration_gate_before_content_gates(

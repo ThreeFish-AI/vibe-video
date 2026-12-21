@@ -463,6 +463,24 @@ def test_gate_detects_drift_in_hf_chrome(tmp_path):
     assert "video/chrome/vv-runtime.js" in v.stdout
 
 
+def test_gate_reports_broken_toml_as_config_error_not_drift(tmp_path):
+    """建议 9：pipeline.toml 语法错误单列为配置错误、点名文件，不计未登记漂移；--strict 仍失败。"""
+    ws = flat_ws(tmp_path)
+    for slug in ("rm-a", "rm-b"):
+        assert run(SCAFFOLD, slug, "--title", "x", cwd=ws).returncode == 0
+    toml = ws / "episodes/rm-b/pipeline.toml"
+    toml.write_text(
+        toml.read_text(encoding="utf-8") + "\n[narration]\nx = 1\n", encoding="utf-8"
+    )
+    register(ws, {"s": ["rm-a", "rm-b"]})
+    v = run(VERIFY, cwd=ws)
+    assert v.returncode == 0, v.stdout + v.stderr
+    assert "ENGINE" not in v.stdout, v.stdout
+    assert "TOML rm-b" in v.stdout and str(toml) in v.stdout, v.stdout
+    assert "未登记漂移 0 处" in v.stdout and "解析失败 1 集" in v.stdout, v.stdout
+    assert run(VERIFY, "--strict", cwd=ws).returncode == 1
+
+
 @pytest.fixture
 def full_ffmpeg(tmp_path, monkeypatch):
     bindir = tmp_path / "ffbin"

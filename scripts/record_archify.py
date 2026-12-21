@@ -144,9 +144,12 @@ def media_tools(project: Path | None = None) -> MediaTools | None:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import engines  # noqa: E402 - 引擎分派面（取值域与完整 ffmpeg 判据的单一事实源）
 
-        if engines.engine_of(project) == "hyperframes":
+        # 引擎不内置 ffmpeg（HF）：取完整构建，不借别的集
+        if engines.bundled_cli(project) is None:
             return MediaTools(
-                [str(engines.full_ffmpeg())], [str(engines.full_ffprobe())], None
+                engines.tool(project, "ffmpeg").argv,
+                engines.tool(project, "ffprobe").argv,
+                None,
             )
     hit = find_remotion()
     if hit is None:

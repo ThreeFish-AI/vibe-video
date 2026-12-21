@@ -125,11 +125,9 @@ def scene_files(root: Path) -> list[Path] | None:
     """→ 本集场景源文件：Remotion 集 video/src/scenes/*.tsx，HyperFrames 集
     video/compositions/*.html（同一组正则近似扫描，w('id','id') 契约两边一致）。
     场景目录不存在 → None，调用方据此整门跳过（build 先于场景撰写是常态时序）。"""
-    if engines.engine_of(root) == "hyperframes":
-        d, pattern = root / "video" / "compositions", "*.html"
-    else:
-        d, pattern = root / "video" / "src" / "scenes", "*.tsx"
-    return sorted(d.glob(pattern)) if d.is_dir() else None
+    s = engines.spec(root)
+    d = root / s.scene_dir
+    return sorted(d.glob(s.scene_glob)) if d.is_dir() else None
 
 
 def fail(msgs: list[str], text: str) -> None:
@@ -460,18 +458,9 @@ def check_subtitle_width(root: Path, items: list[dict], msgs: list[str]) -> None
     （15 集实测校准：25cf 代 2 集 4 句真溢出；cacb/7faa 旧代跳过后零误报）。
     HyperFrames 集的单行前提是 frozen 的 chrome/vv-runtime.js 里的 ZH_SINGLE_LINE 标记，
     物理预算同值（vv-chrome.css 与 Subtitle.tsx 几何一致）。"""
-    if engines.engine_of(root) == "hyperframes":
-        sub = root / "video" / "chrome" / "vv-runtime.js"
-        single_line = (
-            "ZH_SINGLE_LINE" in sub.read_text(encoding="utf-8")
-            if sub.is_file()
-            else False
-        )
-    else:
-        sub = root / "video" / "src" / "components" / "Subtitle.tsx"
-        single_line = sub.is_file() and "twoLine = !isZh" in sub.read_text(
-            encoding="utf-8"
-        )
+    s = engines.spec(root)
+    sub = root / s.subtitle
+    single_line = sub.is_file() and s.zh_single_line in sub.read_text(encoding="utf-8")
     if not single_line:
         print(
             "  字幕宽度：本集 Subtitle 为旧代（zh 可折行）——门不适用，点名跳过（拷齐当前模板后自动生效）"

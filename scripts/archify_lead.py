@@ -33,13 +33,12 @@ WHITE = 200.0  # 白闪判据：32x18 灰度均值（页面底色 #0E1116 ≈ 14
 
 
 def ffmpeg_cmd(root: Path) -> tuple[list[str], Path | None]:
-    """→ (ffmpeg 命令前缀, 工作目录)：Remotion 集逐字沿用本集 remotion 内置二进制。"""
-    if engines.engine_of(root) == "hyperframes":
-        return [str(engines.full_ffmpeg())], None  # HF 集没有 remotion 内置 ffmpeg
-    exe = root / "video" / "node_modules" / ".bin" / "remotion"
-    if not exe.is_file():
+    """→ (ffmpeg 命令前缀, 工作目录)：按本集引擎取（engines.tool），Remotion 集逐字沿用本集
+    remotion 内置二进制。"""
+    t = engines.tool(root)
+    if t is None:
         raise SystemExit("缺 video/node_modules —— 先 pnpm install")
-    return [str(exe), "ffmpeg"], root / "video"
+    return t.argv, t.cwd
 
 
 def probe_lead(

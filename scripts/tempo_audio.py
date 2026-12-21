@@ -25,7 +25,7 @@
 * 回写 manifest.json 的 durationSec（mutagen 实测），TS 与 Python 两侧 timeline、captions、
   qa 自动一致；其余字段与排版同 tts.py（indent=1）。
 * ffmpeg 取 Remotion 自带二进制（`video/node_modules/.bin/remotion ffmpeg`，含 atempo/libmp3lame）。
-  HyperFrames 集取 `VIBE_VIDEO_FFMPEG` 指向的完整构建（engines.full_ffmpeg）。
+  HyperFrames 集取 `VIBE_VIDEO_FFMPEG` 指向的完整构建（engines.tool 按引擎分派）。
 
 收编溯源（I-144）：实现取自维护者内容工作区的实测可用版本（CC harness 系列
 1.25× 提速同款），store 原语与时长读数改经本仓 `tts.py` 的 vibe-tts 再导出复用，不另拷副本。
@@ -93,14 +93,13 @@ def store_root() -> Path:
 def find_ffmpeg(project: Path, override: str | None) -> list[str]:
     if override:
         return [override]
-    if engines.engine_of(project) == "hyperframes":
-        return [str(engines.full_ffmpeg())]  # HF 集没有 remotion 内置 ffmpeg
-    remotion = project / "video" / "node_modules" / ".bin" / "remotion"
-    if not remotion.is_file():
+    t = engines.tool(project)  # 按本集引擎取：内置 CLI 或完整构建
+    if t is None:
         raise TempoError(
-            f"缺 {remotion}：先在 {project / 'video'} 下 `pnpm install`，或用 --ffmpeg 指路径"
+            f"缺 {engines.bundled_cli(project)}：先在 {project / 'video'} 下 `pnpm install`，"
+            "或用 --ffmpeg 指路径"
         )
-    return [str(remotion), "ffmpeg"]
+    return t.argv
 
 
 def pick_kbps(src: Path) -> int:

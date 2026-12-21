@@ -48,7 +48,7 @@ import config  # noqa: E402
 import engines  # noqa: E402
 import paths  # noqa: E402 - SKILL 模块级、WORKSPACE 惰性解析
 
-TEMPLATE = engines.TEMPLATES["remotion"]
+TEMPLATE = engines.TEMPLATES[engines.DEFAULT]
 SKELETON_TOML = TEMPLATE / "skeleton.toml"
 #: 登记表键：条目指向具体集（内容），只许住工作区 vibe-video.toml 的 [skeleton]。
 REGISTRY_KEYS = ("drift", "generation")
@@ -294,7 +294,7 @@ def main() -> int:
     args = ap.parse_args()
 
     skels = engine_skeletons()
-    baseline_series = skels["remotion"].get("baselineOf")
+    baseline_series = skels[engines.DEFAULT].get("baselineOf")
     reg = load_registry(skels)
     #: 登记表 → (reason, fingerprint)。**指纹钉住的是「已知的那处偏离」**：
     #: 不带指纹的豁免以 (episode, path) 为键无条件放行，于是该文件此后对任何改动
@@ -335,17 +335,22 @@ def main() -> int:
         eng: [(rel, cls) for cls in GATED_CLASSES for rel in sk["classes"].get(cls, [])]
         for eng, sk in skels.items()
     }
-    gated = gated_of["remotion"]
+    gated = gated_of[engines.DEFAULT]
 
     #: 每集引擎：取值域外、或声明了模板未落地的引擎，单独点名并计入未登记，
     #: 不拿去比任何模板（拿 Remotion 模板比只会刷一屏「缺失」掩盖真因）。
+    #: pipeline.toml 解析不了的集另列（TOML），不算漂移，但 --strict 照样失败。
     engine_of: dict[str, str] = {}
     engine_problems: list[str] = []
+    broken_toml: list[str] = []
     for s in series_list:
         for e in s["episodes"]:
             root = paths.WORKSPACE / e.get("path", f"episodes/{e['slug']}")
             try:
                 eng = config.render_engine(root)
+            except config.ConfigSyntaxError as err:
+                broken_toml.append(f"{e['slug']}：{err}")
+                continue
             except ValueError as err:
                 engine_problems.append(f"{e['slug']}：{err}")
                 continue
@@ -365,12 +370,14 @@ def main() -> int:
     #: 走普通 DRIFT 路径，不入表。
     gen_states: dict[tuple[str, str], dict[str, str]] = {}
     head = f">> 骨架漂移门 · 模板 {TEMPLATE} · 受门 {len(gated)} 文件"
-    for eng in [e for e in skels if e != "remotion" and e in engine_of.values()]:
+    for eng in [e for e in skels if e != engines.DEFAULT and e in engine_of.values()]:
         head += f"\n   {eng} 集模板 {engines.TEMPLATES[eng]} · 受门 {len(gated_of[eng])} 文件"
     print(head + "\n")
     for msg in engine_problems:
         unregistered += 1
         print(f"    ENGINE {msg}")
+    for msg in broken_toml:
+        print(f"    TOML {msg}（该集跳过骨架比对）")
 
     for series in series_list:
         all_eps = [e["slug"] for e in series["episodes"]]
@@ -396,7 +403,7 @@ def main() -> int:
                 "owner 显式指定时可保留；各组分别比对各自模板"
             )
         for engine, eps in groups:
-            if engine != "remotion":
+            if engine != engines.DEFAULT:
                 print(f"    引擎 {engine}（{len(eps)} 集）")
             is_baseline = series["id"] == skels[engine].get("baselineOf")
             tmpl_root = engines.TEMPLATES[engine]
@@ -464,11 +471,10 @@ def main() -> int:
                         unregistered += 1
                         print(f"    DRIFT {rel} · {slug}（{fp}）≠ 参照（{ref}）")
 
-                # I2：模板不过期 / 不被绕过。**当前只有一份模板**，故对全部系列执法：
-                # 每集的 frozen 指纹必须等于模板，除非登记为漂移。只对基线系列执法的
+                # I2：模板不过期 / 不被绕过。每个引擎一份模板，I2 对各引擎组全量执法：
+                # 每集的 frozen 指纹必须等于本引擎模板，除非登记为漂移。只对基线系列执法的
                 # 初版被自己的正控击穿——单集系列的 I1 是空条件（无同侪可比较），
-                # 非基线的单集系列就完全落进了盲区。待将来出现第二份模板
-                # （跨系列基线分叉），才回退为「仅基线系列」的窄语义。
+                # 非基线的单集系列就完全落进了盲区。
                 # I2 同样尊重逃逸口：全部偏离集都已登记时不报 STALE。否则**单集系列**
                 # 拿不到文档承诺的豁免——I1 放行、I2 仍红，登记者无路可走（I1 的
                 # 空条件性质正是 I2 存在的理由，两者对逃逸口的语义必须一致）。
@@ -576,9 +582,14 @@ def main() -> int:
 
     print(
         f"\n>> 未登记漂移 {unregistered} 处"
-        + ("（--strict 下会失败）" if unregistered and not args.strict else "")
+        + (f"；pipeline.toml 解析失败 {len(broken_toml)} 集" if broken_toml else "")
+        + (
+            "（--strict 下会失败）"
+            if (unregistered or broken_toml) and not args.strict
+            else ""
+        )
     )
-    return 1 if (args.strict and unregistered) else 0
+    return 1 if (args.strict and (unregistered or broken_toml)) else 0
 
 
 if __name__ == "__main__":

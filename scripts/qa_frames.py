@@ -90,12 +90,8 @@ THEME_CSS_COLOR_RE = re.compile(
 
 
 def theme_path(root: Path) -> Path:
-    """本集主题文件：Remotion 集 theme.ts，HyperFrames 集同目录 theme.css；都缺 → theme.ts（供报错）。"""
-    design = root / "video" / "src" / "design"
-    return next(
-        (design / n for n in ("theme.ts", "theme.css") if (design / n).is_file()),
-        design / "theme.ts",
-    )
+    """本集主题令牌文件：按引擎事实表取（Remotion theme.ts，HyperFrames theme.css），不看哪份文件在场。"""
+    return root / engines.spec(root).theme
 
 
 def theme_colors(path: Path) -> dict[str, str]:
@@ -201,6 +197,13 @@ def stills_plan(root: Path, chars_per_sec: float | None, lang: str) -> None:
     分镜解析复用 storyboard 模块的行文法唯一实现——两个消费者读同一个
     storyboard.md，解析规则分叉即 split-brain。
     """
+    if not engines.spec(root).stills:
+        sys.exit(
+            f"{engines.engine_of(root)} 集没有逐帧 still 渲染，--stills-plan 不适用：先"
+            " `pipeline.py render` 草渲（HF 草渲即 1080p），再"
+            " `pipeline.py qa --video out/draft.mp4 --scene <幕> --check` 分幕复检"
+            "（references/08b-hyperframes-implementation.md 第五章）"
+        )
     board = root / "script" / "storyboard.md"
     if not board.is_file():
         sys.exit(f"storyboard.md 不存在: {board} —— 分镜复检的前置是分镜本身")

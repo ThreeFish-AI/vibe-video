@@ -308,14 +308,22 @@ def default(dotted: str):
     return _DEFAULTS[dotted]
 
 
+class ConfigSyntaxError(ValueError):
+    """pipeline.toml 本身解析不了（TOML 语法错误）。与取值域外分开，调用方可单独归类。"""
+
+
 def render_engine(root: Path) -> str:
     """→ 分集渲染引擎：缺 pipeline.toml 或缺键 = SCHEMA 默认值（remotion）。
 
     只读 `[render] engine` 一键、不跑全量校验：骨架门与渲染/QA 分派要在配置
     别处有错时照样认得引擎。取值域外抛 ValueError——拼错的引擎名若静默落回
-    remotion，HF 集会被当 Remotion 集过骨架门，满屏「缺失」反而掩盖真因。"""
+    remotion，HF 集会被当 Remotion 集过骨架门，满屏「缺失」反而掩盖真因。
+    文件解析不了抛 ConfigSyntaxError（ValueError 子类），消息带文件路径。"""
     path = root / "pipeline.toml"
-    raw = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except tomllib.TOMLDecodeError as e:
+        raise ConfigSyntaxError(f"{path}: TOML 解析失败：{e}") from e
     val = _get(raw, "render.engine")
     if val is None:
         return default("render.engine")

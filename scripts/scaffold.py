@@ -45,8 +45,6 @@ import config  # noqa: E402
 import engines  # noqa: E402
 import paths  # noqa: E402 - SKILL 模块级解析；WORKSPACE 惰性（init 须在无工作区处可跑）
 
-#: 模板随 skill 分发（机制），不随内容工作区。缺省引擎的模板根，其余见 engines.TEMPLATES。
-TEMPLATE = engines.TEMPLATES["remotion"]
 #: 只留在模板里、不复制进新集的文件。场景样例是刻意的（见文件头「不生成 scenes/」）：
 #: 抄骨架的过程本身有价值，样例留在模板供查阅。
 TEMPLATE_ONLY = {
@@ -211,16 +209,19 @@ def main() -> int:
             shutil.copy2(src, target)
             copied += 1
 
-    # 内容层空目录（写作阶段的产物落点，刻意不给模板内容）
-    content_dirs = ["research", "script"]
-    if args.engine == "hyperframes":
-        content_dirs.append("video/compositions")
-    for d in content_dirs:
+    # 内容层空目录（写作阶段的产物落点，刻意不给模板内容）；引擎另要的空目录见事实表
+    for d in ["research", "script", *engines.ENGINES[args.engine].content_dirs]:
         (dest / d).mkdir(parents=True, exist_ok=True)
 
     print(f">> 已实例化 {dest}：复制 {copied} 文件 / 渲染 {rendered} 模板\n")
-    if args.engine == "hyperframes":
-        return _next_steps_hyperframes(template, skel)
+    next_steps = engines.pick(
+        args.engine, remotion=_next_steps_remotion, hyperframes=_next_steps_hyperframes
+    )
+    return next_steps(template, skel)
+
+
+def _next_steps_remotion(template: Path, skel: dict) -> int:
+    """Remotion 集的人工步骤清单（输出与单引擎时代逐字一致）。"""
     print("接下来**必须**人工完成的（脚手架刻意不代做）：")
     print(
         "  1. research/ 取证：Stage ① —— A 型论文走 paper_extract.py，B 型走 source_ledger.py，"
@@ -248,7 +249,7 @@ def main() -> int:
     )
     # 读渲染前的模板：--title 原样插进 description，含 ASCII 双引号时产物非法 JSON
     pkg = json.loads(
-        (TEMPLATE / "video" / "package.json.tmpl").read_text(encoding="utf-8")
+        (template / "video" / "package.json.tmpl").read_text(encoding="utf-8")
     )
     pinned = pkg.get("dependencies", {}).get("remotion", "?")
     print(
@@ -258,7 +259,7 @@ def main() -> int:
         " references/PIPELINE.md §九"
     )
     print(
-        f"\n  冻结档位与漂移判据见 {TEMPLATE / 'skeleton.toml'}"
+        f"\n  冻结档位与漂移判据见 {template / 'skeleton.toml'}"
         f"（{len(skel['classes'].get('frozen', []))} 个 frozen 文件已复制，勿改）"
     )
     print("  实例化后立刻跑一次：uv run --no-project $T/scripts/verify_skeleton.py")
