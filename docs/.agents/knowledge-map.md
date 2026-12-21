@@ -61,4 +61,4 @@
 | [SVG Visual Renderer](../../assets/video-skeleton/video/src/visual/index.ts) | frame-driven SVG path draw/Morph/path-follow；React 封装见 [VisualLayer.tsx](../../assets/video-skeleton/video/src/components/VisualLayer.tsx)，行为测试通过 `pnpm test:visual` 运行 |
 | [assets/workspace/](../../assets/workspace/) | 内容工作区模板（`scaffold.py --init-workspace` 实例化） |
 | [assets/quickstart/](../../assets/quickstart/) | README Quickstart 的两幕示例场景与成片 Demo 动图（`hello-video.gif`） |
-| [docs/diagrams/](../diagrams/) | 架构图源（archify HTML / PNG、mermaid 源），每图一目录（对齐全局 Archify 规范）；pipeline-layers 另入库 candidate JSON 与 finalize 四门回执，其余旁车由 deliver 重生、不入库 |
+| [docs/diagrams/](../diagrams/) | 架构图源（archify HTML / PNG、mermaid 源），每图一目录（对齐全局 Archify 规范）；pipeline-layers 另入库 candidate JSON 与 finalize 四门回执，其余旁车由 deliver 重生、不入库；重出时加 `--no-update-notice`（回执记录的 deliver 命令已带），照回执重出与入库 HTML 逐字节相同 |

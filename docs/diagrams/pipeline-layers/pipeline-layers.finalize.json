@@ -31,7 +31,8 @@
         "docs/diagrams/pipeline-layers/pipeline-layers.html",
         "--quality",
         "showcase",
-        "--json"
+        "--json",
+        "--no-update-notice"
       ],
       "receipt": {
         "schemaVersion": 1,
@@ -64,7 +65,8 @@
         "docs/diagrams/pipeline-layers/pipeline-layers.html",
         "--quality",
         "showcase",
-        "--json"
+        "--json",
+        "--no-update-notice"
       ],
       "receipt": {
         "schemaVersion": 1,
