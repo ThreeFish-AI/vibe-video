@@ -6,7 +6,7 @@
 
   # 逐章录制（推荐）：每章一段 webm，片内 lead 约 2s（实测 1.96–4.60s，须测定不可估算）
   uv run --with playwright python $T/scripts/record_archify.py <html> <忽略> <sidecar.json> \
-      --mode chapter --all-chapters --out-dir <目录> [--views <views.json>]
+      --mode chapter --all-chapters --out-dir <目录> [--views <views.json>] [--project $P]
 
 行为：
   - 1920x1080 视口、暗色主题（localStorage 锁定）、隐藏交互外壳
@@ -41,9 +41,9 @@ Playwright 自带录像的 ffmpeg 参数是硬编码的（driver `videoRecorder.
     `device_scale_factor=2`（viewport 仍 1920×1080 CSS，布局不变）；
   - 合成恒定 CFR 25fps（复刻 Playwright 的 `floor((ts-t0)×25)` 量化 + 缺号补
     上一帧），`measured_fps`/`trimBefore`/rate 数学与旧 webm 完全同构；
-  - 编码用 remotion 内置 ffmpeg：h264 CRF16@2560×1440（full 档 1298 画框≈1:1
-    像素映射），VP9 为回退档；末帧 PNG 经同一缩放链路与视频同分辨率（hold
-    接缝约束，见上）。
+  - 编码用目标集引擎的 ffmpeg（`media_tools`）：h264 CRF16@2560×1440（full 档 1298
+    画框≈1:1 像素映射），VP9 为回退档；末帧 PNG 经同一缩放链路与视频同分辨率
+    （hold 接缝约束，见上）。
 
 CDP 事件 handler 里**绝不调用 Playwright API**（sync API 回调内嵌套 send 会死锁
 dispatcher fiber）——只写文件 + 入队 sessionId，ack 由主 greenlet 在泵循环里批量做。
@@ -63,6 +63,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from typing import NamedTuple
 
 from playwright.sync_api import sync_playwright
 
@@ -124,16 +125,50 @@ def find_remotion() -> tuple[Path, Path] | None:
     return None
 
 
-def probe_dims(path: Path) -> tuple[int, int] | None:
-    """ffprobe 实测视频宽高（cdp 末帧 PNG 与视频同分辨率的断言用）。"""
+class MediaTools(NamedTuple):
+    """录制链的 ffmpeg / ffprobe 命令前缀；cwd 非空时须在该目录下跑（remotion CLI）。"""
+
+    ffmpeg: list[str]
+    ffprobe: list[str]
+    cwd: Path | None
+
+
+def media_tools(project: Path | None = None) -> MediaTools | None:
+    """→ 按目标集渲染引擎解析的 ffmpeg / ffprobe；找不到返回 None。
+
+    hyperframes 集取 `VIBE_VIDEO_FFMPEG` 指向的完整构建（未设或缺同目录 ffprobe 由
+    engines 大声退出），不借别的集；Remotion 集与未给 project 时逐字沿用
+    find_remotion()，不读新环境变量：存量集零行为变化。
+    """
+    if project is not None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import engines  # noqa: E402 - 引擎分派面（取值域与完整 ffmpeg 判据的单一事实源）
+
+        # 引擎不内置 ffmpeg（HF）：取完整构建，不借别的集
+        if engines.bundled_cli(project) is None:
+            return MediaTools(
+                engines.tool(project, "ffmpeg").argv,
+                engines.tool(project, "ffprobe").argv,
+                None,
+            )
     hit = find_remotion()
     if hit is None:
         return None
     exe, proj = hit
+    return MediaTools([str(exe), "ffmpeg"], [str(exe), "ffprobe"], proj)
+
+
+def _cwd(tools: MediaTools) -> str | None:
+    return str(tools.cwd) if tools.cwd else None
+
+
+def probe_dims(path: Path, tools: MediaTools | None) -> tuple[int, int] | None:
+    """ffprobe 实测视频宽高（cdp 末帧 PNG 与视频同分辨率的断言用）。"""
+    if tools is None:
+        return None
     r = subprocess.run(
         [
-            str(exe),
-            "ffprobe",
+            *tools.ffprobe,
             "-v",
             "error",
             "-select_streams",
@@ -147,7 +182,7 @@ def probe_dims(path: Path) -> tuple[int, int] | None:
         capture_output=True,
         text=True,
         timeout=120,
-        cwd=str(proj),
+        cwd=_cwd(tools),
         check=False,
     )
     try:
@@ -224,15 +259,13 @@ class CdpRecorder:
 
 
 def encode_frames(
-    rec: CdpRecorder, dst: Path, encode: str, crf: int
+    rec: CdpRecorder, dst: Path, encode: str, crf: int, tools: MediaTools | None
 ) -> tuple[float, int]:
-    """槽位补帧 → remotion ffmpeg 编码 → (有效采集帧率, 交付高度)。"""
-    hit = find_remotion()
-    if hit is None:
+    """槽位补帧 → ffmpeg 编码 → (有效采集帧率, 交付高度)。"""
+    if tools is None:
         sys.exit(
             "FAIL: 未找到任何集的 video/node_modules/.bin/remotion——先 pnpm install"
         )
-    exe, proj = hit
     slots = rec.quantize()
     if not slots:
         sys.exit("FAIL: CDP 采集到 0 帧（screencast 未启动或页面未渲染）")
@@ -276,8 +309,7 @@ def encode_frames(
     )
     r = subprocess.run(
         [
-            str(exe),
-            "ffmpeg",
+            *tools.ffmpeg,
             "-v",
             "error",
             "-y",
@@ -293,7 +325,7 @@ def encode_frames(
         capture_output=True,
         text=True,
         timeout=600,
-        cwd=str(proj),
+        cwd=_cwd(tools),
         check=False,
     )
     if r.returncode:
@@ -311,17 +343,14 @@ def encode_frames(
     return float(best), out_h
 
 
-def downscale_still(src: Path, out_h: int) -> None:
+def downscale_still(src: Path, out_h: int, tools: MediaTools | None) -> None:
     """末帧 PNG 压到与视频同分辨率（同一 lanczos 链路，维持 hold 接缝同构同帧）。"""
-    hit = find_remotion()
-    if hit is None:
+    if tools is None:
         return
-    exe, proj = hit
     tmp = src.with_suffix(".tmp.png")
     r = subprocess.run(
         [
-            str(exe),
-            "ffmpeg",
+            *tools.ffmpeg,
             "-v",
             "error",
             "-y",
@@ -334,7 +363,7 @@ def downscale_still(src: Path, out_h: int) -> None:
         capture_output=True,
         text=True,
         timeout=120,
-        cwd=str(proj),
+        cwd=_cwd(tools),
         check=False,
     )
     if r.returncode == 0 and tmp.is_file():
@@ -383,24 +412,23 @@ def materialize(src: Path, views_file: Path | None, tmpdir: Path) -> tuple[Path,
     return out, views
 
 
-def measure_fps(webm: Path) -> float | None:
-    """用 remotion 内置 ffprobe 实测均帧率（Playwright screencast 是 VFR）。
+def measure_fps(webm: Path, tools: MediaTools | None) -> float | None:
+    """用 ffprobe 实测均帧率（Playwright screencast 是 VFR）。
 
     注意取 **format=duration** 而非 stream=duration：webm 的流级 duration 恒为
     N/A，早先按流级取会让本函数永远返回 None、--min-fps 门形同虚设
     （2026-09-19 实测发现）。
     """
-    hit = find_remotion()
-    for exe, proj in [hit] if hit else []:
+    for t in [tools] if tools else []:
         try:
 
-            def probe(args: list[str], exe: Path = exe, proj: Path = proj) -> str:
+            def probe(args: list[str], t: MediaTools = t) -> str:
                 r = subprocess.run(
-                    [str(exe), "ffprobe", "-v", "error", *args, str(webm.resolve())],
+                    [*t.ffprobe, "-v", "error", *args, str(webm.resolve())],
                     capture_output=True,
                     text=True,
                     timeout=120,
-                    cwd=str(proj),
+                    cwd=_cwd(t),
                     check=False,
                 )
                 return r.stdout.strip().split("=")[-1]
@@ -577,6 +605,7 @@ def record_one_diagram(
     min_fps: float = 18.0,
     settle_ms: int = 1200,
     out_webm: Path | None = None,
+    project: Path | None = None,
 ) -> dict:
     src = Path(src).resolve()
     resolved_slug = slug or src.stem.split("--")[-1]
@@ -601,6 +630,7 @@ def record_one_diagram(
         min_fps=min_fps,
         settle_ms=settle_ms,
         out_webm=str(out_webm) if out_webm else "/dev/null",
+        tools=media_tools(project),
     )
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
@@ -668,6 +698,10 @@ def main() -> None:
         help="覆盖由文件名推导的 slug（源图名与产物名不一致时用；如 next-episode-blueprint "
         "的源图是 context-layer-blueprint--architecture.html，推导值 architecture 对不上）",
     )
+    ap.add_argument(
+        "--project",
+        help="分集工程根（$P）：按其渲染引擎取 ffmpeg；省略则借工作区任一 Remotion 集的内置 ffmpeg",
+    )
     a = ap.parse_args()
     a.capture = a.capture or ("cdp" if a.mode == "chapter" else "playwright")
     if a.mode == "story" and a.capture == "cdp":
@@ -688,10 +722,14 @@ def main() -> None:
             f"FAIL: sidecar 的输出目录不存在：{sidecar_path.parent}\n"
             f"      sidecar 恒落在已入库目录，父目录缺失必是笔误——请核对路径。"
         )
-    if a.capture == "cdp" and find_remotion() is None:
+    project = Path(a.project).resolve() if a.project else None
+    if project is not None and not project.is_dir():
+        sys.exit(f"FAIL: --project 不是目录：{project}")
+    if a.capture == "cdp" and media_tools(project) is None:
         sys.exit(
             "FAIL: 未找到任何集的 video/node_modules/.bin/remotion——先 pnpm install\n"
-            "      cdp 采集用 remotion 内置 ffmpeg 编码；此处预检，免得录完才失败。"
+            "      cdp 采集用 remotion 内置 ffmpeg 编码；此处预检，免得录完才失败。\n"
+            "      hyperframes 集加 --project $P，改用 VIBE_VIDEO_FFMPEG 指向的完整 ffmpeg。"
         )
 
     slug = a.slug or src.stem.split("--")[-1]
@@ -743,6 +781,7 @@ def main() -> None:
                 min_fps=a.min_fps,
                 settle_ms=a.settle_ms,
                 out_webm=Path(a.out_webm),
+                project=project,
             )
     print(json.dumps(sidecar, ensure_ascii=False))
 
@@ -783,7 +822,7 @@ def record_story(browser, page_src, tmp, a) -> dict:
         "story_sec": round(t_done - t_play, 2),
         "total_wall_sec": round(time.time() - t0, 2),
         "started_playback": became,
-        "measured_fps": measure_fps(dst),
+        "measured_fps": measure_fps(dst, a.tools),
     }
 
 
@@ -872,9 +911,11 @@ def record_chapters(browser, page_src, tmp, out_dir, slug, views, a) -> dict:
                 ctx.close()
                 ext = "mp4" if a.encode == "h264" else "webm"
                 video = out_dir / f"{slug}--{cid}.{ext}"
-                capture_fps, out_h = encode_frames(recorder, video, a.encode, a.crf)
-                downscale_still(still, out_h)
-                vd, pd = probe_dims(video), probe_dims(still)
+                capture_fps, out_h = encode_frames(
+                    recorder, video, a.encode, a.crf, a.tools
+                )
+                downscale_still(still, out_h, a.tools)
+                vd, pd = probe_dims(video, a.tools), probe_dims(still, a.tools)
                 if vd and pd and vd != pd:
                     sys.exit(
                         f"FAIL: {slug}/{cid} 末帧 PNG {pd} ≠ 视频 {vd}——hold 接缝会突跳"
@@ -884,7 +925,7 @@ def record_chapters(browser, page_src, tmp, out_dir, slug, views, a) -> dict:
                 ctx.close()
                 video = out_dir / f"{slug}--{cid}.webm"
                 shutil.copyfile(vpath, video)
-            fps = measure_fps(video)
+            fps = measure_fps(video, a.tools)
             n = len(view["focus"])
             rel = (
                 [round((b["t"] - beats[0]["t"]) / 1000, 3) for b in beats]

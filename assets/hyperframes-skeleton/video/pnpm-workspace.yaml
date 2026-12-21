@@ -1,0 +1,7 @@
+# 把本工程钉成它自己的 pnpm workspace 根（同 Remotion 骨架的同名文件）：缺此文件时
+# 嵌套 install 会沿 packageManager 向上锚定到仓库根、覆写根 pnpm-lock.yaml（ISSUE-175）。
+packages: []
+# pnpm 12 的构建脚本许可：hyperframes 经 esbuild 打包合成，esbuild 的 postinstall 取平台
+# 二进制。键名与 `pnpm approve-builds esbuild --yes` 写入的形态逐字一致。
+allowBuilds:
+  esbuild: true

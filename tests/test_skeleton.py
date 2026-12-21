@@ -124,13 +124,21 @@ def mirror_skill(tmp_path: Path) -> Path:
     """在 tmp 下搭一个**自包含的假 skill 根** → 返回它。
 
     只镜像门与脚手架真正读的东西：SKILL.md 哨兵 + 真 scripts/ 的
-    verify_skeleton.py / scaffold.py（含同目录依赖 paths.py）+ 模板全量。
+    verify_skeleton.py / scaffold.py（含同目录依赖 paths.py、engines.py、config.py、
+    langs.py）+ Remotion 模板全量（HF 模板按需由用例自行拷入）。
     模板升代注入（advance_template）发生在副本上；登记写工作区（register_drift）。
     """
     skill = tmp_path / "skill"
     (skill / "scripts").mkdir(parents=True)
     (skill / "SKILL.md").write_text("# 假 skill 根哨兵\n", encoding="utf-8")
-    for name in ("verify_skeleton.py", "scaffold.py", "paths.py"):
+    for name in (
+        "verify_skeleton.py",
+        "scaffold.py",
+        "paths.py",
+        "engines.py",
+        "config.py",
+        "langs.py",
+    ):
         shutil.copy2(SCRIPTS / name, skill / "scripts" / name)
     shutil.copytree(TEMPLATE, skill / "assets" / "video-skeleton")
     return skill
@@ -285,6 +293,48 @@ def test_baseline_series_exists():
     baseline = skel.get("baselineOf")
     if baseline is not None:
         assert baseline in ids, f"baselineOf={baseline!r} 不在 series.json"
+
+
+def test_all_remotion_workspace_prints_no_engine_lines(tmp_path):
+    """零行为变化锚（I-146）：全 Remotion 工作区（含显式写 engine = "remotion" 的集）
+    不出现任何引擎行，首行与单引擎时代同形。真实工作区的逐字节对拍证据见台账。"""
+    skill = mirror_skill(tmp_path)
+    ws = flat_ws(tmp_path)
+    for slug in (PROBE_A, PROBE_B):
+        assert scaffold_into(skill, ws, slug).returncode == 0
+    toml = ws / "episodes" / PROBE_B / "pipeline.toml"
+    toml.write_text(
+        toml.read_text(encoding="utf-8") + '\n[render]\nengine = "remotion"\n',
+        encoding="utf-8",
+    )
+    write_series(ws, [("s", [PROBE_A, PROBE_B])])
+    r = run(skill / "scripts" / "verify_skeleton.py", "--strict", cwd=ws)
+    assert r.returncode == 0, r.stdout + r.stderr
+    tmpl = skill / "assets" / "video-skeleton"
+    assert r.stdout.splitlines()[0].startswith(f">> 骨架漂移门 · 模板 {tmpl} · 受门 ")
+    assert "ENGINE" not in r.stdout and "引擎" not in r.stdout
+
+
+def test_engine_declaration_problems_are_named_and_counted(tmp_path):
+    """I-146：声明了模板未落地的引擎、或引擎名拼错的集，点名 ENGINE 并计入未登记，
+    不拿去比 Remotion 模板（满屏「缺失」会掩盖真因）。镜像只带 Remotion 模板，
+    hyperframes 模板天然未落地。"""
+    skill = mirror_skill(tmp_path)
+    ws = flat_ws(tmp_path)
+    assert scaffold_into(skill, ws, PROBE_A).returncode == 0
+    for slug, eng in (("hf-x", "hyperframes"), ("typo-x", "hyperframe")):
+        d = ws / "episodes" / slug
+        (d / "script").mkdir(parents=True)
+        (d / "pipeline.toml").write_text(
+            f'[render]\nengine = "{eng}"\n', encoding="utf-8"
+        )
+    write_series(ws, [("s", [PROBE_A, "hf-x", "typo-x"])])
+    r = run(skill / "scripts" / "verify_skeleton.py", "--strict", cwd=ws)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert "ENGINE hf-x" in r.stdout and "未落地" in r.stdout
+    assert "ENGINE typo-x" in r.stdout and "应为" in r.stdout
+    assert "缺失" not in r.stdout
+    assert "未登记漂移 2 处" in r.stdout
 
 
 def test_gate_actually_detects_drift(tmp_path):

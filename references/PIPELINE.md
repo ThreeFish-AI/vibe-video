@@ -7,7 +7,7 @@
 
 ## 一、Pipeline 总览（10 Stages）
 
-![科普视频 Pipeline 十阶段双层流水线总览：内容层（文档驱动）① 信源精读取证 → ② 策划案 → ③ 逐字稿 narration.md（单一事实源）→ ④ 双重校验 → ⑤ 成文优化 → ⑥ 分镜表；生产层（工具驱动）由 ⑤ 定稿后下行 ⑦ TTS 合成、⑥ 下行 ⑧ Remotion 场景实现，二者汇合后经 ⑨ 草渲+抽帧 QA 迭代修正，最终 ⑩ 终渲交付 1080p30。](../docs/diagrams/pipeline-layers/pipeline-layers-dark.png)
+![科普视频 Pipeline 十阶段双层流水线总览：内容层（文档驱动）① 信源精读取证 → ② 策划案 → ③ 逐字稿 narration.md（单一事实源）→ ④ 双重校验 → ⑤ 成文优化 → ⑥ 分镜表；生产层（工具驱动）由 ⑤ 定稿后下行 ⑦ TTS 合成、⑥ 下行 ⑧ 场景实现（代码动画，引擎按系列选定），二者汇合后经 ⑨ 草渲+抽帧 QA 迭代修正，最终 ⑩ 终渲交付 1080p30。](../docs/diagrams/pipeline-layers/pipeline-layers-dark.png)
 
 > 图源（可 diff 文本）：[`pipeline-layers.mmd`](../docs/diagrams/pipeline-layers/pipeline-layers.mmd) · 交互版（下载到本地打开）：[`pipeline-layers.html`](../docs/diagrams/pipeline-layers/pipeline-layers.html)
 
@@ -42,6 +42,7 @@ V=$W/voices                   # 音色样本目录（整目录 gitignored，生�
 | `INDEXTTS_SERVER` | IndexTTS 服务地址，覆盖 `pipeline.toml` 的 `tts.server`（见下方字段表） | 无（回落 `tts.server` 缺省 `http://127.0.0.1:8766`） |
 | `VIBE_VIDEO_DELIVER_ROOT` | 交付归档根路径（`deliver` 子命令；`--root` 一次性优先于此） | 无（未配置时 deliver 大声退出并列两渠道） |
 | `VIBE_VIDEO_TEST_WORKSPACE` | 测试集成模式：指向真实内容工作区做真树回归 | 无（单测用 fixture） |
+| `VIBE_VIDEO_FFMPEG` | 完整 ffmpeg 路径（须含 psnr/afade/alimiter，ffprobe 取同目录），只给 `render.engine = "hyperframes"` 的集用：HF 渲染、该集抽帧 QA 与 archify 录制（`--project` 指向该集时）都读它；Remotion 集不读，照旧用 remotion 内置 ffmpeg | 无（HF 集未设即大声退出） |
 
 ## 二、工程目录约定
 
@@ -128,7 +129,9 @@ uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build
 | [scripts/prepare_ref.py](../scripts/prepare_ref.py) | 参考音色样本裁剪/规范化（长录音 → **10–14s** 干净 WAV；硬上限 15s——上游超出即静默前截） | 无工程薄包装（与具体工程无关），从 $T 调用：`uv run --no-project --with soundfile --with numpy $T/scripts/prepare_ref.py <源音频>` |
 | [scripts/prospect_ref.py](../scripts/prospect_ref.py) | 参考样本选段勘探（按 F0/起伏/音节率/限带质心筛「更亮更轻快」的候选起点）+ `--accept` **保真度验收**（削波/底噪/动态/有效带宽/超 15s，与风格分正交；损伤事后无法弥补故只否决不加权） | 无工程薄包装，从 $T 调用：`uv run --no-project --with soundfile --with numpy $T/scripts/prospect_ref.py <源音频…>`，见 [VOICE-CLONING.md §3.2](./VOICE-CLONING.md) |
 | [scripts/pipeline.py](../scripts/pipeline.py) | **单入口编排**（上表） | `uv run --no-project $T/scripts/pipeline.py --project $P tts` |
-| [scripts/timeline.py](../scripts/timeline.py) | 时间轴 Python 侧实现（与 timing.ts 同构，直读 timing.json） | 被 qa_frames/captions/check_script 复用 |
+| [scripts/timeline.py](../scripts/timeline.py) | 时间轴 Python 侧实现（与 timing.ts 同构，直读 timing.json） | 被 qa_frames/captions/check_script/hf_compile 复用 |
+| [scripts/engines.py](../scripts/engines.py) | 渲染引擎事实表（单一分派点）：`ENGINES` 每引擎一行（骨架模板、场景目录、字幕组件、主题文件、内置 ffmpeg CLI、QA 缩放、语言与时长前提、still 能力），分集引擎判定（读 `render.engine`）、`pick` 分派、ffmpeg 与 ffprobe 直调前缀（Remotion 集用内置 ffmpeg，HF 集读 `VIBE_VIDEO_FFMPEG`）、planning 引擎声明门；调用方不写引擎名分支，由 AST 守卫测试执法 | 库，被 scaffold、verify_skeleton、pipeline、qa_frames、tempo_audio、check_script、record_archify、archify_lead 复用 |
+| [scripts/hf_compile.py](../scripts/hf_compile.py) | HyperFrames 集的时间轴编译：manifest 经 timeline.py 算帧号 → 生成根 `video/index.html`（幕宿主、字幕与音频的 `data-start`/`data-duration`，句级帧号注入 `window.__VV__`）；同时执法场景契约（幕文件缺失、`data-composition-id` 不符、直写系统字体族名即 FAIL）。只给 `render.engine = "hyperframes"` 的集用，场景写法见 [08b](./08b-hyperframes-implementation.md) | `render` 子命令自动调用；单跑 `uv run --no-project $T/scripts/hf_compile.py --project $P` |
 | [scripts/storyboard.py](../scripts/storyboard.py) | 分镜表行文法唯一实现（镜号/句区间/画面三列行集 + beat 区间解析，纯函数库、无 IO） | 被 check_script/check_archify_coverage/qa_frames 复用 |
 | [scripts/check_script.py](../scripts/check_script.py) | ④⑥ 内容门：beat 覆盖性 / 时长预算双口径 / SceneFade 不变式 / 画面文字复述口播（缺省 FAIL）/ `--check-scenes` 分镜↔代码互比 / `--pron-gate` 语义读音门（FAIL，I-014）/ `--term-density` 术语密度预算（WARN，I-015，见 04 B 节） | `uv run --no-project scripts/check_script.py --check-scenes` |
 | [scripts/archify_lead.py](../scripts/archify_lead.py) | 场记板白闪**实测**回写各章真实 `lead_sec`（录制器恒写 0.0，漏跑＝白闪帧播进成片——全 0 由覆盖门点名 WARN）；webm 前段含页面加载非故事起点、墙钟估算带 ±0.3s，故只在像素上找白闪末帧 | `uv run --no-project --with pillow $T/scripts/archify_lead.py --project $P` |
@@ -147,7 +150,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build
 | [scripts/tts_progress.py](../scripts/tts_progress.py) | IndexTTS 长跑**旁路**监视：按逐句 mp3 的 mtime 序列重建墙钟进度 + 滚动秒/字 vs 基线（与合成进程零耦合、退出码恒 0——监视器不打断长跑；越阈先分因：负载竞争可继续只重排期，热节流才须中止验证环境） | 长跑期间另开终端：`uv run --no-project $T/scripts/tts_progress.py --project $P` |
 | [scripts/tts_bench.py](../scripts/tts_bench.py) | 合成耗时基准与**测量环境体检**（**运行于 index-tts 环境**，同 vibe-tts 的 vibe_tts_server.py）：A/A 复现性判定 + 分段计时 + 换页/分配器诊断。本机漂移已定因为热节流，做任何耗时 A/B 前先用它确认环境合格 | 在 `~/tools/index-tts` 内：`./.venv/bin/python $T/scripts/tts_bench.py --check-only`；A/A 见 [INDEXTTS-2.5-ADVANCED.md §6.5](./INDEXTTS-2.5-ADVANCED.md) |
 | [scripts/tts_resume.py](../scripts/tts_resume.py) | IndexTTS 长跑**自愈编排**（I-022，纯标准库）：健康检查（`/health`，`ok` 为真）→ 不健康或客户端失败后**按端口**冷重启服务（kill 判据=作用面，只杀该端口 LISTEN，勿 pkill -f）→ 以**真实退出码**（subprocess.run 直取 returncode，禁 ``cmd \| tail; $?`` 管道尾食）续跑 tts.py（幂等缓存从断点续）；连续 N 轮失败（`--max-restarts`，缺省 3）放弃并非零退出；入口硬门禁客户端依赖（mutagen 缺即大声退出，不进循环——否则首句合成成功、测时长才崩）；`--` 之后参数原样转发 tts.py——**入口预检：转发参数缺 `--final-voice` 即拒（先于任何冷重启；I-040 人为触发——授权缺失不出现在循环内，循环保持 I-022 既有自愈语义不变）** | 工作区内：`uv run --no-project --with mutagen $T/scripts/tts_resume.py -- --engine indextts --final-voice --project $P --ref $V/<样本>.wav --expect-ref-sha1 <指纹>`；服务启动命令缺省从 tts.py 同构派生（`--server-cmd` 覆写、根走 `VIBE_VIDEO_INDEX_TTS_ROOT`）；服务端能力透传 `--use-qwen-emo`（`--emo-text` 自然语言情感的长跑必传，缺省不带——story 档块情感走台本向量，I-035）；MPS 显存上限走 `--mps-mem-limit-gib` flag 直传（0=禁用 high watermark；缺省命令路径 env 兜底被服务端缺省 setter 覆盖、实测无效，I-036——`--mps-high-ratio` env 兜底仅 `--server-cmd` 自定义命令生效且须配对，I-017） |
-| [scripts/record_archify.py](../scripts/record_archify.py) | archify 图解录制器：Playwright 驱动系统 Chrome 的**无头**实例，逐章录 mp4/webm + 末帧 PNG + sidecar（单 browser 跨章复用、每章独立 context；生命周期纪律见 §十） | `uv run --with playwright $T/scripts/record_archify.py <图.html> /dev/null <sidecar.json> --mode chapter --all-chapters --out-dir <目录>`（批量重录走下行） |
+| [scripts/record_archify.py](../scripts/record_archify.py) | archify 图解录制器：Playwright 驱动系统 Chrome 的**无头**实例，逐章录 mp4/webm + 末帧 PNG + sidecar（单 browser 跨章复用、每章独立 context；生命周期纪律见 §十）；编码用的 ffmpeg 按 `--project` 指定分集的引擎取，省略时借工作区任一 Remotion 集的内置 ffmpeg | `uv run --with playwright $T/scripts/record_archify.py <图.html> /dev/null <sidecar.json> --mode chapter --all-chapters --out-dir <目录>`（批量重录走下行） |
 | [scripts/record_archify_all.py](../scripts/record_archify_all.py) | archify 逐图批量重录驱动：默认**进程内跨图复用单 Headless Chrome 实例 + 单图异常隔离重启 supervisor**（`--reuse-browser` 缺省开启，`--no-reuse-browser` 退回逐图独立子进程；见 §十）；含产物新鲜度 / 章节集对齐跳过判据与帧率基线比对 | `uv run --with playwright $T/scripts/record_archify_all.py --project $P` |
 
 中心脚本以 `--project <工程根>` 参数化；工程内 `scripts/*.py` 与工作区 `scripts/*.py` 为薄包装（透传参数、保持原 CLI）。改造/迭代只改 `$T/scripts/`，验证门 = 受影响工程的 `narration.json` / `manifest.json` 字节级不变。
@@ -174,6 +177,7 @@ schema、默认值与校验的单一事实源是 [scripts/config.py](../scripts/
 | `tts.server`                    |                 | `http://127.0.0.1:8766` | **机器属性**：可用 `INDEXTTS_SERVER` 覆盖，永不写进 toml                                                                       |
 | `render.draft_scale`            |                 | `0.5`                   | 机制常数（`qa --scale` 推断依赖它）                                                                                            |
 | `render.draft_jpeg_quality`     |                 | `60`                    | 机制常数                                                                                                                       |
+| `render.engine`                 |                 | `"remotion"`            | **策略声明**：渲染引擎 `remotion` \| `hyperframes`；建集预判、② 策划定案（[ENGINE-ROUTING.md](./ENGINE-ROUTING.md)），系列内固定，缺键即 Remotion（存量集零改动） |
 | `qa.max_dark_sec`               |                 | `8.0`                   | 机制常数（I-020 纯底色段门：qa_frames `--check` 内容区无内容像素持续 ≥ 此秒数 FAIL；0 = 关闭）                                                              |
 | `archify.min_diagrams`          |                 | `1`                     | 丰富度地板：views 图数下限；目标值由本集 toml 覆写（策略声明）                                                                 |
 | `archify.min_cues`              |                 | `2`                     | cue 总数下限；同上                                                                                                             |
@@ -250,9 +254,9 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
    uv run --no-project $T/scripts/scaffold.py <slug> --title "本集标题"
    # 开箱即 edge 草声（无需样本）；--ref/--ref-sha1 首次重配前补齐、--style 是终声档锚点
    ```
-   scaffold 按 skeleton.toml 复制 frozen 文件 + 渲染 4 个模板（package.json / theme.ts / pipeline.toml / README），**刻意不生成 scenes/**（样例留在模板里）、不改 .gitignore（ignore 规则随工作区模板落盘、已通配到分集级）、不写 series.json。slug 即目录名（= series.json 的 slug），机制对 -video 后缀无假设；既有集目录带 -video 后缀仍合法（历史命名形态）。跑完立刻 `uv run --no-project $T/scripts/verify_skeleton.py` 确认新集与模板零漂移。
-2. `theme.ts` 换本集概念色；`video/src/scenes/*` 与 `Main.tsx` 注册表全部新写。
-3. `cd video && pnpm install`（**裸 install，勿加 `--ignore-workspace`**）；装完检查宿主仓库根 lockfile 零变更。
+   scaffold 按 skeleton.toml 复制 frozen 文件 + 渲染 4 个模板（package.json / theme.ts / pipeline.toml / README），**刻意不生成 scenes/**（样例留在模板里）、不改 .gitignore（ignore 规则随工作区模板落盘、已通配到分集级）、不写 series.json。slug 即目录名（= series.json 的 slug），机制对 -video 后缀无假设；既有集目录带 -video 后缀仍合法（历史命名形态）。跑完立刻 `uv run --no-project $T/scripts/verify_skeleton.py` 确认新集与模板零漂移。HyperFrames 集加 `--engine hyperframes`：模板换成 [assets/hyperframes-skeleton/](../assets/hyperframes-skeleton/skeleton.toml)，渲染 3 个模板（package.json / pipeline.toml / README），`theme.css` 原样复制，另建空的 `video/compositions/`；引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判、② 策划定案，系列内固定。
+2. `theme.ts` 换本集概念色；`video/src/scenes/*` 与 `Main.tsx` 注册表全部新写。HF 集改 `video/src/design/theme.css` 的 `--concept` 一族，每幕写一个 `video/compositions/<幕>.html`（契约见 [08b](./08b-hyperframes-implementation.md)），没有注册表，hf_compile 按幕 id 挂载。
+3. `cd video && pnpm install`（**裸 install，勿加 `--ignore-workspace`**）；装完检查宿主仓库根 lockfile 零变更。HF 集另需完整 ffmpeg：`export VIBE_VIDEO_FFMPEG=<路径>`（ffprobe 同目录），`pipeline.py doctor` 会查。
    > pnpm ≥12 加 `--ignore-workspace` 会把工程自身 `video/pnpm-workspace.yaml`（`packages: []`
    > 自锚 + `allowBuilds.esbuild`）一并忽略 ⇒ `ERR_PNPM_IGNORED_BUILDS` 非零退出、`node_modules`
    > 半残（「能录」≠「装全」，remotion 内置 ffmpeg 半残下仍可跑）。对宿主仓库根 workspace 的
@@ -262,29 +266,30 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
    > `pnpm-workspace.yaml` 的 `allowBuilds`（[ISSUE-076](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/.agents/issue.md)）。骨架已显式允许
    > `esbuild`，勿改回旧字段；缺失该许可会以 `ERR_PNPM_IGNORED_BUILDS` 中断安装并留下半残
    > `node_modules`。
-4. **登记到 `$W/series.json`**（阻塞门：`check_series.py` 规则 4 反向执法——未登记目录一旦写下 `script/narration.md` 即 FAIL；脚手架期为 WARN 分级）：顶层是 `seriesList[]`，新系列追加一个 series 对象（`id` / `title` / `sourceKind` / `rule` / `episodes`），既有系列的新集追加到其 `episodes`。同步 `$W/series.md` 的分节表格。**分级是刻意的**：脚手架期（还没写 `narration.md`）只报 WARN，否则「先登记要先定色板色值、先写要先登记」会把新集夹死在两条门之间；`narration.md` 一落盘即转 FAIL——那一刻规则 1 的反串线扫描才真正需要看见它。`verify_skeleton.py` 也会点名孤儿工程目录，但保持 WARN 不计入未登记漂移（`--strict` 不失败）：漂移门管骨架一致性，登记是清单问题，阻塞执法只放在 `check_series.py` 一处。
+4. **登记到 `$W/series.json`**（阻塞门：`check_series.py` 规则 4 反向执法——未登记目录一旦写下 `script/narration.md` 即 FAIL；脚手架期为 WARN 分级）：顶层是 `seriesList[]`，新系列追加一个 series 对象（`id` / `title` / `sourceKind` / `rule` / `episodes`），既有系列的新集追加到其 `episodes`；集条目至少写 `episode` / `slug` / `title` / `cardSub` / `path`（build 从 `cardSub` 的「 · 」前一段派生系列层，缺 `title`、缺 `cardSub` 或层名为空时 build 报 FAIL 并点名是哪几条）。同步 `$W/series.md` 的分节表格。**分级是刻意的**：脚手架期（还没写 `narration.md`）只报 WARN，否则「先登记要先定色板色值、先写要先登记」会把新集夹死在两条门之间；`narration.md` 一落盘即转 FAIL——那一刻规则 1 的反串线扫描才真正需要看见它。`verify_skeleton.py` 也会点名孤儿工程目录，但保持 WARN 不计入未登记漂移（`--strict` 不失败）：漂移门管骨架一致性，登记是清单问题，阻塞执法只放在 `check_series.py` 一处。
 5. 按阶段规格 01→06 顺序走内容层（④ 校验后 ⑤ 成文优化定稿），再进生产层。Stage ① 先判**信源型别**：论文型走 A 型（`paper_extract.py` + `paper-notes.md`），文档/代码/课程站点型走 B 型（`source_ledger.py` + `source-notes.md` + 证据三级），guided-learn 精读产物走 C 型（`gl-notes.md` + 原始信源清单 + 穿透抽查），见 [references/01](./01-source-extraction.md)。
 
 ## 七、工程模式
 
-分集工程统一采用 **Remotion 工程模式**（全代码动画 + manifest 自动对轨、可编程复渲）。早期的单文件 Canvas 轻量制作包模式已于 2026-08 废弃移除（negentropy 仓 commit `f7d72814`）。渲染与动效工具的横向选型证据（Remotion 增强簇 / HyperFrames / Motion Canvas·Revideo / Lottie 设计师资产管线三轨推荐与击穿门评估）见 [动效建模与 Web 可视化搭建工具调研](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/research/video-production/160-video-motion-modeling-web-visual-tooling.md)（永久链）。2026-09-27 复核（[研究文档](../docs/research/dependency-policy-and-asset-tools.md) §二）：结论维持——Remotion 唯一引擎、不与 HyperFrames 共用双引擎，B 轨单集试点仍属内容侧可选动作；再评估触发器增补为「HyperFrames 发 1.0 并承诺 API 稳定」与「Remotion 5.0 license 条款收紧」。
+分集工程是代码动画加 manifest 自动对轨、可编程复渲的工程模式，渲染引擎两选一：**Remotion**（默认，`pipeline.toml` 缺 `[render] engine` 即是）与 **HyperFrames**（按系列 opt-in，只出 zh 版）。引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判，② 策划定案并写进 planning.md 第二行，与 `pipeline.toml` 的取值由 `check` 执法一致，系列内固定。两种引擎共用 ① 到 ⑦ 的产物、同一份时间轴算法（`timeline.py` 与 `timing.ts` 同构）、⑨ 抽帧 QA 与 ⑩ 交付，分叉只在 ⑧ 场景实现（[08](./08-remotion-implementation.md) / [08b](./08b-hyperframes-implementation.md)）与渲染命令。选型证据见 [双引擎审计](../docs/research/video-engine-dual-audit.md)；更早的横向选型（Remotion 增强簇 / HyperFrames / Motion Canvas·Revideo / Lottie 设计师资产管线）见 [动效建模与 Web 可视化搭建工具调研](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/research/video-production/160-video-motion-modeling-web-visual-tooling.md)（永久链）。早期的单文件 Canvas 轻量制作包模式已于 2026-08 废弃移除（negentropy 仓 commit `f7d72814`）。
 
 ## 八、许可注意
 
-Remotion 对超过 3 人的公司需商业授权（个人/小团队免费）；edge-tts 为微软在线语音，发布前确认平台对合成语音的标注要求；**IndexTTS-2.5 按 bilibili 模型使用许可发布，个人/研究可用，商用需联系 indexspeech@bilibili.com**（详见 [VOICE-CLONING.md §八](./VOICE-CLONING.md)）；不使用任何未经授权的第三方图片/音频素材。
+Remotion 对超过 3 人的公司需商业授权（个人/小团队免费）；edge-tts 为微软在线语音，发布前确认平台对合成语音的标注要求；**IndexTTS-2.5 按 bilibili 模型使用许可发布，个人/研究可用，商用需联系 indexspeech@bilibili.com**（详见 [VOICE-CLONING.md §八](./VOICE-CLONING.md)）；不使用任何未经授权的第三方图片/音频素材。HyperFrames 为 Apache-2.0；HF 骨架 vendor 的 GSAP 按 Standard "No Charge" GSAP License 发布，可免费商用，但不是 OSI 开源许可，禁止用于与 Webflow 竞争的可视化动画搭建工具（本流水线是代码生成动画，不在此列），条款见 [gsap.com/standard-license](https://gsap.com/standard-license)，版本与校验和登记在模板的 [GSAP-LICENSE.md](../assets/hyperframes-skeleton/video/vendor/GSAP-LICENSE.md)。
 
 ## 九、依赖与版本策略（最新稳定版优先）
 
 总则：**所有依赖一律优先使用最新稳定版**。仓内出现的一切版本号只有两种身份——「撰写时快照」（模板 `package.json.tmpl` 的钉版）或「最低地板」（README 前置依赖的 pnpm / Node / uv），都不是停留在旧版的理由。例外两个：① **执法工具硬钉自身**——pre-commit 的 ruff rev，最新版对既有 noqa 误报 RUF100，钉版原因见 `.pre-commit-config.yaml` 头注释；升版须先以 `ruff==<new>` 全量 lint 验证零误报再动 rev。② **传递依赖的安全封顶**——模板 `video/pnpm-workspace.yaml` 的 `overrides` `js-yaml '>=4.3.2 <5.0.0'`：下界是 GHSA-2883-xcg3-v3hh 补丁地板，上界防未审计的 major 跳跃（父包 cosmiconfig 声明 `^4.1.0`，npm 最新已 5.x），原因见该文件头注释；解除上界须先确认传递链兼容并过渲染回归。**每次建集、每次装依赖前，先查一手最新版**：Node 侧 `npm view remotion version`（查其它包同理），工具链看官方发布页。
 
 - **Remotion 家族（模板钉版，全家桶整组行动）**：Remotion 官方硬约束全部 `@remotion/*` 与 `remotion` 版本严格一致，故模板对四包统一**精确钉版**（混排 `^` 与精确会在 `pnpm update` 后分叉、触发版本不一致错误，2026-09 已修）。追新协议：模板落后于最新稳定版且**同一 major（4.x）**时——新系列首集可就地把该集 `package.json` 里**全部** `remotion` / `@remotion/*`（模板四包 + 该集自加的 `@remotion/three` 等）整组改为最新并裸 `pnpm install` 刷新 lockfile，同时在工作区 `[[skeleton.drift]]` 登记（path = `video/package.json`，fingerprint 取 `verify_skeleton` 报告，reason 注明目标版本与撤销条件「模板追平后同步删除」），或走 RSI 快速通道升模板（本仓发版节奏即追新节奏）；**同系列续集跟随该系列版本，且每集各自登记一条 drift**（drift 按「集 × 文件」登记，首集的条目不覆盖续集，漏登即 I2 STALE）。此时系列内版本一致**靠人工核对**（对照各集 `video/package.json` 的 `remotion` 版本），门不兜底：系列里仍有一集等于模板指纹时 I1 参照系取模板，续集停在模板版不会被报——而版本漂移会让 frozen TS 行为不同；**跨 major（4.x → 5.x）是重启触发器**（已知破坏点清单见 [08 事实条](./08-remotion-implementation.md)），必须走 RSI 升模板 + 全量回归，绝不单集私升。
+- **HyperFrames 与 GSAP（HF 集）**：`hyperframes` 在模板 `video/package.json` 精确钉版，选发布满一天的版本（pnpm 冷却期内的版本会被裸 `pnpm install` 拒绝）。同一 minor 内的 patch 追新按集登记 `[[skeleton.drift]]`；跨 minor 一律走 RSI 升模板，pre-1.0 阶段每个 minor 都按 breaking 对待。GSAP 是骨架 frozen 档里的 vendor 文件，升级 = 换 `vendor/gsap.min.js`、同步 GSAP-LICENSE.md 的版本与 SHA-256、走 RSI，所有 HF 集按骨架同步。
 - **工具链（uv / pnpm / Node）**：README 前置依赖表是**下限**，始终直接用最新稳定版；模板对 pnpm 行为的耦合点（workspace 自锚、`allowBuilds`）见 [骨架冻结清单](../assets/video-skeleton/skeleton.toml)。
 - **Python 脚本依赖**：刻意不钉版（RSI 不变量 14 的另一面）——`uv run --with <pkg>` 解析时取当时最新；uv 缓存命中会沿用上次解析，需强制刷新时 `uv cache clean <pkg>` 后重跑。
 - 选型与追新的循证依据（Remotion vs HyperFrames 复核、text-to-cad 评估、钉版形式比选）见 [研究文档](../docs/research/dependency-policy-and-asset-tools.md)。
 
 ## 十、浏览器进程纪律
 
-流水线会程序化驱动三类**浏览器动作**（操作系统进程；与 08 / skeleton.toml 的「chrome 层」——UI 外壳排版组件——同名不同物）：Stage ① 信源抓取、Stage ⑥ archify 录制器（Playwright `channel="chrome"` 起系统 Chrome 的无头实例）与 Stage ⑨/⑩ Remotion render/still（Remotion 自带无头浏览器，渲染完自退）。
+流水线会程序化驱动三类**浏览器动作**（操作系统进程；与 08 / skeleton.toml 的「chrome 层」——UI 外壳排版组件——同名不同物）：Stage ① 信源抓取、Stage ⑥ archify 录制器（Playwright `channel="chrome"` 起系统 Chrome 的无头实例）与 Stage ⑨/⑩ 渲染（Remotion render/still 用 Remotion 自带的无头浏览器；HyperFrames render 用首次渲染时下载到 `~/.cache/hyperframes/chrome/` 的 chrome-headless-shell；都是渲染完自退）。
 
 - **三级渠道优先级与 Headless 缺省（I-033）**：
   1. **Tier 1（零浏览器）**：公开静态网页与 API 一律走 `read_url_content` / HTTP 客户端（零进程开销）；

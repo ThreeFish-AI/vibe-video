@@ -46,7 +46,7 @@ HyperFrames（HeyGen，2026-03-10 建仓）："Write HTML. Render video. Built f
 
 ### 2.4 再评估触发器
 
-① HyperFrames 发布 **1.0** 并做出 API 稳定承诺；② **Remotion 5.0 license 条款收紧**；③ B 轨试点（内容侧可选动作，3–5 人日四关验收：中文 TTS 对齐 / 字形 / audio-first 往返 / 与 Remotion 版抽帧对拍 [1]）实投并过四关。触发前主线不动。
+① HyperFrames 发布 **1.0** 并做出 API 稳定承诺；② **Remotion 5.0 license 条款收紧**；③ B 轨试点（内容侧可选动作，3–5 人日四关验收：中文 TTS 对齐 / 字形 / audio-first 往返 / 与 Remotion 版抽帧对拍 [1]）实投并过四关。触发前主线不动。2026-12-20 现状核验（①②均未触发）与 owner 启动的双引擎审计见 [video-engine-dual-audit.md](video-engine-dual-audit.md)。
 
 ## 三、text-to-cad 评估：按集 opt-in（2026-09-27）
 

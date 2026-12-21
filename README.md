@@ -24,7 +24,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/pipeline-layers/pipeline-layers-dark.png">
-  <img src="docs/diagrams/pipeline-layers/pipeline-layers-light.png" alt="十阶段双层流水线：内容层（文档驱动）① 信源精读取证 → ② 策划案 → ③ 逐字稿单一事实源 → ④ 双重校验 → ⑤ 成文优化 → ⑥ 分镜表；生产层（工具驱动）由 ⑤ 定稿后下行 ⑦ TTS 合成、由 ⑥ 下行 ⑧ Remotion 场景实现，二者汇合经 ⑨ 草渲 + 抽帧 QA 迭代修正，最终 ⑩ 终渲交付 1080p30">
+  <img src="docs/diagrams/pipeline-layers/pipeline-layers-light.png" alt="十阶段双层流水线：内容层（文档驱动）① 信源精读取证 → ② 策划案 → ③ 逐字稿单一事实源 → ④ 双重校验 → ⑤ 成文优化 → ⑥ 分镜表；生产层（工具驱动）由 ⑤ 定稿后下行 ⑦ TTS 合成、由 ⑥ 下行 ⑧ 场景实现（代码动画，引擎按系列选定），二者汇合经 ⑨ 草渲 + 抽帧 QA 迭代修正，最终 ⑩ 终渲交付 1080p30">
 </picture>
 
 ①–⑥ 为**内容层**（写作产物，由人/代理撰写），⑦–⑩ 为**生产层**（由工具执行）：
@@ -38,8 +38,8 @@
 | ⑤ 成文优化 | 研究笔记 / 策划案 / 逐字稿 / 分镜按「结构 → 衔接 → 句子 → 词句」四层改成人写模样，只改表达不改事实 |
 | ⑥ 分镜表生成 | storyboard.md（`check` 执法 beat 覆盖与分镜↔代码互比） |
 | ⑦ TTS 配音 | 逐句 mp3 + 时长 manifest（`tts`，幂等续跑），`captions` 导出 srt/vtt |
-| ⑧ Remotion 场景实现 | React 场景组件、全代码动画（tsc + 运动层单测） |
-| ⑨ 草渲 + 抽帧 QA | 半分辨率 draft.mp4 + 抽帧自动体检（`render` / `qa`） |
+| ⑧ 场景实现 | 全代码动画：Remotion 集写 React 场景组件（tsc + 运动层单测），HyperFrames 集写 HTML 子合成加 GSAP（hyperframes lint）；引擎按 [路由协议](references/ENGINE-ROUTING.md) 判定，系列内固定 |
+| ⑨ 草渲 + 抽帧 QA | draft.mp4（Remotion 半分辨率，HyperFrames 全分辨率）+ 抽帧自动体检（`render` / `qa`） |
 | ⑩ 终渲与交付 | 1080p30 final.mp4（`render --final`）+ `deliver` 按系列子目录与集标题 vN 归档到可配根路径 |
 
 全部阶段的唯一声明源是 [`references/stages.toml`](references/stages.toml)；各阶段**通过门**的权威速查见 [SKILL.md 十阶段速查](SKILL.md)（门列与 `stages.toml` 的 `gate` 逐字同源、测试执法），本表不再抄录——无执法的抄本必漂移（② 门曾缺「钩子候选矩阵」而无人察觉）。每阶段的代理规格见 [`references/`](references/)。
@@ -52,10 +52,11 @@ Skill 本体是纯指令，零依赖即装即用；下表工具链（含配音�
 
 | 依赖 | 说明 |
 | --- | --- |
-| macOS 渲染主机 | 场景字体走系统 CJK 字体栈（PingFang SC / Songti SC / SF Mono），未内嵌字体文件，渲染与抽帧 QA 仅支持 macOS |
+| macOS 渲染主机 | 场景字体走系统 CJK 字体栈（PingFang SC / Songti SC / SF Mono），未内嵌字体文件，渲染与抽帧 QA 仅支持 macOS（Remotion 与 HyperFrames 两种引擎都是） |
 | [uv](https://docs.astral.sh/uv/) | 运行全部 Python 脚本（`uv run --no-project --with …` 按需取依赖，无需预装环境） |
-| pnpm ≥ 12 | 分集 Remotion 工程的依赖安装（workspace 隔离与构建脚本许可已按 pnpm 12 行为配好） |
+| pnpm ≥ 12 | 分集工程（Remotion / HyperFrames）的依赖安装（workspace 隔离与构建脚本许可已按 pnpm 12 行为配好） |
 | Node ≥ 23.6 | 运动层单测用 `node --test` 原生跑 TS |
+| （HF 集）完整 ffmpeg | 只给 `render.engine = "hyperframes"` 的集用：渲染、抽帧 QA 与 `tempo_audio.py` 都要 psnr / afade / alimiter，Remotion 内置的裁剪版没有。用 `VIBE_VIDEO_FFMPEG` 指向（如 Homebrew 的 ffmpeg），ffprobe 须同目录，未设即大声退出；见 [references/08b](references/08b-hyperframes-implementation.md) 第五章 |
 | playwright（Python） | archify 图解录制驱动（按需 `uv run --with playwright`，无需预装；进程纪律见 [references/PIPELINE.md](references/PIPELINE.md) §十） |
 | 系统 Chrome | archify 录制器以 `channel="chrome"` 起真实 Chrome 的无头实例（无头优先、用后即关，见 [references/PIPELINE.md](references/PIPELINE.md) §十） |
 | [ThreeFish-AI/vibe-tts](https://github.com/ThreeFish-AI/vibe-tts) | 配音机制原语（TTS SSOT）：`scripts/tts.py` import 时即定位，缺位即退出并打印安装命令（edge 草声也依赖）。安装：`git clone https://github.com/ThreeFish-AI/vibe-tts ~/projects/vibe-tts && ln -sfn ~/projects/vibe-tts ~/.claude/skills/vibe-tts`，或设 `VIBE_TTS_HOME=<clone 根>`；完整定位顺序见 [references/PIPELINE.md](references/PIPELINE.md)「环境变量」节 |

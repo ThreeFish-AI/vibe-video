@@ -34,7 +34,7 @@ from playwright.sync_api import sync_playwright
 from record_archify import (
     BROWSER_LAUNCH_ARGS,
     DIAGRAM_TYPES,
-    find_remotion,
+    media_tools,
     read_views,
     record_one_diagram,
 )
@@ -128,6 +128,7 @@ def run_batch_reusing_browser(
                     views_file=task.get("views_file"),
                     slug=slug if task.get("overridden") else None,
                     diagram_type=task.get("diagram_type") or None,
+                    project=task.get("project"),
                 )
                 done.append(slug)
             except (Exception, SystemExit) as exc:
@@ -341,7 +342,9 @@ def main() -> None:
             " 为准（references/06 archify 资产标注规范）。"
         )
 
-    if find_remotion() is None:
+    # ffmpeg 按本集引擎解析：hyperframes 集缺完整 ffmpeg 时 engines 直接大声退出，
+    # dry-run 也拦（设一个环境变量的机器前置，不是要先装的依赖）。
+    if media_tools(root) is None:
         # dry-run 的用途正是「装依赖之前先把映射核对干净」，故此处降为告警。
         msg = (
             "未找到任何集的 video/node_modules/.bin/remotion——先 pnpm install"
@@ -397,6 +400,8 @@ def main() -> None:
             "--all-chapters",
             "--out-dir",
             str(archify_dir),
+            "--project",
+            str(root),
         ]
         if views.is_file():
             cmd += ["--views", str(views)]
@@ -427,6 +432,7 @@ def main() -> None:
                     "views_file": views if views.is_file() else None,
                     "overridden": overridden,
                     "diagram_type": saved_type,
+                    "project": root,
                     "progress_line": progress_line,
                 }
             )

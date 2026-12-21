@@ -76,8 +76,8 @@ def test_record_story_wiring_and_return_contract(tmp_path, monkeypatch):
     dst = tmp_path / "out.webm"
     monkeypatch.setattr(ra, "new_ctx", lambda b, d: ctx)
     monkeypatch.setattr(ra, "open_page", lambda c, p: page)
-    monkeypatch.setattr(ra, "measure_fps", lambda p: 25.0)
-    a = SimpleNamespace(settle_ms=10, out_webm=str(dst))
+    monkeypatch.setattr(ra, "measure_fps", lambda p, tools: 25.0)
+    a = SimpleNamespace(settle_ms=10, out_webm=str(dst), tools=None)
     sidecar = ra.record_story(browser, tmp_path / "src.html", tmp_path, a)
     assert set(sidecar) == {
         "schema",

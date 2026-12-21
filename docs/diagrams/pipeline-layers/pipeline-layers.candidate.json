@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "科普视频 Pipeline · 十阶段双层流水线",
+    "locale": "zh-CN",
+    "output": "docs/diagrams/pipeline-layers/pipeline-layers.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "阶段"
+        },
+        "database": {
+          "label": "单一事实源 / 冻结文稿"
+        },
+        "security": {
+          "label": "成文优化（只改表达）"
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "src",
+      "type": "backend",
+      "label": "① 信源精读取证",
+      "sublabel": "并行子代理 · 站点信源",
+      "pos": [
+        40,
+        60
+      ],
+      "size": [
+        200,
+        80
+      ]
+    },
+    {
+      "id": "plan",
+      "type": "backend",
+      "label": "② 策划案",
+      "sublabel": "受众 · 结构 · 视觉契约",
+      "pos": [
+        280,
+        60
+      ],
+      "size": [
+        200,
+        80
+      ]
+    },
+    {
+      "id": "narr",
+      "type": "database",
+      "label": "③ 逐字稿",
+      "sublabel": "narration.md",
+      "tag": "单一事实源",
+      "pos": [
+        520,
+        60
+      ],
+      "size": [
+        200,
+        80
+      ]
+    },
+    {
+      "id": "verify",
+      "type": "backend",
+      "label": "④ 双重校验",
+      "sublabel": "真实性 + 易懂性",
+      "pos": [
+        760,
+        60
+      ],
+      "size": [
+        200,
+        80
+      ]
+    },
+    {
+      "id": "prose",
+      "type": "security",
+      "label": "⑤ 成文优化",
+      "sublabel": "四层 pass · 只改表达",
+      "tag": "改动句回 ④ 复核",
+      "pos": [
+        1000,
+        60
+      ],
+      "size": [
+        200,
+        80
+      ]
+    },
+    {
+      "id": "board",
+      "type": "database",
+      "label": "⑥ 分镜表",
+      "sublabel": "storyboard.md",
+      "pos": [
+        1240,
+        60
+      ],
+      "size": [
+        200,
+        80
+      ]
+    },
+    {
+      "id": "tts",
+      "type": "backend",
+      "label": "⑦ TTS 合成",
+      "sublabel": "逐句 mp3 + manifest",
+      "tag": "edge / IndexTTS",
+      "pos": [
+        100,
+        360
+      ],
+      "size": [
+        260,
+        80
+      ]
+    },
+    {
+      "id": "scene",
+      "type": "backend",
+      "label": "⑧ 场景实现",
+      "sublabel": "代码动画 · 引擎按系列选定",
+      "pos": [
+        440,
+        360
+      ],
+      "size": [
+        260,
+        80
+      ]
+    },
+    {
+      "id": "qa",
+      "type": "backend",
+      "label": "⑨ 草渲 + 抽帧 QA",
+      "sublabel": "迭代修正至零 FAIL",
+      "pos": [
+        780,
+        360
+      ],
+      "size": [
+        260,
+        80
+      ]
+    },
+    {
+      "id": "final",
+      "type": "backend",
+      "label": "⑩ 终渲 1080p30",
+      "sublabel": "final.mp4 · h264/aac",
+      "tag": "交付",
+      "pos": [
+        1120,
+        360
+      ],
+      "size": [
+        260,
+        80
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "内容层（文档驱动）①–⑥",
+      "wraps": [
+        "src",
+        "plan",
+        "narr",
+        "verify",
+        "prose",
+        "board"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "生产层（工具驱动）⑦–⑩",
+      "wraps": [
+        "tts",
+        "scene",
+        "qa",
+        "final"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "src-plan",
+      "from": "src",
+      "to": "plan"
+    },
+    {
+      "id": "plan-narr",
+      "from": "plan",
+      "to": "narr"
+    },
+    {
+      "id": "narr-verify",
+      "from": "narr",
+      "to": "verify"
+    },
+    {
+      "id": "verify-prose",
+      "from": "verify",
+      "to": "prose"
+    },
+    {
+      "id": "prose-board",
+      "from": "prose",
+      "to": "board"
+    },
+    {
+      "id": "prose-tts",
+      "from": "prose",
+      "to": "tts",
+      "label": "文稿冻结",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "via": [
+        [
+          1100,
+          220
+        ],
+        [
+          230,
+          220
+        ]
+      ],
+      "labelSegment": 1
+    },
+    {
+      "id": "board-scene",
+      "from": "board",
+      "to": "scene",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "via": [
+        [
+          1340,
+          282
+        ],
+        [
+          570,
+          282
+        ]
+      ]
+    },
+    {
+      "id": "tts-scene",
+      "from": "tts",
+      "to": "scene"
+    },
+    {
+      "id": "scene-qa",
+      "from": "scene",
+      "to": "qa"
+    },
+    {
+      "id": "qa-final",
+      "from": "qa",
+      "to": "final"
+    }
+  ]
+}

@@ -392,6 +392,35 @@ def test_accent_not_in_theme_fails(tmp_path):
     assert rc == 1 and "#123456" in out
 
 
+@pytest.mark.parametrize(
+    "toml, reason",
+    [
+        ("[narration]\nx = 1\n[narration]\ny = 2\n", "TOML 解析失败"),
+        ('[render]\nengine = "lottie"\n', "'lottie'"),
+        # 非 UTF-8（第四轮评审 M1）：原先只有 codec 报错、不带文件路径
+        ('[render]\nengine = "remotion"\n'.encode("utf-16"), "ep-a/pipeline.toml"),
+    ],
+    ids=["toml-syntax", "engine-out-of-domain", "not-utf8"],
+)
+def test_unreadable_engine_fails_that_episode_and_keeps_checking(
+    tmp_path, toml, reason
+):
+    """某集读不出渲染引擎（pipeline.toml 语法错、非 UTF-8、引擎名不在取值域内）：点名该集记 FAIL，
+    其余集照常检查、汇总行照常输出，不整体退出（第三轮评审 N1）。"""
+    other = {**EP2, "accents": ["#4A9EFF", "#123456"]}
+    rel = "episodes/ep-a/pipeline.toml"
+    text = isinstance(toml, str)
+    ws = build_workspace(tmp_path, [S("t", EP1, other)], {rel: toml} if text else {})
+    if not text:  # build_workspace 只写 UTF-8 文本
+        (ws / rel).write_bytes(toml)
+    rc, out = run_series_check(ws)
+    assert rc == 1
+    hit = [line for line in out.splitlines() if "ep-a" in line and reason in line]
+    assert len(hit) == 1 and hit[0].lstrip().startswith("FAIL"), out
+    assert "#123456" in out, out  # ep-b 的 accents 漏项照常被规则 4 抓到
+    assert ">> 系列一致性" in out, out
+
+
 # ---------------------------------------------------------------- 多系列语义
 
 

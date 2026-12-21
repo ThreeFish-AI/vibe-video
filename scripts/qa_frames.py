@@ -72,6 +72,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config  # noqa: E402
+import engines  # noqa: E402
 import langs  # noqa: E402
 from storyboard import (  # noqa: E402 - 分镜行文法唯一实现；第二解析器即 split-brain
     parse_storyboard,
@@ -82,6 +83,28 @@ from timeline import blend, compute, js_round, load_constants  # noqa: E402
 THEME_COLOR_RE = re.compile(
     r"^\s{2}(?P<key>\w+):\s*'(?P<val>#[0-9A-Fa-f]{6})'", re.MULTILINE
 )
+#: HyperFrames 集 theme.css 的颜色令牌（`--panel-border: #2A3242;`）；注释掉的行不命中
+THEME_CSS_COLOR_RE = re.compile(
+    r"^\s*--(?P<key>[a-z][a-z0-9-]*):\s*(?P<val>#[0-9A-Fa-f]{6})\s*;", re.MULTILINE
+)
+
+
+def theme_path(root: Path) -> Path:
+    """本集主题令牌文件：按引擎事实表取（Remotion theme.ts，HyperFrames theme.css），不看哪份文件在场。"""
+    return root / engines.spec(root).theme
+
+
+def theme_colors(path: Path) -> dict[str, str]:
+    """→ {令牌名: '#RRGGBB'}。CSS 变量名转驼峰（--panel-border → panelBorder），与 theme.ts 同名比对。"""
+    src = path.read_text(encoding="utf-8")
+    if path.suffix == ".css":
+        return {
+            re.sub(
+                r"-([a-z0-9])", lambda m: m.group(1).upper(), m.group("key")
+            ): m.group("val")
+            for m in THEME_CSS_COLOR_RE.finditer(src)
+        }
+    return {m.group("key"): m.group("val") for m in THEME_COLOR_RE.finditer(src)}
 
 
 def resolve_timeline(
@@ -174,6 +197,13 @@ def stills_plan(root: Path, chars_per_sec: float | None, lang: str) -> None:
     分镜解析复用 storyboard 模块的行文法唯一实现——两个消费者读同一个
     storyboard.md，解析规则分叉即 split-brain。
     """
+    if not engines.spec(root).stills:
+        sys.exit(
+            f"{engines.engine_of(root)} 集没有逐帧 still 渲染，--stills-plan 不适用：先"
+            " `pipeline.py render` 草渲（HF 草渲即 1080p），再"
+            " `pipeline.py qa --video out/draft.mp4 --scene <幕> --check` 分幕复检"
+            "（references/08b-hyperframes-implementation.md 第五章）"
+        )
     board = root / "script" / "storyboard.md"
     if not board.is_file():
         sys.exit(f"storyboard.md 不存在: {board} —— 分镜复检的前置是分镜本身")
@@ -663,13 +693,10 @@ def wcag_ratio(fg: tuple[int, int, int], bg: tuple[int, int, int]) -> float:
 
 
 def check_theme(root: Path, msgs: list[str]) -> None:
-    theme = root / "video" / "src" / "design" / "theme.ts"
+    theme = theme_path(root)
     if not theme.is_file():
-        sys.exit(f"theme.ts 不存在: {theme}")
-    colors = {
-        m.group("key"): m.group("val")
-        for m in THEME_COLOR_RE.finditer(theme.read_text(encoding="utf-8"))
-    }
+        sys.exit(f"{theme.name} 不存在: {theme}")
+    colors = theme_colors(theme)
     if "bg" not in colors:
         sys.exit(f"{theme} 未解析出 bg 颜色令牌")
 
@@ -1119,7 +1146,7 @@ def _run_beat_heads(
     if not samples:
         parser.error("--beat-heads 未选中任何可抽取 beat")
     out.mkdir(parents=True, exist_ok=True)
-    ffmpeg = ["pnpm", "exec", "remotion", "ffmpeg"]
+    ffmpeg = engines.ffmpeg_cmd(root)
     extracted: list[str] = []
     for name, ts in samples:
         dst = out / f"{name}.png"
@@ -1170,7 +1197,7 @@ def _run_custom_sampling(
         js_round(constants["tailSec"] * constants["fps"]),
     )
     out.mkdir(parents=True, exist_ok=True)
-    ffmpeg = ["pnpm", "exec", "remotion", "ffmpeg"]
+    ffmpeg = engines.ffmpeg_cmd(root)
     extracted: list[str] = []
     for name, timestamp in samples:
         dst = out / f"{name}.png"
@@ -1223,7 +1250,7 @@ def _run_compare(
         parser.error("--compare 未选中任何可对拍句")
     out_ab = root / "out" / "frames-ab"
     out_ab.mkdir(parents=True, exist_ok=True)
-    ffmpeg = ["pnpm", "exec", "remotion", "ffmpeg"]
+    ffmpeg = engines.ffmpeg_cmd(root)
     rows: list[tuple[str, dict]] = []
     for sid in ids:
         if sid not in tl:
@@ -1334,7 +1361,7 @@ def main() -> None:
     ids = _select_ids(args, tl)
 
     out.mkdir(parents=True, exist_ok=True)
-    ffmpeg = ["pnpm", "exec", "remotion", "ffmpeg"]
+    ffmpeg = engines.ffmpeg_cmd(root)
     extracted = _extract_samples(ffmpeg, video, root, out, ids, tl, offset)
 
     if args.check:

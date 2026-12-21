@@ -48,6 +48,7 @@ SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))  # noqa: E402 - 复用 timeline 的 load_constants
 
 import config  # noqa: E402 - 必须在 sys.path 注入之后导入
+import engines  # noqa: E402 - 渲染引擎分派（render/qa/doctor 的 HF 分支）
 import langs  # noqa: E402 - 语言注册表与选择解析的唯一事实源
 import paths  # noqa: E402 - WORKSPACE/PROJECT 惰性解析，stages 子命令不依赖工作区
 
@@ -214,7 +215,7 @@ def load_config(root: Path) -> tuple[dict, dict[str, str]]:
     校验 FAIL 同样硬失败——但 `status`/`doctor` 例外（见 main()）：诊断工具
     因为被诊断对象有病而拒绝运行是荒谬的。
     """
-    cfg, origin, fails, warns = config.load(root, required=True)
+    cfg, origin, fails, warns = load_checked(root)
     for w in warns:
         print(f"  ⚠️  {w}")
     if fails:
@@ -222,9 +223,18 @@ def load_config(root: Path) -> tuple[dict, dict[str, str]]:
     return cfg, origin
 
 
-def run(cmd: list[str], cwd: Path | None = None) -> int:
+def load_checked(root: Path) -> tuple[dict, dict[str, str], list[str], list[str]]:
+    """config.load 加引擎路由前提（engines.config_problems：HF 集双语、长集），开工前一并报。"""
+    cfg, origin, fails, warns = config.load(root, required=True)
+    efails, ewarns = engines.config_problems(cfg)
+    return cfg, origin, fails + efails, warns + ewarns
+
+
+def run(
+    cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None
+) -> int:
     print(f"\n$ {' '.join(cmd)}" + (f"   (cwd={cwd})" if cwd else ""))
-    return subprocess.run(cmd, cwd=cwd, check=False).returncode
+    return subprocess.run(cmd, cwd=cwd, env=env, check=False).returncode
 
 
 def run_capture(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
@@ -602,6 +612,9 @@ def cmd_doctor(
             )
     if not (root / "video" / "node_modules").is_dir():
         print("  ⚠️  video/node_modules 未安装（渲染前: cd video && pnpm install）")
+    # 引擎不内置 ffmpeg（HF）时查完整构建；取值域外 spec 为 None，配置错误已在上方点名
+    if (spec := engines.spec_from_cfg(cfg)) is not None and spec.ffmpeg_cli is None:
+        ok = _doctor_hyperframes() and ok
     # 交付归档根是工作区级机器属性（不在 pipeline.toml SCHEMA 内），doctor 只报
     # env 渠道存在性——解析序 SSOT 在 deliver.py，此处不复制。
     if env_root := os.environ.get("VIBE_VIDEO_DELIVER_ROOT", "").strip():
@@ -689,6 +702,11 @@ def cmd_check(
     motion: bool = False,
     langs: list[str] | None = None,
 ) -> int:
+    # 引擎声明门先于内容门：引擎认错时，分镜↔代码互比读的是另一套场景目录，后面的报告全不可信。
+    if problems := engines.check_declaration(root):
+        for p in problems:
+            print(f"FAIL 渲染引擎声明 · {p}")
+        return 1
     extra = []
     if scenes:
         extra.append("--check-scenes")
@@ -931,44 +949,123 @@ def check_skeleton_for_lang(root: Path, lang: str) -> int:
     return 0
 
 
+def _doctor_hyperframes() -> bool:
+    """HF 集的机器前置：完整 ffmpeg 与同目录 ffprobe（engines.full_ffmpeg 的同一判据，不退出）。"""
+    raw = os.environ.get(engines.FFMPEG_ENV, "").strip()
+    ff = Path(raw).expanduser() if raw else None
+    if ff is None:
+        print(
+            f"  ❌ hyperframes 集缺完整 ffmpeg：设 {engines.FFMPEG_ENV}"
+            "（含 psnr/afade/alimiter，如 /opt/homebrew/bin/ffmpeg；ffprobe 须同目录）"
+        )
+        return False
+    if not ff.is_file() or not ff.with_name("ffprobe").is_file():
+        print(f"  ❌ {engines.FFMPEG_ENV}={raw} 不是文件，或同目录缺 ffprobe")
+        return False
+    print(f"  ✅ 完整 ffmpeg：{ff}（ffprobe 同目录；HF 渲染与抽帧共用）")
+    return True
+
+
+#: HyperFrames CLI 的四个外联开关（遥测、更新检查、自动安装、skill 安装）：渲染期由
+#: 编排器强制关闭，不靠作者记得；ffmpeg/ffprobe 指向完整构建（Remotion 内置版缺滤镜）。
+HF_ENV_OFF = {
+    "HYPERFRAMES_NO_TELEMETRY": "1",
+    "HYPERFRAMES_NO_UPDATE_CHECK": "1",
+    "HYPERFRAMES_NO_AUTO_INSTALL": "1",
+    "HYPERFRAMES_SKIP_SKILLS": "1",
+}
+
+
+def hf_env() -> dict[str, str]:
+    """HF 子进程环境：继承当前环境，叠加四个关闭开关与完整 ffmpeg 路径（缺即大声退出）。"""
+    return {
+        **os.environ,
+        **HF_ENV_OFF,
+        "HYPERFRAMES_FFMPEG_PATH": str(engines.full_ffmpeg()),
+        "HYPERFRAMES_FFPROBE_PATH": str(engines.full_ffprobe()),
+    }
+
+
+def render_hyperframes(root: Path, final: bool, lang: str) -> int:
+    """HF 集渲染：编译 index.html → hyperframes lint → hyperframes render。
+
+    只出主语言版：双语集按路由协议 R3 走 Remotion，HF 骨架没有 i18n 层。草渲与终渲都是
+    1080p（HyperFrames 不做降采样渲染），差别只在编码档：草渲 draft、终渲默认 looks。"""
+    if lang not in (allowed := engines.spec(root).langs or (lang,)):
+        print(
+            f"❌ HyperFrames 集只出 {'、'.join(allowed)} 版（ENGINE-ROUTING R3：双语集走 Remotion）"
+        )
+        return 2
+    import hf_compile  # 惰性：只有 HF 集的渲染路径需要
+
+    env = hf_env()
+    video = root / "video"
+    if not (video / "node_modules").is_dir():
+        print("先安装依赖（嵌套 workspace 自锚隔离）…")
+        rc = run(["pnpm", "install"], cwd=video)
+        if rc:
+            return rc
+    if rc := hf_compile.write_index(root):
+        return rc
+    print(
+        "  （HyperFrames 子进程：关闭遥测/更新检查/自动安装/skill 安装，ffmpeg 取完整构建）"
+    )
+    hf = "./node_modules/.bin/hyperframes"
+    if rc := run([hf, "lint", "."], cwd=video, env=env):
+        return rc
+    out = langs.render_out(root, "final" if final else "draft", lang)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [hf, "render", ".", "--output", str(out)]
+    if not final:
+        cmd += ["--quality", "draft"]
+    return run(cmd, cwd=video, env=env)
+
+
 def cmd_render(
     root: Path, cfg: dict, final: bool, langs: list[str] | None = None
 ) -> int:
-    def per(lang: str) -> int:
-        if lang != LANG_PRIMARY and (rc := check_skeleton_for_lang(root, lang)):
-            return rc
-        video = root / "video"
-        if not (video / "node_modules").is_dir():
-            print("先安装依赖（嵌套 workspace 自锚隔离）…")
-            # 裸 install：pnpm ≥12 加 --ignore-workspace 会把工程自身 pnpm-workspace.yaml
-            # 的 allowBuilds 一并忽略 ⇒ ERR_PNPM_IGNORED_BUILDS 非零退出、node_modules
-            # 半残；对根 workspace 的隔离由 video/pnpm-workspace.yaml（packages:[] 自锚）
-            # 真正兜住——「能装」≠「装全」，见源仓 ISSUE-175 的结论反转。
-            rc = run(["pnpm", "install"], cwd=video)
-            if rc:
-                return rc
-        r = cfg.get("render", {})
-        sfx = lang_suffix(lang)
-        out = f"../out/{'final' if final else 'draft'}{sfx}.mp4"
-        cmd = ["./node_modules/.bin/remotion", "render", "Main", out]
-        if not final:
-            cmd += [
-                "--scale",
-                str(r.get("draft_scale", config.default("render.draft_scale"))),
-                "--jpeg-quality",
-                str(
-                    r.get(
-                        "draft_jpeg_quality",
-                        config.default("render.draft_jpeg_quality"),
-                    )
-                ),
-            ]
-        if lang != LANG_PRIMARY:
-            # 仅非主语言注入语言 props——zh 命令 token 序列与单语言时代逐字一致
-            cmd += ["--props", f'{{"lang":"{lang}"}}']
-        return run(cmd, cwd=video)
-
+    per = engines.pick(
+        engines.engine_of(root),
+        remotion=lambda lang: render_remotion(root, cfg, final, lang),
+        hyperframes=lambda lang: render_hyperframes(root, final, lang),
+    )
     return per_lang("render", langs or declared_langs(cfg), per)
+
+
+def render_remotion(root: Path, cfg: dict, final: bool, lang: str) -> int:
+    """Remotion 集渲染：草渲按 render.draft_scale 降采样，非主语言注入语言 props。"""
+    if lang != LANG_PRIMARY and (rc := check_skeleton_for_lang(root, lang)):
+        return rc
+    video = root / "video"
+    if not (video / "node_modules").is_dir():
+        print("先安装依赖（嵌套 workspace 自锚隔离）…")
+        # 裸 install：pnpm ≥12 加 --ignore-workspace 会把工程自身 pnpm-workspace.yaml
+        # 的 allowBuilds 一并忽略 ⇒ ERR_PNPM_IGNORED_BUILDS 非零退出、node_modules
+        # 半残；对根 workspace 的隔离由 video/pnpm-workspace.yaml（packages:[] 自锚）
+        # 真正兜住——「能装」≠「装全」，见源仓 ISSUE-175 的结论反转。
+        rc = run(["pnpm", "install"], cwd=video)
+        if rc:
+            return rc
+    r = cfg.get("render", {})
+    sfx = lang_suffix(lang)
+    out = f"../out/{'final' if final else 'draft'}{sfx}.mp4"
+    cmd = ["./node_modules/.bin/remotion", "render", "Main", out]
+    if not final:
+        cmd += [
+            "--scale",
+            str(r.get("draft_scale", config.default("render.draft_scale"))),
+            "--jpeg-quality",
+            str(
+                r.get(
+                    "draft_jpeg_quality",
+                    config.default("render.draft_jpeg_quality"),
+                )
+            ),
+        ]
+    if lang != LANG_PRIMARY:
+        # 仅非主语言注入语言 props——zh 命令 token 序列与单语言时代逐字一致
+        cmd += ["--props", f'{{"lang":"{lang}"}}']
+    return run(cmd, cwd=video)
 
 
 def cmd_qa(
@@ -1010,13 +1107,8 @@ def cmd_qa(
         cmd += ["--loop", loop_spec]
     if check:
         cmd += ["--check"]
-        # 字幕带/亮块间隔是全分辨率像素常数：草渲（0.5x）不折算则带高×2、间隔×2，
-        # 侵入判据双向失真。显式 --scale 优先；未给时按产物名推断（draft → pipeline.toml）
-        eff = scale
-        if eff is None and video and Path(video).name.startswith("draft"):
-            eff = cfg.get("render", {}).get(
-                "draft_scale", config.default("render.draft_scale")
-            )
+        # 显式 --scale 优先；未给时按引擎与产物名推断（qa_scale）
+        eff = scale if scale is not None else qa_scale(root, cfg, video)
         if eff is not None:
             cmd += ["--scale", str(eff)]
         else:
@@ -1025,6 +1117,21 @@ def cmd_qa(
         cmd.append(video)
     cmd += ids
     return run(cmd, cwd=root)
+
+
+def qa_scale(root: Path, cfg: dict, video: str | Path | None) -> float | None:
+    """`qa --check` 的像素折算；None 即按全分辨率体检。cmd_qa 与 all 的提示命令共用。
+
+    字幕带/亮块间隔是全分辨率像素常数：草渲（0.5x）不折算则带高×2、间隔×2，侵入判据
+    双向失真。引擎的草渲不降采样时取事实表的固定值（HF 恒 1.0）；Remotion 的 draft 产物取
+    render.draft_scale。"""
+    if (fixed := engines.spec(root).qa_scale) is not None:
+        return fixed
+    if video and Path(video).name.startswith("draft"):
+        return cfg.get("render", {}).get(
+            "draft_scale", config.default("render.draft_scale")
+        )
+    return None
 
 
 def cmd_all(root: Path, cfg: dict, langs: list[str] | None = None) -> int:
@@ -1074,14 +1181,12 @@ def cmd_all(root: Path, cfg: dict, langs: list[str] | None = None) -> int:
     print(
         f"   uv run --no-project --with pillow --with numpy {SCRIPTS / 'qa_frames.py'} \\"
     )
-    draft_scale = cfg.get("render", {}).get(
-        "draft_scale", config.default("render.draft_scale")
-    )
     for lang in lang_list:
+        draft = root / "out" / f"draft{lang_suffix(lang)}.mp4"
         print(
-            f"       --project {root} {root / 'out' / f'draft{lang_suffix(lang)}.mp4'}"
+            f"       --project {root} {draft}"
             f" --last-n 6 --check --lang {lang}"
-            f" --scale {draft_scale}   # 草渲像素折算，不可省"
+            f" --scale {qa_scale(root, cfg, draft)}   # 草渲像素折算，不可省"
         )
     return 0
 
@@ -1379,7 +1484,7 @@ def main() -> None:
         sys.exit(cmd_clean_samples(root, {}))
     # status/doctor 是诊断工具：配置有病时它们尤其该运行，故只报不退
     if args.cmd in {"status", "doctor"}:
-        cfg, origin, fails, warns = config.load(root, required=True)
+        cfg, origin, fails, warns = load_checked(root)
         for w in warns:
             print(f"  ⚠️  {w}")
         for f in fails:

@@ -1,6 +1,6 @@
-# Stage ⑧ Remotion 场景实现（skill 规格 · 08）
+# Stage ⑧ 场景实现（skill 规格 · 08）
 
-> Stage ⑧：把 `script/storyboard.md` 的分镜规格实现为 `video/src/scenes/` 场景组件，直至草渲抽帧 QA 通过、终渲出片。
+> Stage ⑧：把 `script/storyboard.md` 的分镜规格实现为 `video/src/scenes/` 场景组件，直至草渲抽帧 QA 通过、终渲出片。本篇是 Remotion 集（缺省引擎）的规格；`pipeline.toml` 声明 `[render] engine = "hyperframes"` 的集读 [08b](./08b-hyperframes-implementation.md)，引擎判定见 [ENGINE-ROUTING.md](./ENGINE-ROUTING.md)。
 > 本文件是实现代理的提示词规格，与 references/01–06（内容层）衔接。
 
 **目录**：输入 · 骨架复制适配策略 · 事实条 · 本集之外可复用的视觉母题 · 运动层（frozen，含铁律） · Motion Blur opt-in · 3D 点缀 · 场景组件模式 · 双语 i18n · 顶部章节进度条 · theme.ts 色彩契约设计规则 · 渲染缺陷自检清单（七条红线） · 命令闭环 · Transition/Loop QA · 系列身份视觉：五层 Harness 栈
