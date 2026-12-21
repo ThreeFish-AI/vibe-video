@@ -21,18 +21,18 @@
 | [scripts/verify_skeleton.py](../../scripts/verify_skeleton.py) | 按集读 `render.engine` 选模板与 skeleton.toml；I1 按（系列, 引擎）分组；缺字段按 remotion | 全部存量集，风险最高，须前后逐字对拍 | A |
 | [references/PIPELINE.md](../../references/PIPELINE.md) | §七 改写引擎结论并指向路由协议；§八 加 HyperFrames 与 GSAP 许可行；§九 加 HF 钉版策略；环境变量表登记 `VIBE_VIDEO_FFMPEG`；pipeline.toml 字段表加 `render.engine` | 全部阶段规格的引用面 | A、B |
 | `assets/hyperframes-skeleton/`（新） | `skeleton.toml`；根 `index.html` 模板（字幕带、章节进度条、字体自声明）；`compositions/` 场景样例；`vendor/gsap.min.js` 与许可文件；`package.json.tmpl`（精确钉版）；`pnpm-workspace.yaml`；`pipeline.toml.tmpl`（带 `[render] engine`）；三份引擎无关的薄包装 | 只影响 `--engine hyperframes` 新建的集 | B |
-| `scripts/hf_compile.py`（新，名字待定） | 读 manifest、timing.json 与 chapters.json，调用 `timeline.compute()`，生成根 `index.html` 的音频、字幕与场景挂载（`data-start`、`data-duration`，秒 = 帧 ÷ fps），句级 beat 偏移以变量传给场景子合成 | 只影响 HF 集；复用 timeline.py，不另写时间轴 | B |
+| [scripts/hf_compile.py](../../scripts/hf_compile.py)（新，名字待定） | 读 manifest、timing.json 与 chapters.json，调用 `timeline.compute()`，生成根 `index.html` 的音频、字幕与场景挂载（`data-start`、`data-duration`，秒 = 帧 ÷ fps），句级 beat 偏移以变量传给场景子合成 | 只影响 HF 集；复用 [timeline.py](../../scripts/timeline.py)，不另写时间轴 | B |
 | [scripts/scaffold.py](../../scripts/scaffold.py) | 加 `--engine {remotion,hyperframes}`，缺省 remotion；HF 分支换模板目录，钉版提示按引擎打印 | 建集入口；缺省分支产物逐字节不变 | B |
 | [scripts/pipeline.py](../../scripts/pipeline.py) | `render` 按引擎分派，HF 分支先编译再渲染，并注入遥测与自动更新关闭、ffmpeg 路径；`--lang en` 预检只对 Remotion 集比文件；`doctor` 加完整 ffmpeg 检查 | 渲染入口；Remotion 分支命令不变 | B |
 | [scripts/check_script.py](../../scripts/check_script.py) | `--check-scenes` 对 HF 集改扫 `compositions/*.html` 的 beat 引用，做不到就点名跳过 | ④⑥ 内容门 | B |
-| `references/08b-hyperframes-implementation.md`（新） | HF 场景写法、seek 规则、字体自声明、渲染红线、钉版与升级 | 只影响 HF 集 | B |
+| [references/08b-hyperframes-implementation.md](../../references/08b-hyperframes-implementation.md)（新） | HF 场景写法、seek 规则、字体自声明、渲染红线、钉版与升级 | 只影响 HF 集 | B |
 | 路由协议迁入 `references/`，[02 规格](../../references/02-planning.md) 加「渲染引擎」头部声明 | 本提案转正；`pipeline.py check` 加声明与字段一致性门 | ② 策划 | C |
 | [SKILL.md](../../SKILL.md) 与 [stages.toml](../../references/stages.toml) | ⑧ 的 name 与 gate 措辞改成引擎中立，`id = "remotion-scenes"` 不改名（改名牵动测试与外部引用）；`skill` 仍指 08，08 开头加一句「HF 集转 08b」；关键不变量补「系列内引擎固定」 | 路由壳；快速表门禁列逐字抄 stages.toml，测试钉住 | C |
 | `tests/` | 见第三章各期验收 | 新增测试预算 20 秒以内 | A 至 C |
 | [README.md](../../README.md) | 前置依赖表加完整 ffmpeg 一行（仅 HF 集必需） | 门面 | B |
 | [CHANGELOG.md](../../CHANGELOG.md)、[issue.md](../.agents/issue.md)、[knowledge-map.md](../.agents/knowledge-map.md) | 按既有约定每期登记 | 无 | 每期 |
 
-不改的：`assets/video-skeleton/` 全部文件、`timing.json` 默认值、`timeline.py` 的计算、`build_narration.py` 与 TTS 链路。HF 集与 Remotion 集共用 ① 到 ⑦ 的全部产物和 ⑩ 的字幕与交付，分叉只在 ⑧ 的场景代码与 ⑨⑩ 的渲染命令。
+不改的：`assets/video-skeleton/` 全部文件、`timing.json` 默认值、`timeline.py` 的计算、[build_narration.py](../../scripts/build_narration.py) 与 TTS 链路。HF 集与 Remotion 集共用 ① 到 ⑦ 的全部产物和 ⑩ 的字幕与交付，分叉只在 ⑧ 的场景代码与 ⑨⑩ 的渲染命令。
 
 ## 三、分期与验收
 

@@ -1,6 +1,6 @@
 # 视频引擎双引擎审计：触发器核验、能力矩阵与同样本试跑
 
-> **结论先行**：两条再评估触发器截至 2026-12-20 都没有触发。HyperFrames 仍是 0.10.56，没有 1.0，也没有成文的 API 稳定承诺，近两个 minor 都写明 breaking [1][2][3]；Remotion 停在 4.0.550，5.0 未发布，收紧条款还在一个开了 20 个月的 PR 里 [4][5]。所以这次转向双引擎属于 owner 决策启动，审计要回答的是「怎么做才安全」。我的推荐：**Remotion 保持默认引擎，HyperFrames 作为按系列 opt-in 的第二引擎**，只接 HTML 原生信源、数据图表与地图这类 Remotion 现有资产帮不上忙的任务，系列内引擎固定，集内不混用。同样本试跑（24.7 秒、741 帧、4 句 edge 配音）证明 HyperFrames 能吃下现有 manifest 时间轴：帧数与 `timeline.py` 相等，5 次渲染字节相同，抽帧 QA `FAIL 0 · WARN 0`，热渲 10.4 秒，同机 Remotion 15.8 秒。代价也测到了三处：中文字体被静默换成 Noto Sans SC，Remotion 自带的裁剪版 ffmpeg 跑不动它的音频混流，遥测默认开启。路由规则见 [路由协议](../../references/ENGINE-ROUTING.md)，改动清单与版本建议见 [实施方案](video-engine-dual-implementation-plan.md)，台账 [I-146](../.agents/issue.md)。
+> **结论先行**：两条再评估触发器截至 2026-12-20 都没有触发。HyperFrames 仍是 0.10.56，没有 1.0，也没有成文的 API 稳定承诺，近两个 minor 都写明 breaking [1][2][3]；Remotion 停在 4.0.550，5.0 未发布，收紧条款还在一个开了 20 个月的 PR 里 [4][5]。所以这次转向双引擎属于 owner 决策启动，审计要回答的是「怎么做才安全」。我的推荐：**Remotion 保持默认引擎，HyperFrames 作为按系列 opt-in 的第二引擎**，只接 HTML 原生信源、数据图表与地图这类 Remotion 现有资产帮不上忙的任务，系列内引擎固定，集内不混用。同样本试跑（24.7 秒、741 帧、4 句 edge 配音）证明 HyperFrames 能吃下现有 manifest 时间轴：帧数与 [timeline.py](../../scripts/timeline.py) 相等，5 次渲染字节相同，抽帧 QA `FAIL 0 · WARN 0`，热渲 10.4 秒，同机 Remotion 15.8 秒。代价也测到了三处：中文字体被静默换成 Noto Sans SC，Remotion 自带的裁剪版 ffmpeg 跑不动它的音频混流，遥测默认开启。路由规则见 [路由协议](../../references/ENGINE-ROUTING.md)，改动清单与版本建议见 [实施方案](video-engine-dual-implementation-plan.md)，台账 [I-146](../.agents/issue.md)。
 
 ## 一、触发器现状核验
 
@@ -50,7 +50,7 @@ PR #3750 于 2024-04-22 创建，2026-11-18 仍有更新，未合并 [5]。diff 
 
 ### 3.1 样本与环境
 
-样本是 2 幕 4 句的中文逐字稿，`pipeline.py tts` 走 edge 配音，实测时长 5.472、4.848、5.328、4.296 秒，`timeline.py` 推导总长 741 帧（24.7 秒）。两条路径吃同一份 mp3 与 manifest。Remotion 路径用 `scaffold.py` 建集，加两个最小场景（标题、双柱、计数）。HyperFrames 路径用一个 145 行的编译脚本，把 manifest、timing.json 与 Subtitle.tsx 的字幕几何（最大宽 1600、字号 44、底板 0.68 透明度）编进 `index.html`，GSAP 3.13.0 放在本地 vendor 目录。环境：Apple M4、24 GB、macOS 27.3、Node 24.22.1、pnpm 11.25.0。试跑工程与日志都在 `.temp/engine-audit/`，不入库。
+样本是 2 幕 4 句的中文逐字稿，`pipeline.py tts` 走 edge 配音，实测时长 5.472、4.848、5.328、4.296 秒，`timeline.py` 推导总长 741 帧（24.7 秒）。两条路径吃同一份 mp3 与 manifest。Remotion 路径用 [scaffold.py](../../scripts/scaffold.py) 建集，加两个最小场景（标题、双柱、计数）。HyperFrames 路径用一个 145 行的编译脚本，把 manifest、timing.json 与 Subtitle.tsx 的字幕几何（最大宽 1600、字号 44、底板 0.68 透明度）编进 `index.html`，GSAP 3.13.0 放在本地 vendor 目录。环境：Apple M4、24 GB、macOS 27.3、Node 24.22.1、pnpm 11.25.0。试跑工程与日志都在 `.temp/engine-audit/`，不入库。
 
 ### 3.2 结果
 
@@ -62,7 +62,7 @@ PR #3750 于 2024-04-22 创建，2026-11-18 仍有更新，未合并 [5]。diff 
 | 首次渲染 | 93.08 秒，含下载 Chrome Headless Shell | 用 Remotion 的 ffmpeg 时失败（见 3.3），换完整 ffmpeg 后 16.3 秒 |
 | 机器有负载时 | 没测 | 25.3 秒（自动 worker）、22.1 秒（`--workers 1`） |
 | 确定性 | 4 次 md5 全同 | draft 5 次 md5 全同 |
-| 抽帧 QA | 现役门，本次没重跑 | `qa_frames.py --last-n 4 --check` 输出 `FAIL 0 · WARN 0`，ffmpeg 由环境变量注入 |
+| 抽帧 QA | 现役门，本次没重跑 | [qa_frames.py](../../scripts/qa_frames.py) `--last-n 4 --check` 输出 `FAIL 0 · WARN 0`，ffmpeg 由环境变量注入 |
 | 文件体积 | 1.13 MB | draft 1.01 MB，looks 0.98 MB |
 | 依赖体积 | 分集 node_modules 606 MB | 119 MB，另有用户级缓存 409 MB（Chrome Headless Shell 158 约 402 MB，加字体） |
 
@@ -100,10 +100,10 @@ c9a93bf20204483f4ece28bf3c8783c8   Remotion ×4
 
 | 原论据 | 今天的证据 | 化解办法 | 残余风险 |
 |---|---|---|---|
-| 双份事实源：timing、骨架门、QA 都以唯一引擎为前提 | manifest 与 timing.json 能单向编译成 HF 时间轴，帧数相等 | 时间轴 SSOT 不动，HF 只消费编译产物；`verify_skeleton.py` 按集声明的引擎各对各的模板 | 字幕带、进度条这类 frozen chrome 各有一份实现，一致性靠对拍，不靠字节门 |
+| 双份事实源：timing、骨架门、QA 都以唯一引擎为前提 | manifest 与 timing.json 能单向编译成 HF 时间轴，帧数相等 | 时间轴 SSOT 不动，HF 只消费编译产物；[verify_skeleton.py](../../scripts/verify_skeleton.py) 按集声明的引擎各对各的模板 | 字幕带、进度条这类 frozen chrome 各有一份实现，一致性靠对拍，不靠字节门 |
 | 负向知识清零 | Remotion 上沉淀的陷阱（Sequence 局部时长、regioned 指纹、七条渲染红线）对 HF 不适用，HF 有自己的静默失败类 | Remotion 保持默认，HF 只接路由命中的集；HF 的负向知识单独落 `08b`，从零积累但范围窄 | HF 首批集返工概率高，前 3 集按试点对待 |
 
-脚本层还盘到 7 处对 Remotion 的硬耦合：`qa_frames.py` 4 处写死 `pnpm exec remotion ffmpeg`，`pipeline.py render` 写死 `remotion render Main`，`--lang en` 预检比的是 Remotion 文件，archify 录制与 `tempo_audio.py` 经 `find_remotion()` 借 ffmpeg，`check_script.py --check-scenes` 只扫 `scenes/*.tsx`，pre-TTS 门读 Subtitle.tsx，`scaffold.py` 打印 remotion 钉版。试跑时把 `qa_frames.py` 的 4 处换成环境变量后，HF 产物直接过了抽帧门，说明一个引擎中立的 ffmpeg 解析器就够，不需要为 HF 另写 QA。改法见实施方案第二章。
+脚本层还盘到 7 处对 Remotion 的硬耦合：`qa_frames.py` 4 处写死 `pnpm exec remotion ffmpeg`，`pipeline.py render` 写死 `remotion render Main`，`--lang en` 预检比的是 Remotion 文件，archify 录制与 [tempo_audio.py](../../scripts/tempo_audio.py) 经 `find_remotion()` 借 ffmpeg，`check_script.py --check-scenes` 只扫 `scenes/*.tsx`，pre-TTS 门读 Subtitle.tsx，`scaffold.py` 打印 remotion 钉版。试跑时把 `qa_frames.py` 的 4 处换成环境变量后，HF 产物直接过了抽帧门，说明一个引擎中立的 ffmpeg 解析器就够，不需要为 HF 另写 QA。改法见实施方案第二章。
 
 ## 五、推荐方案与取舍
 
@@ -122,7 +122,7 @@ C 的代价是维护面翻倍的那一部分：两套骨架、两份 frozen chro
 
 - 样本只有 24.7 秒、2 幕，没有 3D、双语与 archify 回放。10 分钟级长集的渲染耗时与内存、16 MB 单文件上限 [15] 都没测。
 - 单机取证：M4 上背靠背各跑 2 次，有负载时 HF 会慢到 22 到 25 秒，耗时只能当量级参考。跨机复现两边都没测；HF 的 Docker 渲染没测，本机 Docker 没在运行。
-- HF 字体只验证了 `local()` 能保住衬线，字重映射没解决；Noto 方案的视觉差异没有给 owner 看过。
+- HF 字体只验证了 `local()` 能保住衬线，试跑时字重映射没解决（只有一条不分字重的 `@font-face`，600 没生效）；B 期逐字重声明后已解决，抽帧证据见 [08b 第四章](../../references/08b-hyperframes-implementation.md#四字体与渲染平台)。Noto 方案的视觉差异没有给 owner 看过。
 - `hyperframes check`（浏览器内的布局与对比度检查）没跑，本次只跑了 lint、snapshot 与 render。
 
 撤销条件，任一成立就把 HF 降回「不默认提供」，骨架保留不删：① HF 首批 3 集中有 2 集因 HF 特有问题回退到 Remotion；② 钉版窗口内 HF 连续两个 minor 弄坏骨架（编译或渲染失败），维护成本超过收益；③ owner 判定 HF 集字形不可接受，且 `local()` 方案修不好字重。
