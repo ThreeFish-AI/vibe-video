@@ -4,20 +4,23 @@
 timing.json 的 `narrationTempo`，源恒为 tts-store 的 raw take，结果回写 manifest 的
 durationSec。此处钉死：速率读数与校验、raw 缺失整体拒绝（不留半成品）、幂等跳过、换速率
 从 raw 重算、manifest 回写、--check 的两道容差判定（manifest↔实测 DUR_TOL、实测↔raw/rate
-RAW_TOL，后者即编码器首尾填充口径）、坏 mp3 的一行 ERROR。
+RAW_TOL，后者即编码器首尾填充口径）、坏的缺的一次列全，且照报错做一遍真能修好。
 
 mp3/ffmpeg 边界缺省注入（apply_tempo/check_tempo 的 stretch_fn / duration_fn 接缝）：
 音频文件用占位文本字节（内容编码时长秒数），同 tests/test_tts_store.py 的 `_mk` 先例——
-store 只按字节与 .sha 校验、不解析音频。例外两处：坏 mp3 的用例走真 mutagen，变速不变调
-的用例走 VIBE_VIDEO_FFMPEG 指向的真 ffmpeg（没设就跳过）。tts.py 恢复分支的提示串用源码
-扫描钉住（防未来恢复路径改动时提示被静默删丢）。
+store 只按字节与 .sha 校验、不解析音频。例外两处：坏 mp3 的用例走真 mutagen（照做的那几条
+连 `tts.main()` 也是真的，只把 HTTP 换成桩），变速不变调的用例走 VIBE_VIDEO_FFMPEG 指向的真
+ffmpeg（没设就跳过）。tts.py 恢复分支的提示串用源码扫描钉住（防未来恢复路径改动时提示被静默删丢）。
 """
 
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 import os
+import re
+import shutil
 from pathlib import Path
 
 import pytest
@@ -48,11 +51,11 @@ GOOD_MP3 = (b"\xff\xf3\x80\xc0" + b"\0" * 204) * 100
 BROKEN_MP3 = b"not an mp3 " * 40
 #: 坏在开头的 ID3 标签（RVA2 帧短了一截）：mutagen 抛的是 struct.error，不是它自己的异常
 BROKEN_TAG = b"ID3\3\0\0\0\0\0\x0dRVA2\0\0\0\3\0\0\0\0\0" + GOOD_MP3
-#: 假 ffmpeg：把 -i 后面的源文件原样拷到末位输出
+#: 假 ffmpeg：取 -i 后面源文件的前 4/5 写到末位输出，等于加速 1.25×
 FAKE_FFMPEG = """#!/bin/sh
 for out; do :; done
 while [ "$1" != -i ]; do shift; done
-cp "$2" "$out"
+head -c $(($(wc -c < "$2") / 260 * 208)) "$2" > "$out"
 """
 
 
@@ -200,7 +203,7 @@ def test_apply_rejects_when_one_raw_missing_leaves_no_half_state(tmp_path):
     store = _mk_store(tmp_path, project.name, raw)
     (store / project.name / f"p4-02.{FAKE_DIGEST[:12]}.mp3").unlink()
     calls: list[tuple[str, float]] = []
-    with pytest.raises(TempoError, match="缺 raw take"):
+    with pytest.raises(TempoError, match=f"缺了：{store}/.*p4-02"):
         apply_tempo(
             project,
             RATE,
@@ -414,134 +417,341 @@ def test_check_flags_stale_marker_as_rerun(tmp_path):
     assert len(problems) == 1 and "重跑本脚本" in problems[0]
 
 
-# ---------------- 坏 mp3：一行 ERROR 点名文件，动手前就停 ----------------
+# ---------------- 坏的、缺的：一次列全，动手前就停，照报错做一遍真能修好 ----------------
 
 
-@pytest.mark.parametrize("mode", ["check", "apply"])
-@pytest.mark.parametrize(
-    ("where", "content"),
-    [("audio", BROKEN_MP3), ("store", BROKEN_MP3), ("store", b"")],
-    ids=["audio", "store", "store-empty"],
-)
-def test_unreadable_mp3_is_one_error_line_and_touches_nothing(
-    tmp_path, monkeypatch, capsys, where, content, mode
-):
-    """坏一句：一行 ERROR 说出哪个文件、怎么办，退出码 1（I-151：原先抛 20 多行 traceback，
-    不带文件名）。p4-01 还没加速、排在坏句前面：提速要是边做边查，它会先被改掉。
+class Episode:
+    """一集的来回：真 `tts.main()`（只把 HTTP 换成桩）配音、本脚本提速，弄坏后照报错里写的修。
+
+    帧数就是录音的身份：头一遍配的 100 帧，重录的 120 帧，加速一次剩 80 和 96；要是已加速的
+    被当成 raw 存进库、又加速一遍，会变成 64。
     """
-    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
-    raw = {"p4-01": 2.6, "p4-02": 2.6}
-    _mk_audio(project, raw, marks={"p4-02": marker_text(RATE, FAKE_DIGEST)})
-    store = _mk_store(tmp_path, project.name, raw)
-    audio = project / "video" / "public" / "audio"
-    for mp3 in [*audio.glob("*.mp3"), *store.rglob("*.mp3")]:
-        mp3.write_bytes(GOOD_MP3)
-    entry = store / project.name / f"p4-02.{FAKE_DIGEST[:12]}.mp3"
-    broken, fix = {
-        "audio": (audio / "p4-02.mp3", "会从 raw take 重算"),
-        "store": (entry, "全部 .tempo 和同名的 mp3，重跑 tts，再重跑本脚本"),
-    }[where]
-    broken.write_bytes(content)
-    ffmpeg = tmp_path / "ffmpeg"
-    ffmpeg.write_text(FAKE_FFMPEG, encoding="utf-8")
-    ffmpeg.chmod(0o755)
-    monkeypatch.setenv("VIBE_VIDEO_TTS_STORE", str(store))
-    argv = ["--project", str(project)]
-    before = {p.name: p.read_bytes() for p in audio.iterdir()}
 
-    extra = ["--check"] if mode == "check" else ["--ffmpeg", str(ffmpeg)]
-    assert main(argv + extra) == 1
-    err = capsys.readouterr().err.splitlines()
-    assert len(err) == 1 and err[0].startswith("ERROR "), err
-    assert str(broken) in err[0] and fix in err[0], err
-    assert {p.name: p.read_bytes() for p in audio.iterdir()} == before
+    def __init__(self, tmp_path, monkeypatch, capsys, style="neutral", sped=True):
+        self.project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
+        self.audio = self.project / "video" / "public" / "audio"
+        self.store = tmp_path / "store"
+        self.shelf = self.store / self.project.name
+        self.monkeypatch, self.capsys = monkeypatch, capsys
+        self.length, self.asked = 100, 0
+        self.ffmpeg = tmp_path / "ffmpeg"
+        self.ffmpeg.write_text(FAKE_FFMPEG, encoding="utf-8")
+        self.ffmpeg.chmod(0o755)
+        ref = tmp_path / "me.wav"
+        ref.write_bytes(b"RIFF")
+        self.argv = ["tts.py", "--project", str(self.project), "--engine", "indextts"]
+        self.argv += ["--ref", str(ref), "--style", style]
+        # 第 4 幕三句，story 档正好一个故事块；第 5 幕一句，自成一块
+        ids = ("p4-01", "p4-02", "p4-03", "p5-01")
+        items = [{"id": i, "scene": i[:2].upper(), "text": f"{i}。"} for i in ids]
+        (self.project / "script").mkdir()
+        (self.project / "script" / "narration.json").write_text(json.dumps(items))
+        monkeypatch.setenv("VIBE_VIDEO_TTS_STORE", str(self.store))
+        health = {"ok": True, "supports_seed": True, "supports_blocks": True}
+        monkeypatch.setattr(tts, "http_json", lambda *_a, **_k: health)
+        monkeypatch.setattr(
+            tts, "http_synthesize", lambda *_a, **_k: (self._new(), "mp3")
+        )
+        monkeypatch.setattr(tts, "http_synthesize_block", self._new_block)
+        self.tts()
+        if sped:
+            assert self.tempo() == self.tempo("--check") == ""
+        self.length, self.asked = 120, 0
 
-    if where == "audio":  # 照提示删掉它再跑一次，真能重算回来
-        broken.unlink()
-        assert main([*argv, "--ffmpeg", str(ffmpeg)]) == 0
-        assert broken.read_bytes() == GOOD_MP3
+    def _new(self) -> bytes:
+        self.asked += 1
+        return GOOD_MP3[:208] * self.length
+
+    def _new_block(
+        self, _server, _text, _ref, _vec, _alpha, _df, _lang, _beams, weights, *_a
+    ):
+        audio = [base64.b64encode(self._new()).decode() for _ in weights]
+        return {"split": "ok", "clips": [{"format": "mp3", "audio": a} for a in audio]}
+
+    def tts(self, flag="--final-voice") -> str:
+        self.monkeypatch.setattr("sys.argv", [*self.argv, flag])
+        asyncio.run(tts.main())
+        return self.capsys.readouterr().out
+
+    def tempo(self, *flags) -> str:
+        """跑一次本脚本，回 stderr；有报错退出码必须是 1。"""
+        argv = ["--project", str(self.project), "--ffmpeg", str(self.ffmpeg), *flags]
+        code = main(argv)
+        err = self.capsys.readouterr().err
+        assert code == bool(err), err
+        return err
+
+    def file(self, key: str) -> Path:
+        """raw:句 id、raw.sha:句 id 是库里的，mp3:句 id、sha:句 id 是集里的。"""
+        kind, sid = key.split(":")
+        if not kind.startswith("raw"):
+            return self.audio / f"{sid}.{kind}"
+        digest = (self.audio / f"{sid}.sha").read_text()[:12]
+        return self.shelf / f"{sid}.{digest}{kind[3:] or '.mp3'}"
+
+    def harm(self, harm: dict[str, bytes | None]) -> dict[str, Path]:
+        """None 是删掉，其余是换成这串字节。"""
+        files = {key: self.file(key) for key in harm}
+        for key, content in harm.items():
+            files[key].unlink() if content is None else files[key].write_bytes(content)
+        return files
+
+    def refused(self) -> str:
+        """提速和 --check 报同一份错，public/audio 和库都不动。"""
+        roots = (self.audio, self.store)
+        snap = lambda: {p: p.read_bytes() for r in roots for p in r.rglob("*.*")}  # noqa: E731
+        before = snap()
+        err = self.tempo()
+        assert self.tempo("--check") == err != ""
+        assert snap() == before
+        assert all(line.startswith("ERROR ") for line in err.splitlines()), err
+        return err
+
+    def follow(self, err: str) -> None:
+        """报错里写什么就做什么，多一个文件也不删；做完 --check 要通过。"""
+        for line in err.splitlines():
+            it = re.match(r"ERROR (?:坏了|缺了)：(.+?\.(?:mp3|sha))(?=（|。|$)", line)
+            for what in re.findall(r"删掉([^。，]+)", line):
+                named = re.findall(r"public/audio/\S+\.mp3", what)
+                doomed = [self.project / "video" / name for name in named]
+                doomed += [Path(it[1])] if "它" in what else []
+                doomed += self.audio.glob("*.tempo") if "全部 .tempo" in what else []
+                assert doomed or ".tempo" in what, line
+                for path in doomed:
+                    path.unlink()
+            for sha in re.findall(r"把 (public/audio/\S+\.sha) 抄过去", line):
+                shutil.copyfile(self.project / "video" / sha, it[1])
+        if "重跑 tts" in err:
+            self.tts()
+        assert self.tempo() == self.tempo("--check") == ""
+
+    def frames(self) -> tuple[list[int], list[int]]:
+        """(库里的, 集里的) 各句帧数，按句 id 排。"""
+        raw, now = (sorted(d.glob("*.mp3")) for d in (self.shelf, self.audio))
+        return [p.stat().st_size // 208 for p in raw], [
+            p.stat().st_size // 208 for p in now
+        ]
+
+
+EVERY_RAW = ("raw:p4-01", "raw:p4-02", "raw:p4-03", "raw:p5-01")
+
+
+@pytest.mark.parametrize("style", ["neutral", "story"])
+@pytest.mark.parametrize(
+    ("harm", "redo"),
+    [
+        ({"raw:p4-01": BROKEN_MP3, "raw:p4-03": BROKEN_MP3}, {1, 3}),
+        ({"raw:p4-01": None, "raw:p4-03": BROKEN_MP3}, {1, 3}),
+        ({"raw:p4-01": BROKEN_MP3, "raw:p4-03": None}, {1, 3}),
+        ({"raw:p4-01": b"", "raw:p4-03": BROKEN_MP3}, {1, 3}),
+        (dict.fromkeys(EVERY_RAW, BROKEN_MP3), {1, 2, 3, 4}),
+        ({"raw:p4-02": BROKEN_MP3}, {2}),
+        ({"raw:p4-02": BROKEN_MP3, "mp3:p5-01": BROKEN_MP3}, {2}),
+        ({"raw:p4-02": BROKEN_MP3, "sha:p4-02": None}, {2}),
+        ({"raw:p4-02": BROKEN_MP3, "sha:p4-02": b"\xff"}, {2}),
+        ({"raw.sha:p4-01": None, "raw.sha:p4-03": b"0" * 40}, set()),
+        ({"mp3:p4-01": BROKEN_MP3, "mp3:p4-03": b""}, set()),
+        (
+            {"raw:p4-02": None}
+            | dict.fromkeys(("sha:p4-01", "sha:p4-03", "sha:p5-01")),
+            {2},
+        ),
+    ],
+    ids=[
+        "junk+junk",
+        "missing+junk",
+        "junk+missing",
+        "empty+junk",
+        "all-junk",
+        "one-junk",
+        "junk+local-junk",
+        "junk+no-sha",
+        "junk+junk-sha",
+        "two-sidecars",
+        "two-local",
+        "missing+rest-no-sha",
+    ],
+)
+def test_following_the_advice_recovers(
+    tmp_path, monkeypatch, capsys, harm, redo, style
+):
+    """坏几句都一次列全，照报错做一遍就好（I-151：原先只报头一句，照做完 `tts` 崩在后一句、
+    不带文件名，再跑又只报头一句）。story 档重录的是整块，同块别的句子也要重新加速。
+    """
+    ep = Episode(tmp_path, monkeypatch, capsys, style)
+    files = ep.harm(harm)
+    err = ep.refused()
+    lines = err.splitlines()
+    for key, content in harm.items():  # 每个文件一行，坏了还是缺了
+        head = f"ERROR {'缺了' if content is None else '坏了'}：{files[key]}"
+        assert sum(line.startswith(head) for line in lines) == 1, err
+    lost = any(k[:4] == "raw:" and content is None for k, content in harm.items())
+    assert ("先确认不是找错了地方" in lines[0]) == lost, err  # 缺的先确认，再说删
+    assert len(lines) - lost == (1 if len(harm) == 1 else len(harm) + 1), err
+
+    ep.follow(err)
+    if style == "story" and redo:
+        redo = redo | {1, 2, 3}
+    raw = [120 if n in redo else 100 for n in (1, 2, 3, 4)]
+    assert ep.frames() == (raw, [n * 4 // 5 for n in raw])
+    assert ep.asked == len(redo)  # 没坏的不重录
+
+
+@pytest.mark.parametrize("state", ["not-sped", "restored", "all-wiped", "two-wiped"])
+def test_mp3_without_marker_is_kept_only_when_still_raw(
+    tmp_path, monkeypatch, capsys, state
+):
+    """没有 .tempo 的句子分两种。还没加过速的，集里这份是仅存的好录音，留给 `tts` 补库就不用
+    重录；标记被人删掉的，那份已经加过速，留着会被当成 raw 存进库。
+    """
+    ep = Episode(tmp_path, monkeypatch, capsys, sped=state != "not-sped")
+    if state == "restored":  # `tts` 从库里拿回来的两句，别的句子都加过速
+        for sid in ("p4-01", "p4-02"):
+            ep.file(f"mp3:{sid}").unlink()
+            ep.file(f"tempo:{sid}").unlink()
+        ep.tts()
+    elif state != "not-sped":
+        for mark in ep.audio.glob(
+            "*.tempo" if state == "all-wiped" else "p4-0[12].tempo"
+        ):
+            mark.unlink()
+    ep.harm({"raw:p4-01": BROKEN_MP3, "raw:p4-02": None, "mp3:p5-01": BROKEN_MP3})
+    err = ep.refused()
+    keep = state in ("not-sped", "restored")
+    assert err.count("还是 1.0×，留着") == (2 if keep else 0), err
+    assert ("全部 .tempo" in err) == state.startswith(("restored", "two")), err
+    ep.follow(err)
+    raw = [100] * 4 if keep else [120, 120, 100, 100]
+    assert ep.frames() == (raw, [n * 4 // 5 for n in raw])
+
+
+#: 整集都摸不到的几种由来，和报错里该有的那句
+WHOLE_MISSING = {
+    "renamed": "目录不存在",
+    "env-unset": "现在没设，用的是默认目录",
+    "unreadable": "读不了：[Errno 13]",
+    "no-enter": "读不了：[Errno 13]",
+    "never-stored": "跑一遍 tts 就会补上",
+    "no-sha": "目录不存在",
+    "junk-sha": "目录不存在",
+    "root-shut": "读不了：[Errno 13]",
+    "new-worktree": "目录不存在",
+    "empty-shelf": "4 句一份都没有",
+}
+
+
+@pytest.mark.parametrize("why", WHOLE_MISSING)
+def test_whole_episode_missing_never_advises_deleting(
+    tmp_path, monkeypatch, capsys, why
+):
+    """整集的 raw 都摸不到，多半是找错了地方：只叫人核对，一句删文件的话都没有（I-151：原先叫人
+    删光整集已加速的配音再重配）。找对地方就好，一句都不重录。
+    """
+    ep = Episode(tmp_path, monkeypatch, capsys, sped=why != "never-stored")
+    shas = {p: p.read_bytes() for p in ep.audio.glob("*.sha")}
+    shut = {"root-shut": ep.store}.get(why, ep.shelf)
+    mode = {"unreadable": 0o000, "root-shut": 0o000, "no-enter": 0o400}.get(why)
+    if why == "env-unset":  # 退回默认目录，那里没有这一集
+        monkeypatch.setenv("HOME", str(tmp_path / "home"))
+        monkeypatch.delenv("VIBE_VIDEO_TTS_STORE")
+    elif why == "never-stored":  # 比如带 --no-store 配的
+        shutil.rmtree(ep.store)
+    elif mode is None:  # 库里还是旧叶名
+        ep.shelf.rename(ep.store / "old-name")
+    # 没有 .sha 就没有摘要可查，照样要认得出是整集找不到
+    if why == "new-worktree":  # 集里什么都没有，只剩入了库的 manifest
+        for path in ep.audio.glob("p*"):
+            path.unlink()
+    elif why == "empty-shelf":
+        ep.shelf.mkdir()
+    if why in ("no-sha", "root-shut", "empty-shelf"):
+        for path in shas if why != "root-shut" else [ep.audio / "p4-02.sha"]:
+            path.unlink()
+    elif why == "junk-sha":
+        for path in shas:
+            path.write_bytes(b"\xff")
+    if mode is not None:
+        shut.chmod(mode)
+        if os.access(shut, os.R_OK | os.X_OK):
+            pytest.skip("root 不受目录权限约束")
+    try:
+        err = [ep.tempo(), ep.tempo("--check")]
+    finally:
+        if mode is not None:
+            shut.chmod(0o755)
+    lines = err[0].splitlines()
+    assert err[0] == err[1] and len(lines) == (4 if why == "junk-sha" else 3), err
+    assert "删" not in err[0] and "先跑 tts --plan 对账" in lines[-1]
+    for word in ("VIBE_VIDEO_TTS_STORE", ep.project.name, WHOLE_MISSING[why]):
+        assert word in err[0], err[0]
+    doc, title = re.search(r"照 (references/\S+\.md) 的「(.+?)」", err[0]).groups()
+    assert title in (SCRIPTS.parent / doc).read_text(encoding="utf-8")
+    sped = why not in ("never-stored", "new-worktree")
+    assert ("别直接跑 tts" in err[0]) == sped
+    assert ("跑一遍 tts 就会补上" in err[0]) == (not sped)
+
+    if (ep.store / "old-name").is_dir():  # 07 那一段：库内目录改键
+        shutil.rmtree(ep.shelf, ignore_errors=True)
+        (ep.store / "old-name").rename(ep.shelf)
+    monkeypatch.setenv("VIBE_VIDEO_TTS_STORE", str(ep.store))
+    if why == "junk-sha":  # 点了名的先挪开，不然 `tts` 读到就崩
+        named = re.search(r"集里的 (\S+) 读不出", lines[2])[1].split("、")
+        assert named == sorted(p.name for p in shas)
+        for name in named:
+            (ep.audio / name).rename(tmp_path / name)
+    plan = ep.tts("--plan")  # 对上账：要合成的都能从库里直收
+    todo = re.search(r"待合成合计 (\d+) 句(?:（其中 (\d+) 句由版本库直收)?", plan)
+    assert todo[1] == (todo[2] or "0"), plan
+    if why == "never-stored":  # 报错里说的：没存进去过，跑一遍 tts 就会补上
+        ep.tts()
+    if err := ep.tempo():  # 地方对了，剩下没有 .sha 的照新报错修
+        assert why in ("no-sha", "junk-sha", "root-shut", "new-worktree", "empty-shelf")
+        ep.follow(err)
+    assert ep.tempo() == ep.tempo("--check") == ""
+    assert (ep.frames(), ep.asked) == (([100] * 4, [80] * 4), 0)
+
+
+def test_episode_never_dubbed_is_one_line(tmp_path, monkeypatch, capsys):
+    """整集都没有 .sha（换了 worktree 还没跑 `tts`）：合成一行，不逐句刷屏。"""
+    ep = Episode(tmp_path, monkeypatch, capsys)
+    for path in [*ep.audio.glob("p*")]:
+        path.unlink()
+    err = ep.refused()
+    assert len(err.splitlines()) == 1 and "4 句一个都没有" in err, err
+    ep.follow(err)
+    assert (ep.frames(), ep.asked) == (([100] * 4, [80] * 4), 0)
+
+
+def test_system_error_does_not_advise_deleting(tmp_path, monkeypatch, capsys):
+    """打不开不等于坏了：系统不让读时，哪怕别的句子真坏了，也先叫人查权限和磁盘，不叫人删。
+    拿目录冒充文件，root 下也打不开。"""
+    ep = Episode(tmp_path, monkeypatch, capsys)
+    files = ep.harm({"raw:p4-01": BROKEN_MP3, "raw:p4-03": None})
+    files["raw:p4-03"].mkdir()
+    denied = ep.file("raw:p4-02")
+    denied.chmod(0o000)
+    root = os.access(denied, os.R_OK)
+    err = ep.tempo()
+    assert ep.tempo("--check") == err
+    denied.chmod(0o644)
+    assert f"ERROR 打不开：{files['raw:p4-03']}" in err and "坏了：" in err
+    assert root or f"ERROR 打不开：{denied}" in err
+    assert "先查权限和磁盘" in err and "删" not in err
+
+    files["raw:p4-03"].rmdir()  # 打得开了，剩下的照新报错修
+    files["raw:p4-03"].write_bytes(GOOD_MP3)
+    ep.follow(ep.refused())
+    assert ep.frames()[0] == [120, 100, 100, 100]
 
 
 def test_pick_kbps_names_the_broken_source(tmp_path):
     src = tmp_path / "p4-01.mp3"
     for broken in (BROKEN_MP3, BROKEN_TAG):
         src.write_bytes(broken)
-        with pytest.raises(TempoError, match="多半坏了：.*p4-01.mp3"):
+        with pytest.raises(TempoError, match="坏了：.*p4-01.mp3"):
             pick_kbps(src)
     src.write_bytes(GOOD_MP3)
     assert pick_kbps(src) == 64
-
-
-def test_system_error_does_not_advise_deleting(tmp_path):
-    """打不开不等于坏了：没有读权限时，不能叫人删掉一份好的。拿目录冒充文件，root 下也打不开。"""
-    src = tmp_path / "p4-01.mp3"
-    src.mkdir()
-    with pytest.raises(TempoError, match="打不开：.*p4-01.mp3") as e:
-        pick_kbps(src)
-    assert "删" not in str(e.value)
-
-
-def test_following_the_broken_raw_advice_recovers(tmp_path, monkeypatch):
-    """raw 坏了，照报错做一遍真能修好。一句读不出、另一句是空文件时最险：集里已加速的 mp3 没删掉，
-    `tts` 会把它当 raw 回填，再加速就成了两次，--check 也看不出来。
-    """
-    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
-    audio, store = project / "video" / "public" / "audio", tmp_path / "store"
-    monkeypatch.setattr(tts, "http_synthesize", lambda *_a, **_k: (GOOD_MP3, "mp3"))
-
-    def run_tts() -> None:
-        async def synth() -> list[dict]:
-            return [
-                await tts.synth_indextts(
-                    asyncio.Semaphore(1),
-                    {"id": sid, "scene": "P4", "text": "句。"},
-                    False,
-                    "ref",
-                    "0" * 40,
-                    "neutral",
-                    None,
-                    1.0,
-                    1.0,
-                    "ZH",
-                    "indextts",
-                    "http://localhost",
-                    audio,
-                    store=store,
-                    slug=project.name,
-                )
-                for sid in ("p4-01", "p4-02", "p4-03")
-            ]
-
-        items = asyncio.run(synth())
-        (audio / "manifest.json").write_text(json.dumps(items), encoding="utf-8")
-
-    def frames(root: Path) -> list[int]:
-        return [p.stat().st_size // 208 for p in sorted(root.rglob("*.mp3"))]
-
-    def stretch(src: Path, dst: Path, rate: float, _ffmpeg: list[str]) -> None:
-        data = src.read_bytes()
-        dst.write_bytes(data[: round(len(data) / 208 / rate) * 208])
-
-    run_tts()
-    apply_tempo(project, RATE, store, [], stretch_fn=stretch)
-    assert (frames(store), frames(audio)) == ([100] * 3, [80] * 3)
-
-    broken, empty, _ = sorted(store.rglob("*.mp3"))
-    broken.write_bytes(BROKEN_MP3)
-    empty.write_bytes(b"")
-    with pytest.raises(TempoError) as e:
-        apply_tempo(project, RATE, store, [], stretch_fn=stretch)
-    assert f"{broken}（" in str(e.value) and "删掉它，再删 public/audio 里" in str(
-        e.value
-    )
-    broken.unlink()
-    for mark in audio.glob("*.tempo"):
-        mark.with_suffix(".mp3").unlink()
-        mark.unlink()
-    run_tts()
-    apply_tempo(project, RATE, store, [], stretch_fn=stretch)
-    assert (frames(store), frames(audio)) == ([100] * 3, [80] * 3)
-    assert check_tempo(project, RATE, store) == []
 
 
 # ---------------- 输入卫生：路径越界与非法 id ----------------
