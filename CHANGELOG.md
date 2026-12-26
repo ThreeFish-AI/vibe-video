@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- **成文优化加两条用词检查：不用生造词、网络黑话和方言，一样东西全片一个叫法**（I-149）：[05 规格](references/05-prose-refinement.md) 第八节检查表加 Z15 与 Z16，写明这两条出现一处就改，不等命中特征簇；信源自己定义的术语和行业通行的英文术语照用，首次出现时解释一句。上游内容仓为这类词返工过三轮，检查表原来只管句式和空话，成文评审遇到「坏法」「牛马」这类词判不了 REWRITE。[研究文档](docs/research/prose-refinement.md) 的检查表范围同步，[计数测试](tests/test_prose_refinement_spec.py) 改成从 05 的表里现数，以后加条目不用再改测试里的数字。背景见 [台账](docs/.agents/issue.md)。
 - **定视觉锚点之前先看信源里的原理图，看懂后重做成动图**（I-148）：[02 规格](references/02-planning.md) 视觉语言加一条：把信源里讲机制的图找出来逐张打开，看到不读原文也能讲清什么东西从哪到哪、先后顺序、哪一步会出错；挑最能讲清本集机制的几张重做成动图，每张记一行来源、讲清了什么、用在第几幕、哪部分会动，没有就写「无」。版权边界写在同一处：只取图里的原理，不下载、不截图、不贴进片子，也不照描原图。[06 规格](references/06-storyboard.md) 切镜规则指过去。此前规格只写了不许下载图片，没写该看哪些图、怎么用，画面可以一张原理图都没看过就定稿。背景见 [台账](docs/.agents/issue.md)。
 
 ### Changed

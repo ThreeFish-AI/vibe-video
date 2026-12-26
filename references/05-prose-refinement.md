@@ -119,9 +119,9 @@
 
 ## 八、中文去机器味检查表
 
-只在命中「特征簇」时动手，单个特征人类也会用 [1][27]。
+只在命中「特征簇」时动手，单个特征人类也会用 [1][27]。Z15、Z16 例外，出现一处就改：观众只听一遍，一个听不懂的词、一个中途换了的叫法，就会让人跟丢。信源自己定义的术语和行业通行的英文术语照用，首次出现时解释一句。
 
-**依据按来源性质分层**：[11][13] 是直接讨论中文的作者文论与语言学论文（欧化病态、流水句）；[14][15] 是 NPR / BBC 的英文广播写作文章，[9][10] 是英文写作教学与从业者指南；[1] 是 Wikipedia 社区清单，[27] 是 Pangram Labs 厂商清单，[22] 是 Adobe 厂商文案指南；[17][29] 是学术研究；[28] 是英文生物医学摘要语料的超额词频研究，词表不可迁移到中文口播稿（Z10 同挂 [27] 与 [28]，边界在此）。
+**依据按来源性质分层**：[11][13] 是直接讨论中文的作者文论与语言学论文（欧化病态、流水句）；[14][15] 是 NPR / BBC 的英文广播写作文章，[9][10] 是英文写作教学与从业者指南；[1] 是 Wikipedia 社区清单，[27] 是 Pangram Labs 厂商清单，[22] 是 Adobe 厂商文案指南；[17][29] 是学术研究；[28] 是英文生物医学摘要语料的超额词频研究，词表不可迁移到中文口播稿（Z10 同挂 [27] 与 [28]，边界在此）；[30][31][32] 是上游内容仓的改稿台账，属实践经验，不是外部研究。
 
 | # | 特征 | 改法 | 依据 |
 |---|---|---|---|
@@ -139,6 +139,8 @@
 | Z12 | 段落长短一样、句式一样 | 按内容轻重拉开详略 | [10][29] |
 | Z13 | 口播稿里混入书面连接词（因此 / 此外 / 倘若） | 所以 / 还有 / 如果 | [15][17] |
 | Z14 | 口播稿开场平铺直叙、无钩子报幕（「今天我们来聊聊 / 大家好，欢迎收看」） | 严格以「这是 XXX ……」强吸引力钩子破题，3–5 秒内产生认知张力并抛出核心引子 | [14][22] |
+| Z15 | 生造词、网络黑话、方言（「坏法」「牛马」「一件家什」；空话大词归 Z10） | 换成外行一听就懂的普通说法；没有现成的词，就用一句话说清楚，不另造一个。换完把整句念一遍：「坏法」换成「失效形态」照样生硬，说「会出什么问题」就行 | [30][31][32] |
+| Z16 | 同一样东西换着叫，或一个词管几个意思（「拆」又指分析、又指切分、又指去掉） | 全片一个叫法，口播、画面文字、章节标题都用它；一词多义的，按意思各换各的词 | [31] |
 
 ## 九、改动审计与复核
 
@@ -219,3 +221,9 @@
 [28] D. Kobak, R. González-Márquez, E.-Á. Horvát, and J. Lause, "Delving into LLM-assisted writing in biomedical publications through excess vocabulary," *Sci. Adv.*, vol. 11, no. 27, eadt3813, 2025.
 
 [29] Z. Shan, Y. Lee, and S. Hao, "AI writers have a consistent stylometric footprint, but AI editors do not," in *Proc. EMNLP*, 2026, arXiv:2608.27855.
+
+[30] ThreeFish-AI, 〈I-217：「坏法/堵」准行话词族跨面清零：文档/配图/三集脚本直述化与媒体面分叉登记〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/negentropy/blob/feature/1.x.x/docs/.agents/issue.md#I-217
+
+[31] ThreeFish-AI, 〈I-234：视频文案与前置文档「拆/失效」词族整改〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/negentropy/blob/feature/1.x.x/docs/.agents/issue.md#I-234
+
+[32] ThreeFish-AI, 〈I-256：……逐字稿、分镜与策划案公理化重构与声画咬合〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/negentropy/blob/feature/1.x.x/docs/.agents/issue.md#I-256
