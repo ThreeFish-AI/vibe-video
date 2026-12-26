@@ -329,9 +329,18 @@ def narration_inputs(root: Path, lang: str) -> list[Path]:
     return [langs.narration_md(root, lang), *cues]
 
 
+def _day(at: float) -> str:
+    """→ epoch 秒在本地时区是哪天。"""
+    return time.strftime("%Y-%m-%d", time.localtime(at))
+
+
 def _narration_since(root: Path, lang: str, at: int) -> str:
     """→ 从 at（epoch 秒）到现在旁白改了几句：at 之前最后一次提交里的那份，和工作区里的按句 id 比。
-    新增、删除、改字各算一句，只动发音标注不算；比不出来就写原因。"""
+    新增、删除、改字各算一句，只动发音标注不算；比不出来就写原因。
+
+    本地和远端的分支都找：归档常在合并之前，squash 合并后当前分支上只剩一个比成片晚的提交，
+    归档用的那份稿子留在原分支上。原分支也删了，就只能拿到更早的一份，所以句数后面写明是和
+    哪天提交的那份比的。"""
     # 惰性：句行文法与去标注的口径唯一在这两处。不用 parse_md：缺 `## Pn` 标题的句子它不收
     from build_narration import LINE_RE
     from pron_marks import strip_marks
@@ -360,15 +369,23 @@ def _narration_since(root: Path, lang: str, at: int) -> str:
         now = sentences(md.read_bytes())
     except OSError:
         return f"{unknown}现在没有 {md.name}，或读不了"
-    sha = git("rev-list", "-1", f"--min-age={at}", "HEAD", "--", rel)
-    if sha is None:
+    # 不用 --all：那会把 stash 也算进来。HEAD 要单列：游离时它不属于任何分支
+    refs = ("--branches", "--remotes", "HEAD")
+    log = git("rev-list", "--timestamp", "-5", f"--min-age={at}", *refs, "--", rel)
+    if log is None:
         return f"{unknown}不在 Git 仓库里，或读不到提交历史"
-    old = git("show", f"{sha.decode().strip()}:./{rel}") if sha else None
-    if old is None:
+    for line in log.decode().splitlines():  # 新的在前
+        committed, sha = line.split()
+        old = git("show", f"{sha}:./{rel}")
+        if old is not None:  # 把这一集搬走的提交里没有这个文件，接着往前找
+            break
+    else:
         return f"{unknown}Git 历史里找不到归档前的旁白"
     then = sentences(old)
     changed = sum(then.get(sid) != now.get(sid) for sid in then.keys() | now.keys())
-    return f"之后旁白改了 {changed} 句" if changed else "之后旁白没改"
+    if not changed:
+        return "之后旁白没改"
+    return f"之后旁白改了 {changed} 句（和 {_day(int(committed))} 提交的那份比）"
 
 
 def _archive_state(root: Path, lang: str) -> str:
@@ -378,24 +395,39 @@ def _archive_state(root: Path, lang: str) -> str:
     接住后照实写一句，退出码不变。"""
     import deliver
 
+    def denied(d: Path, need: int) -> bool:
+        """d 是不是没有权限。不看 is_dir()：Python 3.14 起它把没权限也算成不存在。"""
+        try:
+            d.stat()
+        except OSError as e:
+            return isinstance(e, PermissionError)
+        return not os.access(d, need)
+
     try:
         base, _ = deliver.resolve_root(None)
         series, ep = deliver.locate_episode(root)
+        if denied(base, os.X_OK):  # 归档根能进就行，不用能列
+            return f"查不到：没有权限读 {base}"
         if not base.is_dir():
             return f"查不到：归档目录 {base} 不存在，可能没挂载，也可能还没建"
         dest_dir = base / deliver.checked_name("系列 id", series.get("id"))
         title = deliver.checked_name("集标题", ep["title"])
-        versions = deliver.list_versions(dest_dir, title, langs.suffix(lang))
+        if denied(dest_dir, os.R_OK | os.X_OK):
+            return f"查不到：没有权限读 {dest_dir}"
+        sfx = langs.suffix(lang)
+        versions = deliver.list_versions(dest_dir, title, sfx)
         if not versions:
-            return "还没归档过（改过集标题的，旧版本在旧名下）"
+            return (
+                f"没找到这一集的成片：{dest_dir} 里没有「{title} vN{sfx}.mp4」"
+                "（还没归档，或归档到了别处；改过集标题或系列 id 的，旧版本在旧名下）"
+            )
         number, name = versions[-1]
         at = (dest_dir / name).stat().st_mtime
     except SystemExit as e:
         return "查不到：" + str(e).split("\n")[0].split("。")[0]
     except (OSError, ValueError, RuntimeError) as e:
         return f"查不到：读 series.json 或归档目录时出错（{e}）"
-    day = time.strftime("%Y-%m-%d", time.localtime(at))
-    return f"v{number}（{day}），{_narration_since(root, lang, int(at))}"
+    return f"v{number}（{_day(at)}），{_narration_since(root, lang, int(at))}"
 
 
 def _status_lang(root: Path, lang: str, multi: bool) -> None:
