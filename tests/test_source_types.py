@@ -22,6 +22,9 @@ I-138 追加：`verify` FAIL 0 只覆盖 `research/sources.toml` 清单内条目
 
 I-140 追加：需登录信源「怎么取」行的评论端点同行锚——issues 会话评论原串与 PR 行内
 review 评论端点（pulls/<n>/comments）同行共现，钉住只写会话评论端点的静默漏取形态。
+
+I-148 追加：02 视觉语言写明定视觉锚点前先看信源里的原理图、只取原理不搬图，06 切镜规则
+指回 02。只有「严禁下载」的禁令、没有做法时，画面可以一张原理图都没看过就定稿。
 """
 
 from __future__ import annotations
@@ -191,9 +194,7 @@ def test_verify_fail0_scope_note_pinned_at_promise_sites():
     c_acc = text.split("## 八、验收", 1)[1].split("\n## ", 1)[0]
     c_fail0 = lines_with(c_acc, "`verify` FAIL 0")
     assert c_fail0, "C 型「八、验收」丢了 `verify` FAIL 0 验收行"
-    assert any(
-        "只覆盖 `research/sources.toml` 清单内的条目" in ln for ln in c_fail0
-    ), (
+    assert any("只覆盖 `research/sources.toml` 清单内的条目" in ln for ln in c_fail0), (
         "C 型验收的 `verify` FAIL 0 行缺覆盖面括注（只覆盖 sources.toml 清单内条目，"
         "需登录信源须另列人工复核）——FAIL 0 被当成全量担保（I-138 缺陷形态复发）"
     )
@@ -237,4 +238,23 @@ def test_login_source_comments_line_pins_inline_review_endpoint():
     assert "pulls/<n>/comments" in line and "行内" in line, (
         "01 需登录信源「怎么取」行缺 PR 行内 review 评论端点指针 pulls/<n>/comments"
         "（I-140 失败形态：只写 issues/<n>/comments 时行内评论静默漏取且端点不报错）"
+    )
+
+
+def test_source_diagrams_come_before_visual_anchors():
+    """I-148：先找信源里的原理图、看懂后重做成动图，02 写做法、06 指回 02。
+
+    01 只写了图片素材不许下载或嵌入。02 与 06 没有一处叫人去看信源的图时，Agent
+    不会去看，画面全靠自己想。版权边界（不下载）须和做法写在同一处。
+    """
+    s02 = read_ref("02-planning.md")
+    assert lines_with(s02, "原理图", "视觉锚点"), (
+        "02 视觉语言没写「定视觉锚点前先看信源里的原理图」（I-148）"
+    )
+    assert lines_with(s02, "版权边界", "不下载", "01-source-extraction.md"), (
+        "02 看原理图的做法没写版权边界，或没指回 01 的图片纪律（I-148）"
+    )
+    s06 = read_ref("06-storyboard.md")
+    assert lines_with(s06, "原理图", "02-planning.md"), (
+        "06 切镜规则没指回 02 记下的原理图（I-148）"
     )
