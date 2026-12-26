@@ -4,12 +4,13 @@
 （防集成模式 env 残留锚走别的树）；纯函数（caption_sidecars 命名派生）
 in-process 直测。交付根一律落 tmp_path。覆盖面：三件套同版带出 / en 后缀
 随 --lang / 缺失提示不阻塞 / 字幕目的地占名拒绝覆写（dry-run 即拦）/
-同字节跳过分支补档 / 已在档不重写 / dry-run 零写入 / 字幕写入失败的涟漪面。
+同字节跳过分支补档（稿子或配音更新过的不补）/ 已在档不重写 / dry-run 零写入 / 字幕写入失败的涟漪面。
 """
 
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -243,6 +244,32 @@ def test_identical_rerun_backfills_late_captions(tmp_path: Path):
     assert (root / SID / f"{TITLE} v1.srt").read_bytes() == b"srt-late"
     assert (root / SID / f"{TITLE} v1.vtt").read_bytes() == b"vtt-late"
     assert not (root / SID / f"{TITLE} v2.mp4").exists()
+
+
+@pytest.mark.parametrize("moved", ["narration.md", "manifest.json"])
+@pytest.mark.parametrize("extra", [(), ("--dry-run",)], ids=["deliver", "dry-run"])
+def test_backfill_refused_when_script_or_dubbing_moved_on(tmp_path, moved, extra):
+    """成片之后又改过稿、配过音：这时导出的字幕是新一版念的，不补给旧成片，说明原因（I-053）。"""
+    ws = build_ws(tmp_path, captions=False)
+    ep, root = ws / "episodes" / SLUG, tmp_path / "deliver"
+    film = ep / "out/final.mp4"
+    inputs = [ep / "script/narration.md", ep / "video/public/audio/manifest.json"]
+    for p in inputs:
+        p.parent.mkdir(parents=True)
+        p.write_text("[]", encoding="utf-8")
+        os.utime(p, (1000, 1000))
+    os.utime(film, (2000, 2000))
+    assert run_deliver(ws, "--root", str(root)).returncode == 0
+    late = next(p for p in inputs if p.name == moved)
+    os.utime(late, (3000, 3000))
+    (ep / "out/captions.srt").write_bytes(b"srt-B")
+    r = run_deliver(ws, "--root", str(root), *extra)
+    assert r.returncode == 0 and moved in out_text(r), out_text(r)
+    assert [p.name for p in (root / SID).iterdir()] == [f"{TITLE} v1.mp4"]
+    # 稿子和配音都没再动、只是字幕导得晚：照样补
+    os.utime(late, (1000, 1000))
+    assert run_deliver(ws, "--root", str(root)).returncode == 0
+    assert (root / SID / f"{TITLE} v1.srt").read_bytes() == b"srt-B"
 
 
 def test_identical_rerun_with_captions_in_archive_no_rewrite(tmp_path: Path):

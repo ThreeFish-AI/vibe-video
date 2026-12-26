@@ -39,7 +39,8 @@ tests/test_config.py::test_machine_property_never_in_toml）——~/Documents/vi
   - 字幕随版带出：out/captions[.en].srt/.vtt 存在才拷、目的地已存在不覆写；
     同字节跳过分支下归档字幕视为在档不动（已在档的补缺档形态除外）——
     字幕更新随成片下一版本进档，版本快照语义与成片一致；dry-run 全程
-    零写入，跳过分支的补档也只打计划行。
+    零写入，跳过分支的补档也只打计划行。补档只补成片念的那一版：成片之后
+    又改过稿、配过音的不补，打印原因。
 
 用法：
   uv run --no-project $T/scripts/deliver.py --project $P [--lang zh|en]
@@ -130,6 +131,12 @@ def caption_sidecars(
         else:
             missing.append(fmt)
     return delivered, missing
+
+
+def newer_than(film: Path, *inputs: Path) -> list[str]:
+    """→ 成片之后又动过的文件名（按修改时间）。"""
+    at = film.stat().st_mtime
+    return [p.name for p in inputs if p.is_file() and p.stat().st_mtime > at]
 
 
 def missing_captions_hint(missing: list[str], sfx: str, lang: str) -> None:
@@ -345,12 +352,22 @@ def main() -> int:
     versions = list_versions(dest_dir, title, sfx)
     try:
         if versions and sha1_of(dest_dir / versions[-1][1]) == sha1_of(src_mp4):
-            print(f">> 与最新版本字节一致，跳过（{versions[-1][1]}）——内容变化才会升号")
+            latest = dest_dir / versions[-1][1]
+            print(f">> 与最新版本字节一致，跳过（{latest.name}）——内容变化才会升号")
             # 跳过不豁免字幕补档：首投时字幕尚未产出、后补 captions 的集在此补齐
             # （dry-run 只打补档计划行，零写入——「不写入」契约不因跳过分支豁免）。
-            s_plan, s_missing = caption_sidecars(
-                project, args.lang, dest_dir / versions[-1][1]
+            s_plan, s_missing = caption_sidecars(project, args.lang, latest)
+            moved = newer_than(
+                src_mp4,
+                langs.narration_md(project, args.lang),
+                langs.manifest(project, args.lang),
             )
+            if moved and (s_missing or not all(d.exists() for _, d in s_plan)):
+                print(
+                    f"   字幕不补：成片之后 {'、'.join(moved)} 又动过，现在的字幕"
+                    "不一定是这一版念的。重出终版再归档，字幕会一起带上"
+                )
+                return 0
             if args.dry_run:
                 for _, dcap in s_plan:
                     if not dcap.exists():
