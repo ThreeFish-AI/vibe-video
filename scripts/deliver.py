@@ -92,6 +92,21 @@ def scan_versions(names: list[str], title: str, sfx: str = "") -> list[tuple[int
     return sorted((int(m.group(1)), n) for n in names if (m := pat.fullmatch(n)))
 
 
+def list_versions(dest_dir: Path, title: str, sfx: str = "") -> list[tuple[int, str]]:
+    """→ 版本目录里现有的 [(版本号, 文件名)] 升序，目录不存在即空表（main 与 pipeline.py status 共用）。
+
+    只收普通文件：同名目录不抬号也不进 sha1（占名冲突由 main 的 dest.exists() 复查兜底）。
+    列举与 main 的 sha1 读同环境条件（无读权限/并发删除）：同样大声退出，不裸栈。
+    """
+    names: list[str] = []
+    if dest_dir.is_dir():
+        try:
+            names = sorted(p.name for p in dest_dir.iterdir() if p.is_file())
+        except OSError as e:
+            sys.exit(f"版本目录列举失败: {e}")
+    return scan_versions(names, title, sfx)
+
+
 #: captions.py 的外挂字幕格式集（与 captions.py --fmt 词表一致，随成片版本带出）。
 CAPTION_FMTS = ("srt", "vtt")
 
@@ -264,11 +279,6 @@ def locate_episode(project: Path) -> tuple[dict, dict]:
     s, ep = hits[0]
     if "title" not in ep:
         sys.exit(f"series.json：系列 {s.get('id')!r} 的集 {ep.get('path')!r} 缺 title")
-    if ep.get("slug") != project.name:
-        print(
-            f"  ⚠️  series.json 条目 slug={ep.get('slug')!r} 与工程目录名"
-            f" {project.name!r} 不一致（按 path 锚继续交付；建议对齐登记）"
-        )
     return s, ep
 
 
@@ -313,6 +323,11 @@ def main() -> int:
     project = Path(args.project).resolve()
     root, via = resolve_root(args.root)
     series, ep = locate_episode(project)
+    if ep.get("slug") != project.name:
+        print(
+            f"  ⚠️  series.json 条目 slug={ep.get('slug')!r} 与工程目录名"
+            f" {project.name!r} 不一致（按 path 锚继续交付；建议对齐登记）"
+        )
 
     sfx = langs.suffix(args.lang)
     src_mp4 = project / "out" / f"final{sfx}.mp4"
@@ -327,15 +342,7 @@ def main() -> int:
     dest_dir = root / sid
     warn_if_inside_workspace(root)
 
-    # 只收普通文件：同名目录不抬号也不进 sha1（占名冲突由 dest.exists() 复查兜底）。
-    # 列举与下方 sha1 读同环境条件（无读权限/并发删除）——同样大声退出，不裸栈。
-    names: list[str] = []
-    if dest_dir.is_dir():
-        try:
-            names = sorted(p.name for p in dest_dir.iterdir() if p.is_file())
-        except OSError as e:
-            sys.exit(f"版本目录列举失败: {e}")
-    versions = scan_versions(names, title, sfx)
+    versions = list_versions(dest_dir, title, sfx)
     try:
         if versions and sha1_of(dest_dir / versions[-1][1]) == sha1_of(src_mp4):
             print(f">> 与最新版本字节一致，跳过（{versions[-1][1]}）——内容变化才会升号")
@@ -398,9 +405,7 @@ def main() -> int:
         dest_dir.mkdir(parents=True, exist_ok=True)
         atomic_copy(src_mp4, dest)
     except OSError as e:
-        sys.exit(
-            f"交付写入失败（.part 已清理）: {e}\n  源 {src_mp4} → 目的 {dest}"
-        )
+        sys.exit(f"交付写入失败（.part 已清理）: {e}\n  源 {src_mp4} → 目的 {dest}")
     for csrc, cdest in cap_plan:  # 成片在档后才带字幕：失败时已交付面明确
         try:
             atomic_copy(csrc, cdest)

@@ -8,7 +8,7 @@
 设计约束（刻意不做的事）：
   - 不做阶段状态机/状态文件——幂等与续跑已由内容摘要提供（{id}.sha 逐句
     sidecar；narration.json 是 narration.md[+cues.toml] 的纯函数派生），再存一份阶段状态
-    就是第二事实源，必然漂移。`status` 实时派生新鲜度，零存储。
+    就是第二事实源，必然漂移。`status` 实时派生新鲜度与归档现状，零存储。
   - 不假装能跑写作阶段（①②④⑤⑥中的人/代理部分）——只跑工具与其质量门。
 
 用法（$T/$P 的定义见 references/PIPELINE.md 路径变量约定——那里是唯一定义处，此处不复制
@@ -329,6 +329,75 @@ def narration_inputs(root: Path, lang: str) -> list[Path]:
     return [langs.narration_md(root, lang), *cues]
 
 
+def _narration_since(root: Path, lang: str, at: int) -> str:
+    """→ 从 at（epoch 秒）到现在旁白改了几句：at 之前最后一次提交里的那份，和工作区里的按句 id 比。
+    新增、删除、改字各算一句，只动发音标注不算；比不出来就写原因。"""
+    # 惰性：句行文法与去标注的口径唯一在这两处。不用 parse_md：缺 `## Pn` 标题的句子它不收
+    from build_narration import LINE_RE
+    from pron_marks import strip_marks
+
+    def git(*args: str) -> bytes | None:
+        """→ 标准输出；git 不存在、超时、非零退出都是 None。"""
+        try:
+            p = subprocess.run(
+                ["git", "-C", str(root), *args],
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return p.stdout if p.returncode == 0 else None
+
+    def sentences(raw: bytes) -> dict[str, str]:
+        rows = map(LINE_RE.match, raw.decode("utf-8", "replace").splitlines())
+        return {m["id"]: strip_marks(m["text"].strip()) for m in rows if m}
+
+    unknown = "查不出之后旁白改了几句："
+    md = langs.narration_md(root, lang)
+    rel = md.relative_to(root).as_posix()
+    try:
+        now = sentences(md.read_bytes())
+    except OSError:
+        return f"{unknown}现在没有 {md.name}，或读不了"
+    sha = git("rev-list", "-1", f"--min-age={at}", "HEAD", "--", rel)
+    if sha is None:
+        return f"{unknown}不在 Git 仓库里，或读不到提交历史"
+    old = git("show", f"{sha.decode().strip()}:./{rel}") if sha else None
+    if old is None:
+        return f"{unknown}Git 历史里找不到归档前的旁白"
+    then = sentences(old)
+    changed = sum(then.get(sid) != now.get(sid) for sid in then.keys() | now.keys())
+    return f"之后旁白改了 {changed} 句" if changed else "之后旁白没改"
+
+
+def _archive_state(root: Path, lang: str) -> str:
+    """归档现状：最新归档到第几版、那一版是哪天的、之后旁白改了几句。三个数都现算，不记账。
+
+    查系列、查标题、扫版本都用 deliver.py 的，它们一失败就 sys.exit；status 只读，
+    接住后照实写一句，退出码不变。"""
+    import deliver
+
+    try:
+        base, _ = deliver.resolve_root(None)
+        series, ep = deliver.locate_episode(root)
+        if not base.is_dir():
+            return f"查不到：归档目录 {base} 不存在，可能没挂载，也可能还没建"
+        dest_dir = base / deliver.checked_name("系列 id", series.get("id"))
+        title = deliver.checked_name("集标题", ep["title"])
+        versions = deliver.list_versions(dest_dir, title, langs.suffix(lang))
+        if not versions:
+            return "还没归档过（改过集标题的，旧版本在旧名下）"
+        number, name = versions[-1]
+        at = (dest_dir / name).stat().st_mtime
+    except SystemExit as e:
+        return "查不到：" + str(e).split("\n")[0].split("。")[0]
+    except (OSError, ValueError, RuntimeError) as e:
+        return f"查不到：读 series.json 或归档目录时出错（{e}）"
+    day = time.strftime("%Y-%m-%d", time.localtime(at))
+    return f"v{number}（{day}），{_narration_since(root, lang, int(at))}"
+
+
 def _status_lang(root: Path, lang: str, multi: bool) -> None:
     """单语言的新鲜度行（多语言时标题带语言名；zh 单语言语义同旧——⑦ 行
     由「audio/manifest」标签改为显示 manifest 实际相对路径，属显示更明确）。"""
@@ -368,10 +437,12 @@ def _status_lang(root: Path, lang: str, multi: bool) -> None:
     print(
         f"  ⑩ out/final{sfx}.mp4     {final.is_file() and fresh(final, draft) or '待产出'}"
     )
+    print(f"  归档  {_archive_state(root, lang)}")
 
 
 def cmd_status(root: Path, _cfg: dict, langs: list[str] | None = None) -> int:
-    """派生式阶段新鲜度表（无状态文件：全部由产物 mtime/摘要实时推断）。"""
+    """派生式阶段新鲜度表，每种语言末尾一行归档现状（无状态文件：由产物 mtime/摘要、
+    归档目录与 Git 历史实时推断）。"""
     lang_list = langs or declared_langs(_cfg)
     for lang in lang_list:
         _status_lang(root, lang, multi=len(lang_list) > 1)
@@ -1337,7 +1408,9 @@ def main() -> None:
         "显式指定）；qa 恒单语言（未给时按视频文件名 .<lang>.mp4 推断）",
     )
     sub.add_parser(
-        "status", parents=[lang_flag], help="阶段新鲜度（实时派生，按声明语言分行）"
+        "status",
+        parents=[lang_flag],
+        help="阶段新鲜度与归档现状（实时派生，按声明语言分行）",
     )
     p_doctor = sub.add_parser("doctor", help="环境自检")
     p_doctor.add_argument(

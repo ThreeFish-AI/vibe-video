@@ -40,7 +40,7 @@ V=$W/voices                   # 音色样本目录（整目录 gitignored，生�
 | `VIBE_VIDEO_INDEX_TTS_ROOT` | IndexTTS 服务仓（`tts_resume` 冷重启与 `tts_bench` 的运行环境；服务脚本本身住 [vibe-tts](https://github.com/ThreeFish-AI/vibe-tts)，其 `VIBE_TTS_INDEX_TTS_ROOT` 同义、各读各的） | `~/tools/index-tts` |
 | `VIBE_TTS_HOME` | vibe-tts skill 根（TTS 机制原语的 SSOT；`tts.py` 定位顺序 `VIBE_TTS_HOME` → `~/.claude/skills/vibe-tts` → `~/.agents/skills/vibe-tts`，缺位即大声退出，不降级到内联副本） | 无（靠软链命中） |
 | `INDEXTTS_SERVER` | IndexTTS 服务地址，覆盖 `pipeline.toml` 的 `tts.server`（见下方字段表） | 无（回落 `tts.server` 缺省 `http://127.0.0.1:8766`） |
-| `VIBE_VIDEO_DELIVER_ROOT` | 交付归档根路径（`deliver` 子命令；`--root` 一次性优先于此） | 无（未配置时 deliver 大声退出并列两渠道） |
+| `VIBE_VIDEO_DELIVER_ROOT` | 交付归档根路径：`deliver` 往这里归档（`--root` 一次性优先于此），`status` 到这里查归档到第几版 | 无（未配置时 deliver 大声退出并列两渠道，`status` 的归档行写「查不到」） |
 | `VIBE_VIDEO_TEST_WORKSPACE` | 测试集成模式：指向真实内容工作区做真树回归 | 无（单测用 fixture） |
 | `VIBE_VIDEO_FFMPEG` | 完整 ffmpeg 路径（须含 psnr/afade/alimiter，ffprobe 取同目录），只给 `render.engine = "hyperframes"` 的集用：HF 渲染、该集抽帧 QA 与 archify 录制（`--project` 指向该集时）都读它；Remotion 集不读，照旧用 remotion 内置 ffmpeg | 无（HF 集未设即大声退出） |
 
@@ -118,7 +118,9 @@ uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build
 | ⑨     | `render` + `qa`  | src + audio → draft.mp4 + 抽帧体检                  | 渲染否 / 抽帧是         |
 | ⑩     | `render --final` + `deliver` | 同上 → final.mp4 + 归档副本（前置：⑨ 过门）  | 否                      |
 
-`status` 为派生式新鲜度表（无状态文件——幂等已由内容摘要提供，再存阶段状态即第二事实源）；`doctor` 自检配置/时序 SSOT/样本指纹/IndexTTS 服务与自动化浏览器孤儿（`--clean-browsers` 回收）。`all` 一键链（build→check→tts→captions→render）是**草声链专用**：indextts 集在入口即拒（I-040，规则见 [07-tts-voice.md](./07-tts-voice.md)）。
+`status` 为派生式新鲜度表（无状态文件——幂等已由内容摘要提供，再存阶段状态即第二事实源），每种语言末尾一行报归档现状；`doctor` 自检配置/时序 SSOT/样本指纹/IndexTTS 服务与自动化浏览器孤儿（`--clean-browsers` 回收）。`all` 一键链（build→check→tts→captions→render）是**草声链专用**：indextts 集在入口即拒（I-040，规则见 [07-tts-voice.md](./07-tts-voice.md)）。
+
+归档行形如 `归档  v10（2026-03-07），之后旁白改了 2 句`，三个数都是现算的：版本号扫归档目录；日期取那个文件的修改时间，也就是成片渲好的时间；句数拿这个时间之前最后一次提交里的旁白（`narration.md`，英文版是 `narration.en.md`）和工作区里的按句 id 比，新增、删除、改字各算一句，只动发音标注不算。查不到时这一行会写明原因，退出码仍是 0，别当成没归档过。渲完才提交旁白的，或分支被 squash 合并过的，句数会多算。
 
 | 脚本 | 用途 | 工程内等价调用 |
 | ---- | ---- | -------------- |
