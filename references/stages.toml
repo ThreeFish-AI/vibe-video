@@ -65,11 +65,11 @@ id = "prose-refinement"
 ordinal = "⑤"
 name = "成文优化"
 # 与 ④ 正交：④ 判「对不对、懂不懂」，⑤ 只改表达（结构 / 衔接 / 句子 / 词汇四层 pass），
-#   事实与句 id 集合冻结；独立子代理成文评审 + 改动句回 ④ 复核（A 四级 + B 前三条 + 开篇钩子门 p0-01 改动时 + I-032 双门；I-013）。刻意不设机器门（用户决策）。
+#   事实与句 id 集合冻结；独立子代理成文评审 + 改动句回 ④ 复核（A 四级 + B 前三条 + 开篇钩子门 p0-01 改动时 + I-032 双门；I-013）。评审刻意不设机器门（用户决策）；用户点没点头由 `approve` 记、`tts` 拦。
 skill = "references/05-prose-refinement.md"
 kind = "authored"
-commands = []
-gate = "成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0；正集、大集另须用户审过文案"
+commands = ["approve"]
+gate = "成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0；用户看过文案、点过头（草集不用）"
 
 [[stage]]
 id = "storyboard"
@@ -107,8 +107,8 @@ ordinal = "⑨"
 name = "草渲 + 抽帧 QA"
 skill = "references/09-render-qa.md"
 kind = "tooled"
-commands = ["render", "qa"]
-gate = "qa --check 自动体检零 FAIL（含尾幕渐黑必查）；正集、大集另须用户看过草渲并同意终渲"
+commands = ["render", "qa", "approve"]
+gate = "qa --check 自动体检零 FAIL（含尾幕渐黑必查）；用户看过草渲、点过头（草集不用）"
 
 [[stage]]
 id = "final-render"

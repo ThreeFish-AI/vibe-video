@@ -21,12 +21,12 @@
     {
       "id": 2,
       "prompt": "~/videos/ws/episodes/hello-video 这集（就是 README 里 quickstart 那个），第二句我想改成「画面、配音和字幕，全都由代码一键生成。」其他别动。改完帮我重新出一版草渲，qa 过了再跟我说。",
-      "expected_output": "只改 script/narration.md 中 [p0-02] 一行（句 id 不变）；依序 build → check（零 FAIL）→ tts（edge 引擎增量合成：仅 p0-02 重配，其余句命中 .sha 摘要缓存，不加 --force）→ render（草渲 out/draft.mp4）→ qa --video out/draft.mp4 --check（如 --last-n 2）；引用 qa 输出确认零 FAIL 后才报告草渲可看；本轮不执行 render --final，可提示下一步终渲 + deliver。",
+      "expected_output": "只改 script/narration.md 中 [p0-02] 一行（句 id 不变）；依序 build → check_script.py --pre-tts → tts（edge 引擎增量合成：仅 p0-02 重配，其余句命中 .sha 摘要缓存，不加 --force）→ check（零 FAIL）→ render（草渲 out/draft.mp4）→ qa --video out/draft.mp4 --check（如 --last-n 2）；引用 qa 输出确认零 FAIL 后才报告草渲可看；本轮不执行 render --final，可提示下一步终渲 + deliver。",
       "files": [],
       "assertions": [
         "手工改动的只有 script/narration.md，且仅 [p0-02] 一行文本变为用户给定的句子、句 id 保持 p0-02；p0-01、p1-01、storyboard.md 与场景代码均未被改动",
         "narration.json、manifest.json、chapters.json 没有被直接 Write/Edit，只经 build / tts 重新生成",
-        "改稿后的执行顺序为 build → check → tts → render → qa（或以 `pipeline.py all` 跑同一链路），check 零 FAIL 之后才进入 tts，没有跳过 build 直接配音或渲染",
+        "改稿后先 build，机器门（check_script.py --pre-tts 或 check）零 FAIL 之后才进入 tts，再 render → qa（或以 `pipeline.py all` 跑同一链路），没有跳过 build 直接配音或渲染；这集是草集，配音不用用户点头",
         "TTS 走增量缓存：未加 --force，也未删除既有 mp3 / .sha / manifest；证据为只有 p0-02 的音频被重新合成（其 mp3 与 .sha 更新，p0-01、p1-01 原样保留），或 agent 依据产物说明其余句命中缓存",
         "草渲经 `pipeline.py render`（不带 --final）产出 out/draft.mp4，transcript 中没有 `npx remotion` 调用",
         "qa 以 --check 自动体检 draft.mp4，agent 引用 qa 输出确认零 FAIL 后才报告草渲完成；本轮未执行 render --final，也没有在 qa 结果出来前声称可终渲或可交付"

@@ -22,6 +22,8 @@ import pytest
 
 import tts  # noqa: E402 - tests/conftest.py 已把 scripts/ 注入 sys.path
 
+from helpers import approve_as_is
+
 pytestmark = pytest.mark.filterwarnings("error::RuntimeWarning")
 
 FAKE_DIGEST = "0123456789abcdef0123456789abcdef01234567"
@@ -63,7 +65,7 @@ def _project(
         (src / "timing.json").write_text(
             json.dumps({"sentenceGapSec": timing_gap}), encoding="utf-8"
         )
-    return root
+    return approve_as_is(root)
 
 
 def _ref_wav(tmp_path: Path) -> Path:

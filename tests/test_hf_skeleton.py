@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers import make_sketch
 from helpers import vibe_video_stripped_env as _clean_env
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
@@ -505,7 +506,7 @@ def test_render_hf_compiles_lints_then_renders(tmp_path, monkeypatch, full_ffmpe
     import hf_compile
     import pipeline
 
-    root = hf_episode(tmp_path)
+    root = make_sketch(hf_episode(tmp_path))
     (root / "video/node_modules").mkdir()
     calls: list[tuple[list[str], dict | None]] = []
     monkeypatch.setattr(

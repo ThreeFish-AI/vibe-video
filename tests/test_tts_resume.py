@@ -80,6 +80,7 @@ def _mock_loop(monkeypatch, healthy_seq, rc_seq, restart_ok=True):
     monkeypatch.setattr(tts_resume, "cold_restart", fake_restart)
     monkeypatch.setattr(tts_resume, "run_tts", fake_tts)
     monkeypatch.setattr(tts_resume, "require_client_deps", lambda: None)
+    monkeypatch.setattr(tts_resume, "require_script_approval", lambda _fwd: None)
     return calls
 
 

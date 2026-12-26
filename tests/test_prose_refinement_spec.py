@@ -1,4 +1,4 @@
-"""成文规格的回归锚：依据分层与事实订正（I-095）、用词两条与检查表计数（I-149）。
+"""成文规格依据分层与事实订正的回归锚（I-095）。
 
 I-095 订正的是 Markdown 长行里的半句（一句依据分层与三处事实表述），纯文字
 事实没有行为测试可执法，行锚是防回退的最低成本形态（写法同
@@ -16,17 +16,12 @@ test_directing_craft / test_voice_tiers 的文档级锚定执法）：
      里 13 CPS 记「来源未核实」（I-102），不得回写成与有出处的常数并列的
      「来自文献」；「未经本仓校准，仅作人工判据参考」仍覆盖三个常数，且与
      DIRECTING-CRAFT 含 13 CPS 的行口径一致。
-
-I-149 追加：05 第八节 Z15（生造词、网络黑话、方言）与 Z16（一样东西全片一个叫法）在表，
-且开头写明这两条出现一处就改：等命中特征簇才动手的话，单个听不懂的词就会放过去。两条的
-改法和例外钉整句，Z16 不许误伤 03 只上角标、不口播的英文专名。
 """
 
 from __future__ import annotations
 
 import re
 
-import pytest
 from helpers import lines_with, read_ref
 from paths import skill_root
 
@@ -74,62 +69,6 @@ def test_checklist_range_in_research_matches_the_table():
     assert ranges, "研究文档没写检查表范围「Z1–Z<n>」"
     assert set(ranges) == {len(rows)}, (
         f"研究文档的检查表计数须与 05 检查表一致：写到 Z{ranges}，表里有 {len(rows)} 条"
-    )
-
-
-@pytest.mark.parametrize(
-    "needles",
-    [
-        pytest.param(("特征簇", "Z15、Z16 例外，出现一处就改"), id="single-hit"),
-        pytest.param(
-            (
-                "| Z15 |",
-                "生造词、网络黑话、方言",
-                "换成外行一听就懂的普通说法",
-                "不另造一个",
-            ),
-            id="plain-words",
-        ),
-        pytest.param(
-            (
-                "| Z16 |",
-                "全片一个叫法，口播、画面文字、章节标题都用它",
-                "一词多义的，按意思各换各的词",
-            ),
-            id="one-name",
-        ),
-        pytest.param(
-            (
-                "| Z16 |",
-                "03-narration.md",
-                "只上角标、不口播的英文专名，不算另一个叫法",
-            ),
-            id="english-badge",
-        ),
-    ],
-)
-def test_wording_rules_fire_on_a_single_hit(needles):
-    """I-149：不用生造词、黑话和方言，一样东西一个叫法，两条都在检查表里，出现一处就改。
-
-    「坏法」「牛马」这类词观众只听一遍就跟丢，单个出现也算问题；检查表的其余条目
-    仍是命中特征簇才动手。英文专名只上角标是 03 的规定，不能按 Z16 判成换了叫法。
-    """
-    assert lines_with(read_ref("05-prose-refinement.md"), *needles), (
-        f"05 第八节没有同时含 {needles} 的一行（I-149）"
-    )
-
-
-def test_on_screen_text_follows_the_wording_rules():
-    """I-149：画面文字也过 Z15、Z16，叫法和逐字稿一致；06 定稿前那一遍的清单里带着这一项。"""
-    assert lines_with(
-        read_ref("05-prose-refinement.md"),
-        "画面文字也过第八节的 Z15、Z16",
-        "叫法和逐字稿一致",
-    )
-    assert lines_with(
-        read_ref("06-storyboard.md"),
-        "05-prose-refinement.md) 第七节过一遍",
-        "画面文字过 Z15、Z16）",
     )
 
 

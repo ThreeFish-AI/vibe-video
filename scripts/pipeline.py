@@ -14,7 +14,7 @@
 用法（$T/$P 的定义见 references/PIPELINE.md 路径变量约定——那里是唯一定义处，此处不复制
 位置字面量，否则搬迁时又多两处要改）：
   uv run --no-project $T/scripts/pipeline.py --project $P <cmd>
-子命令：status / doctor / build / check / tts / captions / deliver / render / qa / all / clean-samples / stages
+子命令：status / doctor / build / check / approve / tts / captions / deliver / render / qa / all / clean-samples / stages
 （本行与 references/PIPELINE.md、各集 README 的三份抄件由 tests/test_stages.py 对齐 argparse
 真实注册表——`stages` 上线时三处全漏，抄件无执法必漂。）
 系列扇出（--series <id>，与 --project 互斥）：
@@ -25,7 +25,7 @@ flag 原样转发给每集（见 sub_argv——不转发就是静默缩小检查
   pipeline.py --project $P <cmd> --lang zh|en|zh,en|all
 缺省语义按命令代价分类——build/check/captions/status 跑全部声明语言；
 tts/render/deliver/all 只跑主语言（声明多语言而未指定时报错提示 --lang，昂贵命令
-显式化）；qa 恒单语言（未给时按视频文件名 .<lang>.mp4 后缀推断）。多语言顺序执行、
+显式化）；approve 一次只记一种语言，未给即主语言；qa 恒单语言（未给时按视频文件名 .<lang>.mp4 后缀推断）。多语言顺序执行、
 完成行按语言分打（某语言失败不打该语言的完成行，总行点名失败语言）。
 """
 
@@ -47,6 +47,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))  # noqa: E402 - 复用 timeline 的 load_constants
 
+import approvals  # noqa: E402 - 用户点头的记录，和配音、终渲前的两道门
 import config  # noqa: E402 - 必须在 sys.path 注入之后导入
 import engines  # noqa: E402 - 渲染引擎分派（render/qa/doctor 的 HF 分支）
 import langs  # noqa: E402 - 语言注册表与选择解析的唯一事实源
@@ -193,6 +194,11 @@ def per_lang(cmd: str, lang_list: list[str], step) -> int:
     return 0
 
 
+def tts_engine(cfg: dict, lang: str) -> str:
+    """→ 该语言用哪个引擎配音。"""
+    return tts_view(cfg, lang).get("engine", config.default("tts.engine"))
+
+
 def tts_view(cfg: dict, lang: str) -> dict:
     """→ 该语言生效的 tts 节（config.for_lang 覆写视图的投影）。zh 恒等是
     for_lang 的契约保证，此处显式短路——主语言路径不依赖 config 的扩展面。"""
@@ -233,7 +239,8 @@ def load_checked(root: Path) -> tuple[dict, dict[str, str], list[str], list[str]
 def run(
     cmd: list[str], cwd: Path | None = None, env: dict[str, str] | None = None
 ) -> int:
-    print(f"\n$ {' '.join(cmd)}" + (f"   (cwd={cwd})" if cwd else ""))
+    # 先把自己打印的刷出去：子进程直接写终端，不刷的话输出会倒序，拦住的原因排到前面去
+    print(f"\n$ {' '.join(cmd)}" + (f"   (cwd={cwd})" if cwd else ""), flush=True)
     return subprocess.run(cmd, cwd=cwd, env=env, check=False).returncode
 
 
@@ -241,7 +248,7 @@ def run_capture(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
     """同 run()，但捕获子进程 stdout 供调用方读机读面（check_script --json 的失败项）。
 
     stdout / stderr 原样回显：人读输出形态与 run() 一致，不吞 traceback。"""
-    print(f"\n$ {' '.join(cmd)}" + (f"   (cwd={cwd})" if cwd else ""))
+    print(f"\n$ {' '.join(cmd)}" + (f"   (cwd={cwd})" if cwd else ""), flush=True)
     p = subprocess.run(
         cmd,
         cwd=cwd,
@@ -252,6 +259,7 @@ def run_capture(cmd: list[str], cwd: Path | None = None) -> tuple[int, str]:
         errors="replace",
     )
     sys.stdout.write(p.stdout)
+    sys.stdout.flush()
     sys.stderr.write(p.stderr)
     return p.returncode, p.stdout
 
@@ -351,8 +359,8 @@ SRT_CUE_RE = re.compile(r"^\d+\n[\d:,]+ --> [\d:,]+\n(.+)$", re.MULTILINE)
 def _narration_since(root: Path, lang: str, srt: Path) -> str:
     """→ 归档那一版之后旁白改了几句：拿它带出的字幕 srt 和现在的旁白按顺序比。
 
-    字幕一句一条，就是那一版念的字。读音标注和句尾标点不算，口径和导出字幕时一样。
-    比不出来就写原因，不给数字，也不拿别的版本凑。"""
+    字幕一句一条，由 deliver.py 随成片带出；事后补的，它只在成片之后没再改稿、配音时才补。
+    读音标注和句尾标点不算，口径和导出字幕时一样。比不出来就写原因，不给数字，也不拿别的版本凑。"""
     # 惰性：句行文法、去标注、剥句尾的口径唯一在这三处。不用 parse_md：缺 `## Pn` 标题的句子它不收
     from build_narration import LINE_RE
     from captions import strip_tail
@@ -425,7 +433,7 @@ def _archive_state(root: Path, lang: str) -> str:
     return f"v{number}（{_day(at)}），{_narration_since(root, lang, srt)}"
 
 
-def _status_lang(root: Path, lang: str, multi: bool) -> None:
+def _status_lang(root: Path, lang: str, multi: bool, engine: str) -> None:
     """单语言的新鲜度行（多语言时标题带语言名；zh 单语言语义同旧——⑦ 行
     由「audio/manifest」标签改为显示 manifest 实际相对路径，属显示更明确）。"""
     from timeline import load_constants
@@ -449,6 +457,8 @@ def _status_lang(root: Path, lang: str, multi: bool) -> None:
     print(
         f"  ③ narration{sfx}.json    {fresh(narr_json, *narration_inputs(root, lang))}"
     )
+    script_ok, draft_ok = approvals.status(root, lang, engine)
+    print("  ⑤ 文案点头  " + "\n".join(script_ok))
     print(f"  ⑦ {manifest.relative_to(root)}    {fresh(manifest, narr_json)}")
     if manifest.is_file():
         items = json.loads(manifest.read_text(encoding="utf-8"))
@@ -461,6 +471,7 @@ def _status_lang(root: Path, lang: str, multi: bool) -> None:
     if lang != langs.PRIMARY:
         print(f"     译稿基线锁       {_lock_freshness(root, lang)}")
     print(f"  ⑨ out/draft{sfx}.mp4     {fresh(draft, manifest, board)}")
+    print("  ⑨ 草渲点头  " + "\n".join(draft_ok))
     print(
         f"  ⑩ out/final{sfx}.mp4     {final.is_file() and fresh(final, draft) or '待产出'}"
     )
@@ -469,11 +480,36 @@ def _status_lang(root: Path, lang: str, multi: bool) -> None:
 
 def cmd_status(root: Path, _cfg: dict, langs: list[str] | None = None) -> int:
     """派生式阶段新鲜度表，每种语言末尾一行归档现状（无状态文件：由产物 mtime/摘要和
-    归档目录实时推断）。"""
+    归档目录实时推断）。用户点没点头推断不出来，读 approvals.py 的记录。"""
     lang_list = langs or declared_langs(_cfg)
     for lang in lang_list:
-        _status_lang(root, lang, multi=len(lang_list) > 1)
+        engine = tts_engine(_cfg, lang)
+        _status_lang(root, lang, multi=len(lang_list) > 1, engine=engine)
     return 0
+
+
+def cmd_approve(
+    root: Path, what: str, said: str | None, minor: str | None, langs: list[str]
+) -> int:
+    """记用户点头。一次一种语言：中文点了头不算英文也点了。"""
+    if len(langs) > 1:
+        print(f"❌ approve 一次只记一种语言，本次选中 {langs}")
+        return 2
+
+    def step(lang: str) -> int:
+        try:
+            if what == "draft":
+                approvals.approve_draft(root, lang, said)
+            elif minor is None:
+                approvals.approve_script(root, lang, said)
+            else:
+                approvals.approve_minor(root, lang, minor)
+        except approvals.Refused as e:
+            print(f"❌ 没有记：{e}")
+            return 1
+        return 0
+
+    return per_lang("approve", langs, step)
 
 
 _BROWSER_MAIN_EXES = frozenset(
@@ -887,8 +923,7 @@ def cmd_tts(
                         "——见上方输出。"
                     )
                 return rc
-        tts = tts_view(cfg, lang)
-        engine = tts.get("engine", config.default("tts.engine"))
+        tts, engine = tts_view(cfg, lang), tts_engine(cfg, lang)
         cmd = [
             "uv",
             "run",
@@ -1114,9 +1149,10 @@ def render_hyperframes(root: Path, final: bool, lang: str) -> int:
     out = langs.render_out(root, "final" if final else "draft", lang)
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [hf, "render", ".", "--output", str(out)]
-    if not final:
-        cmd += ["--quality", "draft"]
-    return run(cmd, cwd=video, env=env)
+    if final:
+        return run(cmd, cwd=video, env=env)
+    cmd += ["--quality", "draft"]
+    return approvals.render_draft(root, lang, lambda: run(cmd, cwd=video, env=env))
 
 
 def cmd_render(
@@ -1127,7 +1163,14 @@ def cmd_render(
         remotion=lambda lang: render_remotion(root, cfg, final, lang),
         hyperframes=lambda lang: render_hyperframes(root, final, lang),
     )
-    return per_lang("render", langs or declared_langs(cfg), per)
+
+    def step(lang: str) -> int:
+        # 终渲的门先于依赖安装与骨架预检：没点头就什么都不用做
+        if final and approvals.require_draft(root, lang, tts_engine(cfg, lang)):
+            return 1
+        return per(lang)
+
+    return per_lang("render", langs or declared_langs(cfg), step)
 
 
 def render_remotion(root: Path, cfg: dict, final: bool, lang: str) -> int:
@@ -1163,7 +1206,9 @@ def render_remotion(root: Path, cfg: dict, final: bool, lang: str) -> int:
     if lang != LANG_PRIMARY:
         # 仅非主语言注入语言 props——zh 命令 token 序列与单语言时代逐字一致
         cmd += ["--props", f'{{"lang":"{lang}"}}']
-    return run(cmd, cwd=video)
+    if final:
+        return run(cmd, cwd=video)
+    return approvals.render_draft(root, lang, lambda: run(cmd, cwd=video))
 
 
 def cmd_qa(
@@ -1242,8 +1287,7 @@ def cmd_all(root: Path, cfg: dict, langs: list[str] | None = None) -> int:
     # indextts 集在 tts 步会被缺 --final-voice 硬拦，先在这里报清楚，免得 build+check
     # 白跑后才在 tts 步拿到一段没有 all 上下文的报错。
     for lang in lang_list:
-        engine = tts_view(cfg, lang).get("engine", config.default("tts.engine"))
-        if engine == "indextts":
+        if tts_engine(cfg, lang) == "indextts":
             print(
                 f"❌ all 一键链不串联克隆长跑（语言 {lang} 的 tts.engine=indextts，"
                 "I-040：克隆只由本人显式触发）。其余子命令（build/check/render/qa）"
@@ -1508,8 +1552,28 @@ def main() -> None:
         help="跳过 pre-TTS 前置门（本步全部合成前文本门，清单以 check_script.py --pre-tts 为准）。"
         "直调 $P/scripts/tts.py"
         " 薄包装不走本入口、天然无此门——那不是绕过的设计，是 tts.py 的导入边界"
-        "（不可 import check_script，见 paths.py 文件头）使然；要门就走本入口",
+        "（不可 import check_script，见 paths.py 文件头）使然；要门就走本入口。"
+        "文案点头那道门在 tts.py 里，本 flag 和直调都跳不过",
     )
+    p = sub.add_parser(
+        "approve", help="⑤⑨ 记用户点头：文案点了头才能配音，草渲点了头才能终渲"
+    )
+    p.add_argument("what", choices=("script", "draft"), help="文案 / 草渲")
+    how = p.add_mutually_exclusive_group(required=True)
+    how.add_argument(
+        "--said",
+        type=approvals.words,
+        metavar="用户原话",
+        help="用户看到这一版以后说的原话，不替用户写。派活时说的「改完出终版」不算",
+    )
+    how.add_argument(
+        "--minor",
+        type=approvals.words,
+        metavar="改了什么",
+        help="只给 script：机器门逼出来的小改（超时减字、避开读错的字），不用再等用户。"
+        "用户得先点过头；加句、删句、改数字的不收；出草渲时一起给用户看",
+    )
+    p.add_argument("--lang", metavar="zh|en", help="一次一种语言，缺省主语言")
     p = sub.add_parser("render", parents=[lang_flag], help="⑨⑩ 渲染")
     p.add_argument(
         "--final",
@@ -1591,6 +1655,8 @@ def main() -> None:
             print(f"  ❌ 配置：{f}")
     else:
         cfg, origin = load_config(root)
+    if args.cmd == "approve" and args.what == "draft" and args.minor:
+        ap.error("--minor 只给 approve script")
     # 语言选择：取值解析统一走 langs.parse_selection；None 的缺省策略按命令分类
     # （resolve_langs）。qa 恒单语言、且可从视频文件名推断，另走 resolve_qa_lang。
     lang_arg = getattr(args, "lang", None)
@@ -1611,6 +1677,9 @@ def main() -> None:
         "build": lambda: cmd_build(root, cfg, lang_list, args.accept),
         "check": lambda: cmd_check(
             root, cfg, args.check_scenes, args.check_motion, lang_list
+        ),
+        "approve": lambda: cmd_approve(
+            root, args.what, args.said, args.minor, lang_list
         ),
         "tts": lambda: cmd_tts(
             root,

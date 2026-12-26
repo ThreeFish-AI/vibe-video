@@ -332,19 +332,19 @@ def run_tts(forwarded: list[str]) -> int:
     return proc.returncode
 
 
-def engine_value(forwarded: list[str]) -> str | None:
-    """从转发参数里读 --engine（支持 `--engine X` 与 `--engine=X` 两种形态）。"""
+def flag_value(forwarded: list[str], flag: str) -> str | None:
+    """从转发参数里读一个旗标的值（支持 `--engine X` 与 `--engine=X` 两种形态）。"""
     for i, tok in enumerate(forwarded):
-        if tok == "--engine" and i + 1 < len(forwarded):
+        if tok == flag and i + 1 < len(forwarded):
             return forwarded[i + 1]
-        if tok.startswith("--engine="):
+        if tok.startswith(f"{flag}="):
             return tok.split("=", 1)[1]
     return None
 
 
 def require_indextts(forwarded: list[str]) -> None:
     """长跑自愈只对 indextts 有意义：edge 无服务端，直接跑 tts.py。"""
-    eng = engine_value(forwarded)
+    eng = flag_value(forwarded, "--engine")
     if eng != "indextts":
         sys.exit(
             "tts_resume 只服务 indextts 长跑（edge 无服务端可自愈，直接跑 tts.py）；"
@@ -365,6 +365,17 @@ def require_final_voice(forwarded: list[str]) -> None:
             "若本人确已要求，请在 `--` 之后的 tts.py 参数里显式加 --final-voice"
             "（排期用 --plan 无需授权）；纪律见 references/07-tts-voice.md"
         )
+
+
+def require_script_approval(forwarded: list[str]) -> None:
+    """文案没点头，不等 tts.py 去拦：那时服务已经冷重启过，还会当成失败反复重跑。"""
+    if "--plan" in forwarded:
+        return
+    tts.require_script_approval(
+        Path(flag_value(forwarded, "--project") or ".").resolve(),
+        flag_value(forwarded, "--narration-lang") or "zh",
+        "indextts",
+    )
 
 
 def require_client_deps() -> None:
@@ -498,6 +509,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     require_indextts(forwarded)
     require_final_voice(forwarded)
+    require_script_approval(forwarded)
     require_client_deps()
     if args.use_qwen_emo and args.server_cmd:
         sys.exit(

@@ -308,10 +308,10 @@ cd video
 pnpm install                              # 首次（裸 install；根 lockfile 必须零变更；
                                           #  装前先 npm view remotion version 对照，PIPELINE.md §九）
 ./node_modules/.bin/tsc --noEmit         # 类型零错误
-./node_modules/.bin/remotion render Main ../out/draft.mp4 --scale=0.5 --jpeg-quality=60  # 草渲
-cd .. && uv run --no-project scripts/qa_frames.py out/draft.mp4 --scene P2   # 抽帧 QA（--scene 或句 id）
-# 过了 ⑨ 门才往下走：正集、大集要用户看过草渲并同意终渲（见 09-render-qa.md）
-cd video && ./node_modules/.bin/remotion render Main ../out/final.mp4          # 终渲 1080p30
+cd .. && uv run --no-project $T/scripts/pipeline.py --project $P render   # 草渲
+uv run --no-project scripts/qa_frames.py out/draft.mp4 --scene P2   # 抽帧 QA（--scene 或句 id）
+# 过 ⑨ 门
+uv run --no-project $T/scripts/pipeline.py --project $P render --final   # 终渲 1080p30
 ```
 
 QA 验收：逐幕抽帧目检色契约遵守、beat 窗口不越界、角标不入字幕区、无文字溢出/遮挡；高风险镜（矩阵图/全景图/金句卡）单独指定句 id 抽帧。

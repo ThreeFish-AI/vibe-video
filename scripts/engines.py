@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
@@ -241,20 +242,23 @@ def full_ffprobe() -> Path:
     return p
 
 
-def _declaration_line(planning: Path) -> str | None:
-    """→ planning.md 头部的渲染引擎声明行；没有返回 None。
+def header_lines(planning: Path) -> Iterator[str]:
+    """planning.md 头部逐行：首个 `##` 级标题或表格行之前。
 
-    头部指首个 `##` 级标题或表格行之前。H1 标题与引用块可以在上面：真实语料多以
-    `# 策划案…` 与引用块打头、成本档位写在其后，遇到 H1 就停会漏掉整段头部。引用块里
-    的同格式行去掉 `>` 后照认，写在那里也不会被静默跳过。"""
+    H1 标题与引用块可以在上面：真实语料多以 `# 策划案…` 与引用块打头、成本档位写在其后，
+    遇到 H1 就停会漏掉整段头部。引用块里的行去掉 `>` 后照给，写在那里也不会被静默跳过。"""
     for raw in planning.read_text(encoding="utf-8").splitlines():
         text = raw.strip()
         if text.startswith(("##", "|")):
-            return None
-        text = text.lstrip(">").strip()
-        if re.match(r"渲染引擎[:：]", text):
-            return text
-    return None
+            return
+        yield text.lstrip(">").strip()
+
+
+def _declaration_line(planning: Path) -> str | None:
+    """→ planning.md 头部的渲染引擎声明行；没有返回 None。"""
+    return next(
+        (t for t in header_lines(planning) if re.match(r"渲染引擎[:：]", t)), None
+    )
 
 
 def check_declaration(project: Path) -> list[str]:

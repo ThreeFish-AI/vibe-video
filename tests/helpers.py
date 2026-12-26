@@ -35,6 +35,28 @@ def timing_constants() -> dict:
     return json.loads((FIXTURES / "timing.json").read_text(encoding="utf-8"))
 
 
+def make_sketch(root: Path) -> Path:
+    """→ root。把这一集写成草集：主语言、edge 配音和终渲不用用户点头，用例只测自己那一段。"""
+    p = root / "script" / "planning.md"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("成本档位: 草集\n\n## 定位表\n", encoding="utf-8")
+    return root
+
+
+def approve_as_is(root: Path, lang: str = "zh") -> Path:
+    """→ root。记下「用户同意现在这版文案和来源」，克隆声、英文的用例用它过两道门。"""
+    import approvals  # noqa: E402 - conftest 已把 scripts/ 注入 sys.path
+
+    said = {"date": "2026-01-01", "said": "可以"}
+    rec = {
+        "script": said | {"sentences": approvals.to_be_dubbed(root, lang), "minor": {}},
+        "draft": said | {"files": approvals.sources(root, lang)},
+    }
+    p = approvals.record_path(root, lang)
+    p.write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    return root
+
+
 def _paths():
     import paths  # noqa: E402 - conftest 已把 scripts/ 注入 sys.path
 

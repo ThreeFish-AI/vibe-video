@@ -1,6 +1,6 @@
 # Stage ⑩ 终渲与交付（skill 规格 · 10）
 
-> 前置：自动体检零 FAIL；Agent 照 [09「人工目检清单」](./09-render-qa.md) 看过抽帧，没有遗留问题；正集、大集另须用户本人看过草渲并同意终渲（草集不用），给用户看什么见 [09「给用户看草渲」](./09-render-qa.md)；文稿与音频已冻结（末次 TTS 产物即可——默认 edge；克隆重配仅在本人显式触发后存在，不是终渲前置）。
+> 前置：Agent 照 [09「人工目检清单」](./09-render-qa.md) 看过抽帧，没有遗留问题；过了 ⑨ 门（[02「停下来给用户看」](./02-planning.md)）；文稿与音频已冻结（末次 TTS 产物即可——默认 edge；克隆重配仅在本人显式触发后存在，不是终渲前置）。
 
 **目录**：终渲 · 交付件清单 · 交付归档 · 平台合规 · 换机 / 换 worktree 重建 runbook
 
@@ -9,10 +9,8 @@
 **终渲只消费既有音轨**（`video/public/audio/` 的 manifest + mp3），**不触发任何 TTS**：未显式重配时音轨＝edge 草声，直接以 edge 成片交付即合法路径（「edge 终声集」，见 [07](./07-tts-voice.md)「两档生命周期」）。
 
 ```bash
-cd $P/video
-# 先过 ⑨ 门：正集、大集要用户看过草渲并同意终渲（见本页开头的前置）
-# 终渲（codec/crf/pixel-format/audio 已固化在 remotion.config.ts）
-./node_modules/.bin/remotion render Main ../out/final.mp4
+# codec/crf/pixel-format/audio 已固化在 remotion.config.ts
+uv run --no-project $T/scripts/pipeline.py --project $P render --final
 ```
 
 **关于并发**：并发度是机器属性、不进共享配置（见 §渲染硬化）。但 `remotion benchmark`

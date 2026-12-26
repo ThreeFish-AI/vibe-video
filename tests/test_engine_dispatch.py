@@ -20,6 +20,8 @@ import pytest
 import config  # noqa: E402 - conftest 已注入 scripts/
 import engines  # noqa: E402
 
+from helpers import make_sketch
+
 SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 #: 引擎名字面量的合法住处：取值域与默认值（config）、事实表与分派入口（engines）。
 OWNERS = {"config.py", "engines.py"}
@@ -335,7 +337,7 @@ def test_remotion_scene_files_and_subtitle_gate(tmp_path, capsys):
 def test_remotion_render_argv_and_cwd_unchanged(monkeypatch, tmp_path):
     import pipeline
 
-    root = _episode(tmp_path / "ep")
+    root = make_sketch(_episode(tmp_path / "ep"))
     (root / "video" / "node_modules").mkdir(parents=True)
     calls: list[tuple[list[str], Path | None]] = []
     monkeypatch.setattr(
