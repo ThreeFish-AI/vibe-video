@@ -585,9 +585,9 @@ def test_following_the_advice_recovers(
     for key, content in harm.items():  # 每个文件一行，坏了还是缺了
         head = f"ERROR {'缺了' if content is None else '坏了'}：{files[key]}"
         assert sum(line.startswith(head) for line in lines) == 1, err
-    lost = any(k[:4] == "raw:" and content is None for k, content in harm.items())
-    assert ("先确认不是找错了地方" in lines[0]) == lost, err  # 缺的先确认，再说删
-    assert len(lines) - lost == (1 if len(harm) == 1 else len(harm) + 1), err
+    raw_hit = any(key.startswith("raw:") for key in harm)  # 先确认、先找备份，再说删
+    assert ("先确认不是找错了地方" in lines[0]) == raw_hit, err
+    assert len(lines) == len(harm) + (2 if raw_hit else len(harm) > 1), err
 
     ep.follow(err)
     if style == "story" and redo:
@@ -623,6 +623,51 @@ def test_mp3_without_marker_is_kept_only_when_still_raw(
     ep.follow(err)
     raw = [100] * 4 if keep else [120, 120, 100, 100]
     assert ep.frames() == (raw, [n * 4 // 5 for n in raw])
+
+
+def test_good_raws_copied_back_need_no_redub(tmp_path, monkeypatch, capsys):
+    """搬库时盘满，整片 raw 成了空文件，旧盘上那份还好好的：先叫人拷回来，照做一句都不重录
+    （原先空文件算坏了，直接叫人删）。
+    """
+    ep = Episode(tmp_path, monkeypatch, capsys)
+    shutil.copytree(ep.shelf, tmp_path / "old-disk")
+    ep.harm(dict.fromkeys(EVERY_RAW, b""))
+    first, *rest = ep.refused().splitlines()
+    assert "先拷回来再重跑本脚本" in first and "删掉" not in first, first
+    assert sum("（空文件）" in line for line in rest) == 4, rest
+
+    shutil.copytree(tmp_path / "old-disk", ep.shelf, dirs_exist_ok=True)
+    assert ep.tempo() == ep.tempo("--check") == ""
+    assert (ep.frames(), ep.asked) == (([100] * 4, [80] * 4), 0)
+
+
+def test_junk_marker_counts_as_mismatch(tmp_path, monkeypatch, capsys):
+    """`.tempo` 是乱码：当成对不上的标记，重算时盖掉；raw 也坏了时照样判得出集里那份加过速。"""
+    ep = Episode(tmp_path, monkeypatch, capsys)
+    ep.file("tempo:p4-02").write_bytes(b"\xff\xfe")
+    err = ep.tempo("--check")
+    assert err.startswith("FAIL p4-02: 标记 ") and err.count("\n") == 1, err
+    assert ep.tempo() == ep.tempo("--check") == ""
+
+    ep.file("tempo:p4-02").write_bytes(b"\xff\xfe")
+    ep.harm({"raw:p4-02": BROKEN_MP3})
+    ep.follow(ep.refused())
+    assert ep.frames() == ([100, 120, 100, 100], [80, 96, 80, 80])
+
+
+def test_edge_episode_is_sent_to_rate(tmp_path, monkeypatch, capsys):
+    """edge 配的不进素材库，叫人「跑一遍 tts 就会补上」会一直绕：直说语速在合成时调，不用本脚本。"""
+    ep = Episode(tmp_path, monkeypatch, capsys)
+
+    async def synth_text(_text, _voice, _rate, mp3, **_kw):
+        mp3.write_bytes(GOOD_MP3)
+
+    monkeypatch.setattr(tts, "synth_text", synth_text)
+    ep.argv = ["tts.py", "--project", str(ep.project), "--engine", "edge"]
+    ep.tts("--allow-voice-switch")
+    err = ep.refused()
+    assert len(err.splitlines()) == 1 and "edge" in err and "--rate" in err, err
+    assert "跑一遍 tts" not in err and "删" not in err
 
 
 #: 整集都摸不到的几种由来，和报错里该有的那句
@@ -675,19 +720,24 @@ def test_whole_episode_missing_never_advises_deleting(
         if os.access(shut, os.R_OK | os.X_OK):
             pytest.skip("root 不受目录权限约束")
     try:
+        if why in ("renamed", "env-unset", "unreadable", "no-enter"):
+            # 集里的 mp3 和 .sha 都在，--plan 不查库：没修好它也说没事，不能拿它对账
+            assert "待合成合计 0 句" in ep.tts("--plan")
         err = [ep.tempo(), ep.tempo("--check")]
     finally:
         if mode is not None:
             shut.chmod(0o755)
     lines = err[0].splitlines()
     assert err[0] == err[1] and len(lines) == (4 if why == "junk-sha" else 3), err
-    assert "删" not in err[0] and "先跑 tts --plan 对账" in lines[-1]
+    assert "删" not in err[0]
     for word in ("VIBE_VIDEO_TTS_STORE", ep.project.name, WHOLE_MISSING[why]):
         assert word in err[0], err[0]
     doc, title = re.search(r"照 (references/\S+\.md) 的「(.+?)」", err[0]).groups()
     assert title in (SCRIPTS.parent / doc).read_text(encoding="utf-8")
     sped = why not in ("never-stored", "new-worktree")
-    assert ("别直接跑 tts" in err[0]) == sped
+    assert ("核对完直接重跑本脚本" in lines[-1]) == sped
+    assert ("别拿 tts --plan 当准" in lines[-1]) == sped
+    assert ("先跑 tts --plan 对账" in err[0]) == (not sped)
     assert ("跑一遍 tts 就会补上" in err[0]) == (not sped)
 
     if (ep.store / "old-name").is_dir():  # 07 那一段：库内目录改键
@@ -699,9 +749,10 @@ def test_whole_episode_missing_never_advises_deleting(
         assert named == sorted(p.name for p in shas)
         for name in named:
             (ep.audio / name).rename(tmp_path / name)
-    plan = ep.tts("--plan")  # 对上账：要合成的都能从库里直收
-    todo = re.search(r"待合成合计 (\d+) 句(?:（其中 (\d+) 句由版本库直收)?", plan)
-    assert todo[1] == (todo[2] or "0"), plan
+    if not sped:  # 对上账：要合成的都能从库里直收
+        plan = ep.tts("--plan")
+        todo = re.search(r"待合成合计 (\d+) 句(?:（其中 (\d+) 句由版本库直收)?", plan)
+        assert todo[1] == (todo[2] or "0"), plan
     if why == "never-stored":  # 报错里说的：没存进去过，跑一遍 tts 就会补上
         ep.tts()
     if err := ep.tempo():  # 地方对了，剩下没有 .sha 的照新报错修

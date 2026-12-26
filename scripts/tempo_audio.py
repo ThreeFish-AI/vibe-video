@@ -57,6 +57,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import engines  # noqa: E402 - HF 集的 ffmpeg 取完整构建
 from tts import (  # noqa: E402 - 必须在 sys.path 注入之后导入
     DEFAULT_STORE,
+    ENGINE_MARKER,
     mp3_duration,
     store_entry,
     store_has,
@@ -266,6 +267,11 @@ def survey(
 ) -> list[Take]:
     """每一句的 raw 和集里的 mp3 全读一遍，只读；有坏的、缺的就一次列全，抛 TempoError。"""
     audio_dir, shelf = project / "video" / "public" / "audio", store / project.name
+    engine = audio_dir / ENGINE_MARKER
+    if engine.is_file() and engine.read_text("utf-8", "replace").startswith("edge|"):
+        raise TempoError(
+            "这一集是 edge 配的，不用本脚本：edge 不进素材库，语速在合成时用 tts 的 --rate 调"
+        )
     takes = []
     for it in load_manifest(audio_dir):
         sha, mp3, mark = (
@@ -285,11 +291,14 @@ def survey(
             t.raw, t.raw_sec, t.raw_bad = _raw_take(
                 store, project.name, it["id"], t.digest, duration_fn
             )
-            t.fresh = (
-                mp3.is_file()
-                and mark.is_file()
-                and mark.read_text(encoding="utf-8") == want
-            )
+            try:
+                t.fresh = (
+                    mp3.is_file()
+                    and mark.is_file()
+                    and mark.read_text(encoding="utf-8") == want
+                )
+            except UnicodeDecodeError:  # 标记是乱码，算对不上，重算时会盖掉
+                pass
         t.now_sec, t.now_bad = measure(mp3, duration_fn)
         takes.append(t)
     if msg := refusal(takes, shelf):
@@ -344,11 +353,12 @@ def refusal(takes: list[Take], shelf: Path) -> str:
             + "重跑 tts，再重跑本脚本。没点名的 mp3 别删；"
             "story 档一重录就是整块，重录过的要整块重听"
         )
-        if any(t.no_raw and t.raw_bad.state == GONE for t in takes):
+        if any(t.no_raw or any(t.old) for t in takes):
             lines.insert(
                 0,
-                "有缺的，先确认不是找错了地方再动手："
-                f"VIBE_VIDEO_TTS_STORE {_store_env()}；集目录改过名要先迁库里的键",
+                "动手前先确认不是找错了地方："
+                f"VIBE_VIDEO_TTS_STORE {_store_env()}，集目录改过名要先迁库里的键。"
+                "原库或备份里有好的，先拷回来再重跑本脚本；确实要重录的再照下面删",
             )
     return ("。" if len(lines) == 2 else "\n").join(lines)
 
@@ -357,7 +367,9 @@ def sped_up(t: Take) -> bool:
     """集里这份加过速没有。标记跟摘要对不上就看先后：`tts` 先写 mp3 再写 .sha，加速只换 mp3。"""
     if not t.mp3.is_file():
         return False
-    mark = t.mark.read_text(encoding="utf-8") if t.mark.is_file() else ""
+    mark = ""
+    if t.mark.is_file():
+        mark = t.mark.read_text(encoding="utf-8", errors="replace")
     rate, _, digest = mark.partition(":")
     if digest == t.digest[:12]:
         return rate != "1"
@@ -404,11 +416,13 @@ def _lost_shelf(takes: list[Take], shelf: Path) -> str:
             if torn
             else ""
         )
-        + "核对完先跑 tts --plan 对账，再重跑本脚本。"
         + (
-            "对上之前别直接跑 tts：它会整句重录，或者把集里已加速的 mp3 当成 raw 存进库"
+            "核对完直接重跑本脚本，不再报这一条才算对上。"
+            "对上之前别跑 tts：它会整句重录，或者把集里已加速的 mp3 当成 raw 存进库。"
+            "也别拿 tts --plan 当准：集里的 mp3 和 .sha 都在时它不查库，没修好也回 0 句"
             if any(t.mark.is_file() if t.sha_bad else sped_up(t) for t in takes)
-            else "两处都没错、只是没配过或没存进去过，跑一遍 tts 就会补上"
+            else "核对完先跑 tts --plan 对账，再重跑本脚本。"
+            "两处都没错、只是没配过或没存进去过，跑一遍 tts 就会补上"
         )
     )
 
@@ -473,7 +487,9 @@ def check_tempo(
     problems: list[str] = []
     for t in survey(project, rate, store, duration_fn):
         sid, want, actual = t.item["id"], t.want, t.now_sec
-        got = t.mark.read_text(encoding="utf-8") if t.mark.is_file() else None
+        got = None
+        if t.mark.is_file():
+            got = t.mark.read_text(encoding="utf-8", errors="replace")
         if got != want:
             problems.append(
                 f"{sid}: 标记 {got!r} ≠ {want!r}（未加速或速率已变，重跑本脚本）"
