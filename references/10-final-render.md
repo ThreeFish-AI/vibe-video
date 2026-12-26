@@ -1,6 +1,6 @@
 # Stage ⑩ 终渲与交付（skill 规格 · 10）
 
-> 前置：Stage ⑨ 的自动体检零 FAIL 且人工目检通过；文稿与音频已冻结（末次 TTS 产物即可——默认 edge；克隆重配仅在本人显式触发后存在，不是终渲前置）。
+> 前置：自动体检零 FAIL；Agent 照 [09「人工目检清单」](./09-render-qa.md) 看过抽帧，没有遗留问题；正集、大集另须用户本人看过草渲并同意终渲（草集不用），给用户看什么见 [09「给用户看草渲」](./09-render-qa.md)；文稿与音频已冻结（末次 TTS 产物即可——默认 edge；克隆重配仅在本人显式触发后存在，不是终渲前置）。
 
 **目录**：终渲 · 交付件清单 · 交付归档 · 平台合规 · 换机 / 换 worktree 重建 runbook
 
@@ -10,6 +10,7 @@
 
 ```bash
 cd $P/video
+# 先过 ⑨ 门：正集、大集要用户看过草渲并同意终渲（见本页开头的前置）
 # 终渲（codec/crf/pixel-format/audio 已固化在 remotion.config.ts）
 ./node_modules/.bin/remotion render Main ../out/final.mp4
 ```
@@ -43,7 +44,7 @@ uv run --no-project $T/scripts/captions.py --project $P
 uv run --no-project $T/scripts/pipeline.py --project $P deliver
 ```
 
-**双语集（en 版）**：终渲 `pipeline.py --project $P render --final --lang en` → `out/final.en.mp4`；字幕 `captions --lang en` → `out/captions.en.{srt,vtt}`；归档 `deliver --lang en` → `<根>/<系列id>/<集标题> vN.en.mp4`（**版本号按语言独立**，与 zh 版互不抬号；标题暂仍取 series.json 的 zh 标题——英文标题字段属后续演进），字幕按 `captions.en.{srt,vtt}` 同名带出为 `<集标题> vN.en.{srt,vtt}`。完成行按语言分打（`>> render 完成（en，…s）`），某语言失败不打该语言完成行。Agent 自动化抽帧自检一律走 Headless `qa_frames.py` / `remotion still`（严禁自动拉起可见浏览器窗口）；仅当用户显式要求人工交互预览英文版时才运行 `remotion studio --props='{"lang":"en"}'`。
+**双语集（en 版）**：英文草渲过 ⑨ 门 → 终渲 `pipeline.py --project $P render --final --lang en` → `out/final.en.mp4`；字幕 `captions --lang en` → `out/captions.en.{srt,vtt}`；归档 `deliver --lang en` → `<根>/<系列id>/<集标题> vN.en.mp4`（**版本号按语言独立**，与 zh 版互不抬号；标题暂仍取 series.json 的 zh 标题——英文标题字段属后续演进），字幕按 `captions.en.{srt,vtt}` 同名带出为 `<集标题> vN.en.{srt,vtt}`。完成行按语言分打（`>> render 完成（en，…s）`），某语言失败不打该语言完成行。Agent 自动化抽帧自检一律走 Headless `qa_frames.py` / `remotion still`（严禁自动拉起可见浏览器窗口）；仅当用户显式要求人工交互预览英文版时才运行 `remotion studio --props='{"lang":"en"}'`。
 
 - [ ] `out/final.mp4`（1080p30，h264/aac192K；`remotion ffmpeg -i` 核流摘要）
 - [ ] `out/captions.srt` + `out/captions.vtt`
@@ -101,4 +102,4 @@ git 只带走入库字节——`out/` 渲染产物、archify 的 mp4/末帧 PNG�
    `$T/scripts/archify_manifest.py --project $P`。
 5. **build / check**：`pipeline.py build` 重建 narration.json 派生物 → `pipeline.py check`
    （含画面文字复述口播门与 archify 覆盖门）→ `video/` 内 `tsc --noEmit`。
-6. **render**：草渲 + 抽帧 QA（[references/09](./09-render-qa.md)）→ 终渲（本文件上文）。
+6. **render**：草渲 + 抽帧 QA（[references/09](./09-render-qa.md)）→ 过 ⑨ 门 → 终渲（本文件上文）。

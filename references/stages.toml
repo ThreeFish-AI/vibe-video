@@ -69,7 +69,7 @@ name = "成文优化"
 skill = "references/05-prose-refinement.md"
 kind = "authored"
 commands = []
-gate = "成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0"
+gate = "成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0；正集、大集另须用户审过文案"
 
 [[stage]]
 id = "storyboard"
@@ -108,7 +108,7 @@ name = "草渲 + 抽帧 QA"
 skill = "references/09-render-qa.md"
 kind = "tooled"
 commands = ["render", "qa"]
-gate = "qa --check 自动体检零 FAIL（含尾幕渐黑必查）"
+gate = "qa --check 自动体检零 FAIL（含尾幕渐黑必查）；正集、大集另须用户看过草渲并同意终渲"
 
 [[stage]]
 id = "final-render"

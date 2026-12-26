@@ -310,6 +310,7 @@ pnpm install                              # 首次（裸 install；根 lockfile 
 ./node_modules/.bin/tsc --noEmit         # 类型零错误
 ./node_modules/.bin/remotion render Main ../out/draft.mp4 --scale=0.5 --jpeg-quality=60  # 草渲
 cd .. && uv run --no-project scripts/qa_frames.py out/draft.mp4 --scene P2   # 抽帧 QA（--scene 或句 id）
+# 过了 ⑨ 门才往下走：正集、大集要用户看过草渲并同意终渲（见 09-render-qa.md）
 cd video && ./node_modules/.bin/remotion render Main ../out/final.mp4          # 终渲 1080p30
 ```
 

@@ -21,12 +21,13 @@ allowed-tools: Read Write Edit Glob Grep Bash
 | 任务 | 走法 | 先读 |
 |---|---|---|
 | 全新制作一集 | 下节「工作流」逐步过门；进阶段前读速查表规格 | 阶段规格 |
-| GL 精读产物成片 | /guided-learn 产物 → ① C 型冻结快照，后同主流水线 | [01](references/01-source-extraction.md) |
-| 改稿迭代（已有集改口播） | 只改 `narration.md` → `build` → `check` → `tts` → `render` + `qa`；只改画面跳过 `tts`；交付接工作流第 7 步 | 速查表 ③④⑨ |
+| GL 精读产物成片 | /guided-learn 产物 → ① C 型冻结快照，不重新精读，后同主流水线 | [01](references/01-source-extraction.md) |
+| 改稿迭代（已有集改口播） | 只改 `narration.md` → `build` → `check` → 过 ⑤ 门 → `tts` → `render` + `qa` → 过 ⑨ 门 → 接工作流第 7 步；只改画面跳过 ⑤ 门和 `tts` | 速查表 ③④⑤⑨ |
 | 润色成稿（像 AI 写的） | 按 ⑤ 规格四层 pass 原地改稿，事实与句 id 冻结；独立子代理成文评审 → 改动句回 ④ 复核 → `build` → `check`（无分镜时改跑 `check_script.py --pre-tts`） | 速查表 ⑤ |
-| 出英文版 / 双语 | `pipeline.toml` 声明 `narration.langs = ["zh","en"]` + 句 id 对齐的译稿 `narration.en.md`；tts/render/captions/deliver 加 `--lang en`（build/check 缺省全覆盖） | [PIPELINE.md §五「双语渲染」](references/PIPELINE.md) |
-| 评审后重配音（本人声音） | 零改稿换声：toml 升 indextts＋填 ref 指纹 → tts --allow-voice-switch --final-voice → render → qa → check → captions → render --final；en 追配独立触发 | [07](references/07-tts-voice.md) |
+| 出英文版 / 双语 | `pipeline.toml` 声明 `narration.langs = ["zh","en"]` + 句 id 对齐的译稿 `narration.en.md`；tts/render/captions/deliver 加 `--lang en`（build/check 缺省全覆盖）；英文稿过 ⑤ 门才配音，英文草渲过 ⑨ 门才终渲 | [PIPELINE.md §五「双语渲染」](references/PIPELINE.md) |
+| 评审后重配音（本人声音） | 零改稿换声：toml 升 indextts＋填 ref 指纹 → tts --allow-voice-switch --final-voice → render → qa → check → captions → 过 ⑨ 门 → render --final；en 追配独立触发 | [07](references/07-tts-voice.md) |
 | 交付归档 | 终渲后显式 `deliver`；根路径 `--root`/env `VIBE_VIDEO_DELIVER_ROOT`（一次性/持久，不进 toml） | 速查表 ⑩ |
+| 换会话接手 | 先跑 `status`，再按 [02](references/02-planning.md) 查记号：用户审过文案没有、同意终渲没有 | 速查表 |
 | 环境 / 状态排障 | `pipeline.py doctor`（配置/时序/指纹/TTS/浏览器）/ `status` | [PIPELINE.md §三](references/PIPELINE.md) |
 | 本 Skill 自身缺陷或改进 | 走 RSI 回路，不顺手改 `$T` | [RSI.md](RSI.md) |
 
@@ -42,7 +43,7 @@ uv run --no-project $T/scripts/scaffold.py --init-workspace <目录>   # 即 $W
 #    样本指纹可选（首次重配前），写进 $V/refs.toml（刻意不代做）
 uv run --no-project $T/scripts/scaffold.py <slug> --title "本集标题"
 
-# 3) ①–⑥ 内容层：research/ 取证 → planning.md → narration.md → storyboard.md；
+# 3) ①–⑥ 内容层：research/ 取证 → planning.md → narration.md → 过 ⑤ 门 → storyboard.md；
 #    循环「改稿 → build → check」至零 FAIL
 uv run --no-project $T/scripts/pipeline.py --project $P build
 uv run --no-project $T/scripts/pipeline.py --project $P check
@@ -51,10 +52,10 @@ uv run --no-project $T/scripts/pipeline.py --project $P check
 uv run --no-project $T/scripts/pipeline.py --project $P tts    # 秒级幂等
 
 # 5) ⑧ 场景：$P/video/src/scenes/ 与 Main.tsx 注册表全新撰写；循环至类型零错误
-#    装依赖先 npm view remotion version 对照最新（规则见 §九）
+#    装依赖先查最新版（PIPELINE §九）
 cd $P/video && pnpm install && ./node_modules/.bin/tsc --noEmit
 
-# 6) ⑨ 循环「修场景 → render → qa」至零 FAIL，才放行终渲
+# 6) ⑨ 循环「修 → render → qa」至零 FAIL，过门才终渲
 uv run --no-project $T/scripts/pipeline.py --project $P render   # → $P/out/draft.mp4
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 6 --check
 
@@ -74,11 +75,11 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver   # → <根>/<�
 | ② 策划案 | 受众/结构/钩子候选矩阵/视觉契约（色彩语义） | [02](references/02-planning.md) | —（authored） | planning.md 六节齐 + 钩子候选矩阵 + 档位声明 |
 | ③ 逐字稿 | `narration.md` ★单一事实源 | [03](references/03-narration.md) | `build` | build_narration.py 通过（narration.json 是派生物） |
 | ④ 双重校验 | 真实性回溯 + 易懂性 | [04](references/04-verification.md) | `check` | RISKY=0 且 REWRITE=0 |
-| ⑤ 成文优化 | 四稿按结构→衔接→句子→词句四层 pass 改成人写模样；只改表达不改事实 | [05](references/05-prose-refinement.md) | —（authored；改后 `build` + `check`，无分镜时 `check_script.py --pre-tts`） | 成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0 |
+| ⑤ 成文优化 | 四稿按结构→衔接→句子→词句四层 pass 改成人写模样；只改表达不改事实 | [05](references/05-prose-refinement.md) | —（authored；改后 `build` + `check`，无分镜时 `check_script.py --pre-tts`） | 成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0；正集、大集另须用户审过文案 |
 | ⑥ 分镜表 | 前四列 + 可选 Visual Lock；Morph 见 06 | [06](references/06-storyboard.md) | `check --check-scenes` | beat 覆盖率无缺句（--check-scenes 分镜↔代码互比） |
 | ⑦ TTS 配音 | edge 草声直配（全程默认）；IndexTTS-2.5 克隆本人点名后升档（manifest 契约一致） | [07](references/07-tts-voice.md) | `tts` / `captions` | edge 草声直行；indextts 另过本人显式授权（--final-voice）+ refs 指纹门 + 试听定档 + ETA 排期 |
 | ⑧ 场景实现 | 代码动画；动效走 `src/motion/` | [08](references/08-remotion-implementation.md) | 工程内直调 `tsc --noEmit` 与 motion 测试 | tsc --noEmit 零错误 + 七条渲染红线 + 运动层铁律；HF 集 lint 零 error + seek 红线 |
-| ⑨ 草渲 + 抽帧 QA | 草渲与 Transition/Loop 抽帧 | [09](references/09-render-qa.md) | `render` + `qa` | qa --check 自动体检零 FAIL（含尾幕渐黑必查） |
+| ⑨ 草渲 + 抽帧 QA | 草渲与 Transition/Loop 抽帧 | [09](references/09-render-qa.md) | `render` + `qa` | qa --check 自动体检零 FAIL（含尾幕渐黑必查）；正集、大集另须用户看过草渲并同意终渲 |
 | ⑩ 终渲 + 交付 | 1080p30 成片 + srt/vtt 字幕 + 按系列/标题 vN 归档；终渲沿用既有音轨（未显式重配即 edge 成片） | [10](references/10-final-render.md) | `render --final` + `captions` + `deliver` | 实测时长落在 pipeline.toml 的预算窗内 |
 
 ## 关键不变量
@@ -94,9 +95,9 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver   # → <根>/<�
 - **复用边界**：Python 脚本集中共享（SSOT）；Remotion 原语复制不共享——复制源头 `assets/video-skeleton/`，`scaffold.py` 实例化、`verify_skeleton.py` 字节级执法漂移。
 - **依赖版本策略**：优先最新稳定版（钉版与地板只是快照下限），规则见 PIPELINE §九。
 - **渲染引擎**：Remotion 缺省、HyperFrames（HF）按系列 opt-in，**系列内固定**（判定见 [路由协议](references/ENGINE-ROUTING.md)）。
-- **双锚点**：skill 根随安装位置（脚本自 `__file__` 向上找 `SKILL.md`），工作区根由哨兵搜索定位——机制与内容物理分离，互不牵连。
+- **双锚点**：skill 根随安装位置（脚本自 `__file__` 向上找 `SKILL.md`），工作区根由哨兵搜索定位——机制与内容物理分离。
 - **RSI 纪律**：本 Skill 自身缺陷与改进走 [RSI.md](RSI.md) 回路（登记 ledger → 另起子代理 → G0–G4 门禁 → PR 回流）；制作中 `$T` 机制文件只读（例外仅 ledger 与建模手册候选区两处仅追加），禁顺手改。
-- **双语对齐**（双语集）：`narration.en.md` 与主稿句 id 1:1（build/check 执法）+ 基线锁防译稿静默失鲜；语言常数只在 `scripts/langs.py`；tts/render/deliver 缺省只跑主语言、显式 `--lang` 才多版本（见 [PIPELINE.md §五「双语渲染」](references/PIPELINE.md)）。
+- **双语对齐**（双语集）：`narration.en.md` 与主稿句 id 1:1（build/check 执法）+ 基线锁防译稿静默失鲜；语言常数只在 `scripts/langs.py`；tts/render/deliver 缺省只跑主语言、显式 `--lang` 才多版本。
 
 ## 运行时陷阱
 
@@ -118,12 +119,10 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver   # → <根>/<�
 | [VOICE-CLONING.md](references/VOICE-CLONING.md) | 部署 IndexTTS、备样、选风格档、配音排障 |
 | [SERIES-INTRO.md](references/SERIES-INTRO.md) | 做系列片头时 |
 | [INDEXTTS-2.5-ADVANCED.md](references/INDEXTTS-2.5-ADVANCED.md) | 机制循证、配音调优 |
-| [RSI.md](RSI.md) | 发现本 Skill 自身缺陷或改进项时 |
 | [README.md](README.md) | 安装/更新/依赖 |
 
 ## 相邻技能协作
 
-- **Stage ① 信源输入**：有 /guided-learn 产出即 C 型信源直接成片（01「C 型」），不重新精读。
 - **Stage ⑥/⑧ 图示资产**：架构/流程类图解调 `/archify` 出图，HTML 落 `$W`，`record_archify_all.py` 逐章录成动效素材；句级锚定覆盖门已串联进 `check`；candidate 真源在工作区所在 git 仓库 `docs/diagrams/<slug>/`，`$P/video/public/archify/*.json` 是录制 sidecar 非 candidate——改图须重出 HTML 重录（见 PIPELINE §五）。
 - **Stage ⑧ 精确 3D 资产**：信源涉机械结构/硬件、示意级几何不够时才装 text-to-cad **cad 单 skill** 出 GLB；安装与宪法见 [08「外部 CAD 资产」](references/08-remotion-implementation.md)。
 - **Stage ⑦ 配音**住 [vibe-tts](https://github.com/ThreeFish-AI/vibe-tts)（缺位大声退出）；单段文本转 mp3 直接 `/vibe-tts`。

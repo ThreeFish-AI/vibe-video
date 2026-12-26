@@ -28,7 +28,8 @@ uv run --no-project $T/scripts/source_ledger.py --project $P verify
 uv run --no-project $T/scripts/pipeline.py --project $P build
 uv run --no-project $T/scripts/pipeline.py --project $P check --check-scenes
 
-# ③ 配音（参数全部取自 pipeline.toml，勿在命令行另写 --style/--ref）
+# ③ 配音（改过稿的先过 ⑤ 门：正集、大集要用户审过文案，见 $T/references/05-prose-refinement.md）
+#    参数全部取自 pipeline.toml，勿在命令行另写 --style/--ref
 uv run --no-project $T/scripts/pipeline.py --project $P tts --plan   # 排期对账
 uv run --no-project $T/scripts/pipeline.py --project $P tts          # 长跑，建议 nohup
 
@@ -38,7 +39,7 @@ cd - && uv run --no-project $T/scripts/pipeline.py --project $P render
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --check
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 6 --check   # 尾幕渐黑必查（--video 按工程目录解析）
 
-# ⑤ 交付
+# ⑤ 交付（先过流水线的 ⑨ 门：正集、大集要用户看过草渲并同意终渲，见 $T/references/09-render-qa.md）
 uv run --no-project $T/scripts/pipeline.py --project $P captions
 uv run --no-project $T/scripts/pipeline.py --project $P render --final
 # 交付归档（可选；根 = --root 一次性 或 env VIBE_VIDEO_DELIVER_ROOT 持久，机器属性不进 toml）
