@@ -18,13 +18,15 @@ test_directing_craft / test_voice_tiers 的文档级锚定执法）：
      DIRECTING-CRAFT 含 13 CPS 的行口径一致。
 
 I-149 追加：05 第八节 Z15（生造词、网络黑话、方言）与 Z16（一样东西全片一个叫法）在表，
-且开头写明这两条出现一处就改——套用「命中特征簇才动手」，单个听不懂的词就会放过去。
+且开头写明这两条出现一处就改：等命中特征簇才动手的话，单个听不懂的词就会放过去。两条的
+改法和例外钉整句，Z16 不许误伤 03 只上角标、不口播的英文专名。
 """
 
 from __future__ import annotations
 
 import re
 
+import pytest
 from helpers import lines_with, read_ref
 from paths import skill_root
 
@@ -71,25 +73,49 @@ def test_checklist_range_in_research_matches_the_table():
     ranges = [int(n) for n in Z_RANGE_RE.findall(RESEARCH.read_text(encoding="utf-8"))]
     assert ranges, "研究文档没写检查表范围「Z1–Z<n>」"
     assert set(ranges) == {len(rows)}, (
-        f"研究文档写的检查表范围是 Z1–Z{ranges}，05 的表有 {len(rows)} 条"
+        f"研究文档的检查表计数须与 05 检查表一致：写到 Z{ranges}，表里有 {len(rows)} 条"
     )
 
 
-def test_wording_rules_fire_on_a_single_hit():
+@pytest.mark.parametrize(
+    "needles",
+    [
+        pytest.param(("特征簇", "Z15、Z16 例外，出现一处就改"), id="single-hit"),
+        pytest.param(
+            (
+                "| Z15 |",
+                "生造词、网络黑话、方言",
+                "换成外行一听就懂的普通说法",
+                "不另造一个",
+            ),
+            id="plain-words",
+        ),
+        pytest.param(
+            (
+                "| Z16 |",
+                "全片一个叫法，口播、画面文字、章节标题都用它",
+                "一词多义的，按意思各换各的词",
+            ),
+            id="one-name",
+        ),
+        pytest.param(
+            (
+                "| Z16 |",
+                "03-narration.md",
+                "只上角标、不口播的英文专名，不算另一个叫法",
+            ),
+            id="english-badge",
+        ),
+    ],
+)
+def test_wording_rules_fire_on_a_single_hit(needles):
     """I-149：不用生造词、黑话和方言，一样东西一个叫法，两条都在检查表里，出现一处就改。
 
     「坏法」「牛马」这类词观众只听一遍就跟丢，单个出现也算问题；检查表的其余条目
-    仍是命中特征簇才动手。
+    仍是命中特征簇才动手。英文专名只上角标是 03 的规定，不能按 Z16 判成换了叫法。
     """
-    spec = read_ref("05-prose-refinement.md")
-    assert lines_with(spec, "| Z15 |", "生造词", "黑话", "方言"), (
-        "05 检查表缺 Z15（生造词、网络黑话、方言）"
-    )
-    assert lines_with(spec, "| Z16 |", "一个叫法"), (
-        "05 检查表缺 Z16（一样东西全片一个叫法）"
-    )
-    assert lines_with(spec, "特征簇", "Z15", "Z16", "出现一处就改"), (
-        "05 第八节开头没写 Z15、Z16 不等成簇、出现一处就改"
+    assert lines_with(read_ref("05-prose-refinement.md"), *needles), (
+        f"05 第八节没有同时含 {needles} 的一行（I-149）"
     )
 
 
