@@ -40,6 +40,7 @@ test_scaffold_produces_gate_clean_episode），恰好也是漂移门正控需要
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import re
@@ -412,6 +413,36 @@ def test_remotion_family_rejects_cross_section_duplicate():
             "devDependencies": {"remotion": "4.0.529"},
         }
     ) == {"remotion": "4.0.529"}
+
+
+def test_lockfile_honours_override_floors():
+    """锁文件要跟上 pnpm-workspace.yaml 的安全补丁地板（I-150）：地板抬了却没重锁，新集照锁文件
+    装到的仍是有漏洞的旧版本。两处的 overrides 必须相同，被点名的包锁定的每个版本都落在区间内。
+    """
+    video = TEMPLATE / "video"
+    entry = re.compile(r"  '?([^\s':]+)'?: '>=([\d.]+) <([\d.]+)'")
+
+    def overrides(name: str) -> dict[str, tuple[str, str]]:
+        lines = (video / name).read_text(encoding="utf-8").splitlines()
+        block = itertools.takewhile(  # 空行和注释不算这一段的结尾
+            lambda ln: not ln or ln[0] in " #", lines[lines.index("overrides:") + 1 :]
+        )
+        rows = [ln for ln in block if ln.strip() and ln.lstrip()[0] != "#"]
+        found = [entry.fullmatch(ln) for ln in rows]
+        assert all(found), f"{name} 有认不出的 overrides 行：{rows}"
+        return {m[1]: (m[2], m[3]) for m in found}
+
+    def ver(text: str) -> tuple[int, ...]:
+        return tuple(int(x) for x in text.split("."))
+
+    floors = overrides("pnpm-workspace.yaml")
+    assert overrides("pnpm-lock.yaml") == floors, "地板改了没重锁"
+    lock = (video / "pnpm-lock.yaml").read_text(encoding="utf-8")
+    for pkg, (lo, hi) in floors.items():
+        locked = set(re.findall(rf"^  '?{re.escape(pkg)}@([\d.]+)", lock, re.MULTILINE))
+        assert locked, f"锁文件里没有 {pkg}，这条地板已经用不上"
+        bad = sorted(v for v in locked if not ver(lo) <= ver(v) < ver(hi))
+        assert not bad, f"{pkg} 锁在 {bad}，地板是 >={lo} <{hi}"
 
 
 def test_registered_drift_is_pinned_to_its_fingerprint(tmp_path):
