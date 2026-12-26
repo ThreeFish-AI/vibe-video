@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **提速脚本遇到坏 mp3，报一行 ERROR 点名文件**（I-151）：素材库或 `public/audio` 里坏了一句，[tempo_audio.py](scripts/tempo_audio.py) 原先抛 24 行 traceback，不说是哪个文件；提速时还会先改掉排在它前面的几句。现在报一行 `ERROR`，写明是哪个文件、怎么处置，退出码仍是 1，`--check` 和提速两条路都一样。提速先把要读的 raw take 和已加速的 mp3 都读一遍，坏一份就停，`public/audio` 里一个文件都不动。没有读权限这类系统错误另报「打不开」，不叫人删文件。素材库缺这一句时的提示也改了：原先让人直接重跑 `tts`，集里已加速的 mp3 会被它当成 raw 存回去，再提速就快了两遍，`--check` 也看不出来；现在先删掉已加速的再跑。截断的、开头完好后面乱码的 mp3 照样读得出时长，这里认不出来。背景见 [台账](docs/.agents/issue.md)。
 - **视频骨架的锁文件清掉 1 条严重、5 条高危漏洞，新建的集不再带上**（I-150）：骨架的 [pnpm-workspace.yaml](assets/video-skeleton/video/pnpm-workspace.yaml) 给 source-map-js、fast-uri、cross-spawn、ws、zod 各加一条补丁地板，按大版本封顶，漏洞编号和修复版写在文件注释里。[锁文件](assets/video-skeleton/video/pnpm-lock.yaml)重锁后只动了这五个包：cross-spawn 7.0.6 → 7.1.2、source-map-js 1.2.1 → 1.3.0、ws 8.21.0 → 8.23.4、zod 4.5.4 → 4.6.7、fast-uri 3.1.7 → 3.1.9（这条是中危，地板写在同一份文件里）。Remotion 仍是 4.0.529，HyperFrames 骨架没动。新旧两份锁文件各建一集，第 130、210 帧和一段 2 秒带音轨的片段都逐字节相同。Remotion 写死了 zod 的小版本，启动时会打一段 Version mismatch，别照它的提示跑 `remotion add zod`，那会装回有漏洞的版本。[test_skeleton.py](tests/test_skeleton.py) 新增一条用例，地板改了没重锁会红。**自适配**：存量集各有自己的锁文件，升级本 Skill 不会替它们修；把这份 `pnpm-workspace.yaml` 原样拷进该集的 `video/`，再裸 `pnpm install`。没拷之前，`verify_skeleton --strict` 会对该集报 STALE。背景见 [台账](docs/.agents/issue.md)。
 
 ## [0.1.0] - 2026-12-20

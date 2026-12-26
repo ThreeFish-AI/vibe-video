@@ -4,28 +4,32 @@
 timing.json 的 `narrationTempo`，源恒为 tts-store 的 raw take，结果回写 manifest 的
 durationSec。此处钉死：速率读数与校验、raw 缺失整体拒绝（不留半成品）、幂等跳过、
 manifest 回写、--check 的两道容差判定（manifest↔实测 DUR_TOL、实测↔raw/rate RAW_TOL，
-后者即编码器首尾填充口径）。
+后者即编码器首尾填充口径）、坏 mp3 的一行 ERROR。
 
-mp3/ffmpeg 边界全部注入（apply_tempo/check_tempo 的 stretch_fn / duration_fn 接缝）：
+mp3/ffmpeg 边界缺省注入（apply_tempo/check_tempo 的 stretch_fn / duration_fn 接缝）：
 音频文件用占位文本字节（内容编码时长秒数），同 tests/test_tts_store.py 的 `_mk` 先例——
-store 只按字节与 .sha 校验、不解析音频；真 mp3 读数（mutagen）与 ffmpeg 变速不在本文件
-测试面。tts.py 恢复分支的提示串用源码扫描钉住（防未来恢复路径改动时提示被静默删丢）。
+store 只按字节与 .sha 校验、不解析音频；只有坏 mp3 的用例走真 mutagen，ffmpeg 变速不在
+本文件测试面。tts.py 恢复分支的提示串用源码扫描钉住（防未来恢复路径改动时提示被静默删丢）。
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
 import pytest
 
+import tts
 from tempo_audio import (
     DUR_TOL,
     RAW_TOL,
     TempoError,
     apply_tempo,
     check_tempo,
+    main,
     marker_text,
+    pick_kbps,
     read_rate,
 )
 
@@ -33,6 +37,17 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 
 FAKE_DIGEST = "0123456789abcdef" * 2 + "01234567"
 RATE = 1.25
+#: 真 mp3 字节：MPEG-2 Layer III 静音，64 kbps、22.05 kHz、单声道，100 帧 2.6 秒
+GOOD_MP3 = (b"\xff\xf3\x80\xc0" + b"\0" * 204) * 100
+BROKEN_MP3 = b"not an mp3 " * 40
+#: 坏在开头的 ID3 标签（RVA2 帧短了一截）：mutagen 抛的是 struct.error，不是它自己的异常
+BROKEN_TAG = b"ID3\3\0\0\0\0\0\x0dRVA2\0\0\0\3\0\0\0\0\0" + GOOD_MP3
+#: 假 ffmpeg：把 -i 后面的源文件原样拷到末位输出
+FAKE_FFMPEG = """#!/bin/sh
+for out; do :; done
+while [ "$1" != -i ]; do shift; done
+cp "$2" "$out"
+"""
 
 
 def _mk_episode(tmp_path: Path, timing: dict | None = None) -> Path:
@@ -284,6 +299,136 @@ def test_check_flags_stale_marker_as_rerun(tmp_path):
     store = _mk_store(tmp_path, project.name, raw)
     problems = check_tempo(project, RATE, store, duration_fn=_fake_duration)
     assert len(problems) == 1 and "重跑本脚本" in problems[0]
+
+
+# ---------------- 坏 mp3：一行 ERROR 点名文件，动手前就停 ----------------
+
+
+@pytest.mark.parametrize("mode", ["check", "apply"])
+@pytest.mark.parametrize(
+    ("where", "content"),
+    [("audio", BROKEN_MP3), ("store", BROKEN_MP3), ("store", b"")],
+    ids=["audio", "store", "store-empty"],
+)
+def test_unreadable_mp3_is_one_error_line_and_touches_nothing(
+    tmp_path, monkeypatch, capsys, where, content, mode
+):
+    """坏一句：一行 ERROR 说出哪个文件、怎么办，退出码 1（I-151：原先抛 20 多行 traceback，
+    不带文件名）。p4-01 还没加速、排在坏句前面：提速要是边做边查，它会先被改掉。
+    """
+    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
+    raw = {"p4-01": 2.6, "p4-02": 2.6}
+    _mk_audio(project, raw, marks={"p4-02": marker_text(RATE, FAKE_DIGEST)})
+    store = _mk_store(tmp_path, project.name, raw)
+    audio = project / "video" / "public" / "audio"
+    for mp3 in [*audio.glob("*.mp3"), *store.rglob("*.mp3")]:
+        mp3.write_bytes(GOOD_MP3)
+    entry = store / project.name / f"p4-02.{FAKE_DIGEST[:12]}.mp3"
+    broken, fix = {
+        "audio": (audio / "p4-02.mp3", "会从 raw take 重算"),
+        "store": (entry, "全部 .tempo 和同名的 mp3，重跑 tts，再重跑本脚本"),
+    }[where]
+    broken.write_bytes(content)
+    ffmpeg = tmp_path / "ffmpeg"
+    ffmpeg.write_text(FAKE_FFMPEG, encoding="utf-8")
+    ffmpeg.chmod(0o755)
+    monkeypatch.setenv("VIBE_VIDEO_TTS_STORE", str(store))
+    argv = ["--project", str(project)]
+    before = {p.name: p.read_bytes() for p in audio.iterdir()}
+
+    extra = ["--check"] if mode == "check" else ["--ffmpeg", str(ffmpeg)]
+    assert main(argv + extra) == 1
+    err = capsys.readouterr().err.splitlines()
+    assert len(err) == 1 and err[0].startswith("ERROR "), err
+    assert str(broken) in err[0] and fix in err[0], err
+    assert {p.name: p.read_bytes() for p in audio.iterdir()} == before
+
+    if where == "audio":  # 照提示删掉它再跑一次，真能重算回来
+        broken.unlink()
+        assert main([*argv, "--ffmpeg", str(ffmpeg)]) == 0
+        assert broken.read_bytes() == GOOD_MP3
+
+
+def test_pick_kbps_names_the_broken_source(tmp_path):
+    src = tmp_path / "p4-01.mp3"
+    for broken in (BROKEN_MP3, BROKEN_TAG):
+        src.write_bytes(broken)
+        with pytest.raises(TempoError, match="多半坏了：.*p4-01.mp3"):
+            pick_kbps(src)
+    src.write_bytes(GOOD_MP3)
+    assert pick_kbps(src) == 64
+
+
+def test_system_error_does_not_advise_deleting(tmp_path):
+    """打不开不等于坏了：没有读权限时，不能叫人删掉一份好的。拿目录冒充文件，root 下也打不开。"""
+    src = tmp_path / "p4-01.mp3"
+    src.mkdir()
+    with pytest.raises(TempoError, match="打不开：.*p4-01.mp3") as e:
+        pick_kbps(src)
+    assert "删" not in str(e.value)
+
+
+def test_following_the_broken_raw_advice_recovers(tmp_path, monkeypatch):
+    """raw 坏了，照报错做一遍真能修好。一句读不出、另一句是空文件时最险：集里已加速的 mp3 没删掉，
+    `tts` 会把它当 raw 回填，再加速就成了两次，--check 也看不出来。
+    """
+    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
+    audio, store = project / "video" / "public" / "audio", tmp_path / "store"
+    monkeypatch.setattr(tts, "http_synthesize", lambda *_a, **_k: (GOOD_MP3, "mp3"))
+
+    def run_tts() -> None:
+        async def synth() -> list[dict]:
+            return [
+                await tts.synth_indextts(
+                    asyncio.Semaphore(1),
+                    {"id": sid, "scene": "P4", "text": "句。"},
+                    False,
+                    "ref",
+                    "0" * 40,
+                    "neutral",
+                    None,
+                    1.0,
+                    1.0,
+                    "ZH",
+                    "indextts",
+                    "http://localhost",
+                    audio,
+                    store=store,
+                    slug=project.name,
+                )
+                for sid in ("p4-01", "p4-02", "p4-03")
+            ]
+
+        items = asyncio.run(synth())
+        (audio / "manifest.json").write_text(json.dumps(items), encoding="utf-8")
+
+    def frames(root: Path) -> list[int]:
+        return [p.stat().st_size // 208 for p in sorted(root.rglob("*.mp3"))]
+
+    def stretch(src: Path, dst: Path, rate: float, _ffmpeg: list[str]) -> None:
+        data = src.read_bytes()
+        dst.write_bytes(data[: round(len(data) / 208 / rate) * 208])
+
+    run_tts()
+    apply_tempo(project, RATE, store, [], stretch_fn=stretch)
+    assert (frames(store), frames(audio)) == ([100] * 3, [80] * 3)
+
+    broken, empty, _ = sorted(store.rglob("*.mp3"))
+    broken.write_bytes(BROKEN_MP3)
+    empty.write_bytes(b"")
+    with pytest.raises(TempoError) as e:
+        apply_tempo(project, RATE, store, [], stretch_fn=stretch)
+    assert f"{broken}（" in str(e.value) and "删掉它，再删 public/audio 里" in str(
+        e.value
+    )
+    broken.unlink()
+    for mark in audio.glob("*.tempo"):
+        mark.with_suffix(".mp3").unlink()
+        mark.unlink()
+    run_tts()
+    apply_tempo(project, RATE, store, [], stretch_fn=stretch)
+    assert (frames(store), frames(audio)) == ([100] * 3, [80] * 3)
+    assert check_tempo(project, RATE, store) == []
 
 
 # ---------------- 输入卫生：路径越界与非法 id ----------------

@@ -18,10 +18,13 @@
   `--rate` 在合成时已内置加速，产物即目标速率，无需本脚本。
 * 源恒为 tts-store 里的 raw take（`<store>/<slug>/<id>.<digest12>.mp3`），不读 public/audio
   当前内容：改速率可重算、重复运行幂等、raw 缺失则拒绝覆盖。
+* 哪份 mp3 读不出时长，报一行 ERROR 点名文件与处置；提速先把要读的都读一遍，坏一份就整体
+  拒绝，public/audio 一个文件不动。截断的、开头完好后面乱码的，照样读得出时长，这里认不出来。
 * `<id>.sha` 不动，`tts` 复跑仍判本地命中并保留加速结果；但新 worktree / `--force` 会把
   1.0× 的 raw 恢复回来，须在 `tts` 后重跑本脚本（`--check` 可作渲染前门）。恢复 1.0× 的
   前提是 store raw 未被污染：`tts` 对 store 缺档句会把本地（已加速）mp3 按 raw digest 回填
-  入库顶替 raw，故 store 缺档时禁跑非 `--plan` 的 `tts`（`--plan` 命中句不查 store，探测不到）。
+  入库顶替 raw，故 store 缺档时禁跑非 `--plan` 的 `tts`（`--plan` 命中句不查 store，探测不到），
+  要先删掉集里已加速的（全部 `.tempo` 和同名 mp3）再跑。
 * 回写 manifest.json 的 durationSec（mutagen 实测），TS 与 Python 两侧 timeline、captions、
   qa 自动一致；其余字段与排版同 tts.py（indent=1）。
 * ffmpeg 取 Remotion 自带二进制（`video/node_modules/.bin/remotion ffmpeg`，含 atempo/libmp3lame）。
@@ -37,6 +40,7 @@ import argparse
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -60,6 +64,11 @@ STD_KBPS = (8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160)
 RATE_RANGE = (0.5, 2.0)  # atempo 单级滤镜的合法域
 DUR_TOL = 0.002  # manifest 与实测时长容差（秒；manifest 取 3 位小数）
 RAW_TOL = 0.1  # 实测 ≈ raw/rate 的容差（秒；编码器首尾填充）
+#: 坏文件怎么办。raw 没了或坏了，不能直接重跑 `tts`：集里已加速的 mp3 会被当成 raw 回填，留着的
+#: .tempo 又会让本脚本跳过重配出来的 1.0×。先把这两样删掉，raw 还好的句子 `tts` 会从 store 拿回来。
+FIX_LOCAL = "删掉它，不带 --check 重跑本脚本，会从 raw take 重算"
+REDUB = "public/audio 里全部 .tempo 和同名的 mp3，重跑 tts，再重跑本脚本"
+FIX_RAW = f"删掉它，再删 {REDUB}"
 
 
 class TempoError(Exception):
@@ -102,14 +111,24 @@ def find_ffmpeg(project: Path, override: str | None) -> list[str]:
     return t.argv
 
 
+def read_seconds(
+    path: Path, fix: str, duration_fn: Callable[[Path], float] = mp3_duration
+) -> float:
+    """实测时长（秒）；读不出即 TempoError，点名文件与处置。"""
+    from mutagen import MutagenError  # 惰性：没装时照旧报缺模块，不误报成文件坏了
+
+    try:
+        return duration_fn(path)
+    except (MutagenError, OSError, EOFError, struct.error) as e:
+        if any(isinstance(x, OSError) for x in (e, *e.args)):  # mutagen 会包一层
+            raise TempoError(f"打不开：{path}（{e}）。先查权限和磁盘") from e
+        raise TempoError(f"读不出时长，多半坏了：{path}（{e}）。{fix}") from e
+
+
 def pick_kbps(src: Path) -> int:
     """源 take 的均值码率（字节数÷时长）向上取最近合法档，变速输出保持同量级。"""
-    try:
-        size = src.stat().st_size
-        duration = mp3_duration(src)
-    except OSError as e:
-        raise TempoError(f"读不到 mp3 码率（{src.name}）：{e}") from e
-    kbps = size * 8 / 1000 / max(duration, 1e-6)
+    duration = read_seconds(src, FIX_RAW)
+    kbps = src.stat().st_size * 8 / 1000 / max(duration, 1e-6)
     return next((k for k in STD_KBPS if k >= kbps - 0.5), STD_KBPS[-1])
 
 
@@ -143,9 +162,7 @@ def _raw_take(store: Path, slug: str, sid: str, digest: str) -> Path:
     """经 vibe-tts 的 store_entry/store_has 取 raw 路径并校验（同 store_restore 读端口径）。"""
     if not store_has(store, slug, sid, digest):
         entry = store_entry(store, slug, sid, digest)
-        raise TempoError(
-            f"tts-store 缺 raw take（{entry}）：拒绝覆盖，先 `tts` 恢复或重配"
-        )
+        raise TempoError(f"tts-store 缺 raw take（{entry}）：拒绝覆盖。删掉 {REDUB}")
     entry = store_entry(store, slug, sid, digest)
     assert entry is not None  # store_has 为真 ⇒ store 非 None 且条目路径可构造
     return entry
@@ -189,33 +206,31 @@ def apply_tempo(
     items = load_manifest(audio_dir)
     slug = project.name
     plan = []
-    for it in items:  # 先全量校验 raw，任何一句缺失即整体拒绝（不留半成品）
+    for it in items:  # 先全量校验，任何一句缺 raw 或读不出即整体拒绝（不留半成品）
         sid = it["id"]
         digest = _digest_of(audio_dir, sid)
-        plan.append(
-            (
-                it,
-                _safe_audio_path(audio_dir, f"{sid}.mp3"),
-                digest,
-                _raw_take(store, slug, sid, digest),
-            )
-        )
-
-    done = skipped = 0
-    raw_total = new_total = 0.0
-    for it, mp3, digest, raw in plan:
-        sid = it["id"]
+        mp3 = _safe_audio_path(audio_dir, f"{sid}.mp3")
         mark = _safe_audio_path(audio_dir, f"{sid}.tempo")
         want = marker_text(rate, digest)
+        raw = _raw_take(store, slug, sid, digest)
+        raw_sec = read_seconds(raw, FIX_RAW, duration_fn)
+        new_sec = None  # None＝要重算
         if (
             mp3.is_file()
             and mark.is_file()
             and mark.read_text(encoding="utf-8") == want
         ):
+            new_sec = read_seconds(mp3, FIX_LOCAL, duration_fn)
+        plan.append((it, mp3, mark, want, raw, raw_sec, new_sec))
+
+    done = skipped = 0
+    raw_total = new_total = 0.0
+    for it, mp3, mark, want, raw, raw_sec, new_sec in plan:
+        if new_sec is not None:
             skipped += 1
         else:
             fd, tmp_name = tempfile.mkstemp(
-                dir=audio_dir, prefix=f".{sid}.", suffix=".tmp"
+                dir=audio_dir, prefix=f".{it['id']}.", suffix=".tmp"
             )
             os.close(fd)
             tmp = Path(tmp_name)
@@ -226,8 +241,9 @@ def apply_tempo(
                 tmp.unlink(missing_ok=True)
             mark.write_text(want, encoding="utf-8")
             done += 1
-        it["durationSec"] = round(duration_fn(mp3), 3)
-        raw_total += duration_fn(raw)
+            new_sec = read_seconds(mp3, FIX_LOCAL, duration_fn)
+        it["durationSec"] = round(new_sec, 3)
+        raw_total += raw_sec
         new_total += it["durationSec"]
 
     (audio_dir / "manifest.json").write_text(
@@ -269,12 +285,13 @@ def check_tempo(
         if not mp3.is_file():
             problems.append(f"{sid}: 缺 {mp3.name}（重跑本脚本可从 raw 重建）")
             continue
-        actual = duration_fn(mp3)
+        actual = read_seconds(mp3, FIX_LOCAL, duration_fn)
         if abs(it.get("durationSec", -1) - actual) > DUR_TOL:
             problems.append(
                 f"{sid}: manifest {it.get('durationSec')} ≠ 实测 {actual:.3f}"
             )
-        expect = duration_fn(_raw_take(store, slug, sid, digest)) / rate
+        raw = _raw_take(store, slug, sid, digest)
+        expect = read_seconds(raw, FIX_RAW, duration_fn) / rate
         if abs(actual - expect) > RAW_TOL:
             problems.append(f"{sid}: 实测 {actual:.3f} 偏离 raw/{rate:g}={expect:.3f}")
     return problems
