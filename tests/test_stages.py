@@ -786,7 +786,7 @@ def test_editing_an_old_episode_stops_twice():
     (row,) = lines_with(_router_text(), "| 改稿迭代")
     assert (
         "`check` → 过 ⑤ 门 → `tts` → `render` + `qa` → 过 ⑨ 门 → 接工作流第 7 步" in row
-        and "只改画面从 `render` 起" in row
+        and "只改画面跳过 ⑤ 门和 `tts`" in row  # check 照跑：画面文字复述口播的门在那里
     ), row
     guide = PIPELINE_MD.read_text(encoding="utf-8")
     (rerun,) = lines_with(guide, "改稿后只需重跑：build → tts → render")

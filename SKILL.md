@@ -22,7 +22,7 @@ allowed-tools: Read Write Edit Glob Grep Bash
 |---|---|---|
 | 全新制作一集 | 下节「工作流」逐步过门；进阶段前读速查表规格 | 阶段规格 |
 | GL 精读产物成片 | /guided-learn 产物 → ① C 型冻结快照，不重新精读，后同主流水线 | [01](references/01-source-extraction.md) |
-| 改稿迭代（已有集改口播） | 只改 `narration.md` → `build` → `check` → 过 ⑤ 门 → `tts` → `render` + `qa` → 过 ⑨ 门 → 接工作流第 7 步；只改画面从 `render` 起 | 速查表 ③④⑤⑨ |
+| 改稿迭代（已有集改口播） | 只改 `narration.md` → `build` → `check` → 过 ⑤ 门 → `tts` → `render` + `qa` → 过 ⑨ 门 → 接工作流第 7 步；只改画面跳过 ⑤ 门和 `tts` | 速查表 ③④⑤⑨ |
 | 润色成稿（像 AI 写的） | 按 ⑤ 规格四层 pass 原地改稿，事实与句 id 冻结；独立子代理成文评审 → 改动句回 ④ 复核 → `build` → `check`（无分镜时改跑 `check_script.py --pre-tts`） | 速查表 ⑤ |
 | 出英文版 / 双语 | `pipeline.toml` 声明 `narration.langs = ["zh","en"]` + 句 id 对齐的译稿 `narration.en.md`；tts/render/captions/deliver 加 `--lang en`（build/check 缺省全覆盖）；英文稿过 ⑤ 门才配音，英文草渲过 ⑨ 门才终渲 | [PIPELINE.md §五「双语渲染」](references/PIPELINE.md) |
 | 评审后重配音（本人声音） | 零改稿换声：toml 升 indextts＋填 ref 指纹 → tts --allow-voice-switch --final-voice → render → qa → check → captions → 过 ⑨ 门 → render --final；en 追配独立触发 | [07](references/07-tts-voice.md) |
