@@ -119,6 +119,20 @@ def test_wording_rules_fire_on_a_single_hit(needles):
     )
 
 
+def test_on_screen_text_follows_the_wording_rules():
+    """I-149：画面文字也过 Z15、Z16，叫法和逐字稿一致；06 定稿前那一遍的清单里带着这一项。"""
+    assert lines_with(
+        read_ref("05-prose-refinement.md"),
+        "画面文字也过第八节的 Z15、Z16",
+        "叫法和逐字稿一致",
+    )
+    assert lines_with(
+        read_ref("06-storyboard.md"),
+        "05-prose-refinement.md) 第七节过一遍",
+        "画面文字过 Z15、Z16）",
+    )
+
+
 def test_read_time_constants_cps_source_unverified():
     """I-102：研究文档「已知局限」② 的 13 CPS 记「来源未核实」，三个常数的校准限定保留，且与 DIRECTING-CRAFT 含 13 CPS 的行口径一致。"""
     research = DIRECTING_RESEARCH.read_text(encoding="utf-8")
