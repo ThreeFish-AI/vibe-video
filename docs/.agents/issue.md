@@ -151,6 +151,7 @@
 | I-144 | 后期提速链收编：atempo 整体提速 tempo_audio 入仓与 tts 恢复 raw 提示 | ✅ 已完成 | 2026-12-04 | [详情](#I-144) |
 | I-145 | ④ Fixture 答案键没有「期望 ANALOGY」槽位，比喻句的正确判级只能记成漏检或误报 | 🔄 进行中 | — | [详情](#I-145) |
 | I-146 | 视频引擎双引擎审计：两条触发器均未触发，推荐 Remotion 默认、HyperFrames 按系列 opt-in | 🔄 进行中 | — | [详情](#I-146) |
+| I-150 | 视频骨架的锁文件带着 1 条严重、5 条高危漏洞，新建的每一集都装上 | 🔄 进行中 | — | [详情](#I-150) |
 
 ---
 
@@ -2286,3 +2287,19 @@
 **后续防范**：① 外部引擎选型的触发器核验要给一手来源与实测日期；触发器没触发而 owner 主动复审时，写明启动口径。② 引入第二引擎前，先盘点脚本层对现役引擎的隐性耦合（本次 7 处），把耦合点收敛成引擎中立的接口，再加引擎。③ 上游字体回退、别名映射这类静默行为，验收必须看帧，lint 与 QA 全绿不代表字形对；`local()` 要逐字重声明，一条不分字重的 `@font-face` 会让 600 静默退回 400。④ 帧号换成秒交给按秒判可见的渲染器时，`start + dur` 精确等于下一句起点在 double 下常常不可达（fps 30 实测有区间来回振荡），取满足 `start + dur ≤ 末帧 ÷ fps` 的最大 double，并用测试钉住相邻句不重叠也不空帧；媒体槽（`<audio>`）另取媒体实长，句窗含停顿，直接套用会让渲染器逐句告警。⑤ 扫描类门要拿真实语料对拍：只用单行样例造用例，漏掉了 H1 打头这种真实形态（29/30）；取值域检查不等于组合检查，决策表有推荐与回退两列时按两列配对执法。⑥ 分支散落到第二个引擎时先建事实表再加守卫：引擎名字面量只许出现在事实表与配置取值域，调用点按能力取值，漏填一个引擎由 `pick` 与覆盖测试当场报错；重构前先给存量路径写特征化用例，钉住 argv 与 cwd。⑦ 入库回执要能照记录的命令重出入库产物：工具记录的子命令可能漏掉调用时的开关（archify 3.3.5 漏 `--no-update-notice`），入库前在干净副本照回执重放一次、比 sha256。 ⑧ 结构守卫的边界要能执行：评审判为刻意绕行、守卫不拦的写法列成 strict xfail，守卫哪天拦住了就 XPASS 变红，逼着把它挪进应拦清单，边界不靠散文维护。⑨ 用例名与 CHANGELOG 只写断言真正覆盖的行为，单测做不到的验证（如要装外部工具的重放）写明是人工步骤。
 
 **同类问题影响**：dependency-policy §2.4 的触发器定义不变，本条只补现状核验并加一句指针；text-to-cad 按集 opt-in 的结论不受影响，3D 与 CAD 仍归 Remotion（路由规则 R2）。
+
+---
+<a id="I-150"></a>
+## I-150：视频骨架的锁文件带着 1 条严重、5 条高危漏洞，新建的每一集都装上
+
+**表因**：（2026-12-26 登记）拿骨架 [pnpm-lock.yaml](../../assets/video-skeleton/video/pnpm-lock.yaml) 里锁着的每个版本去问 OSV 公开漏洞库，中了 6 条：cross-spawn 7.0.6 三条（GHSA-ghv9-86vm-4v8m 严重，GHSA-m6qr-m48x-3xhh、GHSA-w3gc-668g-rf8f 高危），source-map-js 1.2.1（GHSA-68fv-2mgg-jv7q）、ws 8.21.0（GHSA-37g9-w4hg-h9qr）、zod 4.5.4（GHSA-mrhx-c7xc-m3w5）各一条高危。[scaffold.py](../../scripts/scaffold.py) 把这份锁文件原样拷给新集，装出来就是这些版本。HyperFrames 骨架的锁文件一条没中。
+
+**根因**：锁文件生成之后没人再拿它对漏洞库，`overrides` 里只有 js-yaml 一条地板。ws 和 zod 光靠重装升不上去：`@remotion/renderer` 把 ws 写死在 8.21.0，`@remotion/studio`、`@remotion/studio-server`、`@remotion/studio-protocol`、`@remotion/media` 把 zod 写死在 4.5.4。
+
+**定性**：错误修正 · T1（触碰不变量 3：改的是 frozen 档的 `video/pnpm-workspace.yaml`，按原规则走，模板先改，存量集各自同步后由 `verify_skeleton.py` 逐字节核对）。
+
+**处理方式**：分支 `video-three-fixes`。① 骨架的 [pnpm-workspace.yaml](../../assets/video-skeleton/video/pnpm-workspace.yaml) 换成维护者定的标准文本，内容工作区的各集同时换成同一份：六条地板都按大版本封顶，注释只记漏洞编号和修复版。② 用 pnpm 11.25.0 跑 `pnpm install --lockfile-only` 重锁，只动了 cross-spawn（7.1.2）、source-map-js（1.3.0）、ws（8.23.4）、zod（4.6.7）和 fast-uri（3.1.9，标准文本里一并抬的中危地板），高危以上清零。③ [test_skeleton.py](../../tests/test_skeleton.py) 加 `test_lockfile_honours_override_floors`：两处 `overrides` 要一致，被点名的包锁定的版本要在区间内；只换地板不重锁、只改锁文件的 `overrides` 段不重解，两种都会红。④ [PIPELINE.md](../../references/PIPELINE.md) 第九章的例外 ② 改成不点名单个包，补上重锁和 zod 提示两件事。新旧两份锁文件各建一集，用 Playwright 自带的 Chromium 出第 130、210 帧和一段 2 秒带音轨的片段，都逐字节相同。没选升级 Remotion：那是另一件事，要整组追新并过渲染回归。
+
+**后续防范**：改 `overrides` 之后要重锁骨架的锁文件，别只改地板。锁着的版本有没有新漏洞要联网才知道，仓库的测试不联网，查不了，升级模板钉版时手动拿锁文件问一次 OSV。父包自己够新了，就按注释里的编号查一遍，把那条地板删掉。
+
+**同类问题影响**：存量集各有自己的锁文件，不会跟着骨架变，要把 `pnpm-workspace.yaml` 原样拷过去再裸 `pnpm install`（拿旧骨架建的一集试过，重锁出来和骨架新锁文件逐字节相同）；没拷之前 `verify_skeleton --strict` 报 STALE。锁文件里还有 6 条中危没动：postcss-selector-parser 两条、semver 三条、terser 一条。
