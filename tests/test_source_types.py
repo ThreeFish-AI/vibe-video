@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import re
 
+import pytest
 from helpers import lines_with, read_ref, read_skill_md
 
 
@@ -241,20 +242,54 @@ def test_login_source_comments_line_pins_inline_review_endpoint():
     )
 
 
-def test_source_diagrams_come_before_visual_anchors():
-    """I-148：先找信源里的原理图、看懂后重做成动图，02 写做法、06 指回 02。
+@pytest.mark.parametrize(
+    "needles",
+    [
+        pytest.param(
+            ("**定视觉锚点之前，先看信源里的原理图**", "用代码画的动画，不是 GIF"),
+            id="look-first",
+        ),
+        pytest.param(
+            ("逐张打开", "图里画了出错的情况，也要讲清哪一步会出错"), id="how-far"
+        ),
+        pytest.param(
+            ("网页和仓库里的图直接打开看", "不另存进项目"), id="open-in-place"
+        ),
+        pytest.param(("来源", "哪部分会动", "没有能用的就写「无」"), id="note"),
+        pytest.param(
+            (
+                "**版权边界**：要的是图里的原理，不是图本身",
+                "用本集的色板和代码重画，不下载、不截图当素材，不贴进片子",
+                "只放 `$P/.temp/`，不进片子和仓库",
+                "01-source-extraction.md",
+            ),
+            id="copyright",
+        ),
+        pytest.param(
+            (
+                "guided-learn 精读产物带来的 archify 图",
+                "「冻结快照」接着用，不受这条限制",
+            ),
+            id="own-diagrams",
+        ),
+    ],
+)
+def test_source_diagrams_come_before_visual_anchors(needles):
+    """I-148：定视觉锚点前先看信源里的原理图、看懂后重做成动图，做法只写在 02。
 
-    01 只写了图片素材不许下载或嵌入。02 与 06 没有一处叫人去看信源的图时，Agent
-    不会去看，画面全靠自己想。版权边界（不下载）须和做法写在同一处。
+    01 只写了图片素材不许下载或嵌入。02 没叫人去看信源的图时，Agent 不会去看，画面
+    全靠自己想。版权边界和做法写在同一处，钉整句：改成「可以截图贴进片子」要变红。
     """
-    s02 = read_ref("02-planning.md")
-    assert lines_with(s02, "原理图", "视觉锚点"), (
-        "02 视觉语言没写「定视觉锚点前先看信源里的原理图」（I-148）"
+    assert lines_with(read_ref("02-planning.md"), *needles), (
+        f"02 视觉语言没有同时含 {needles} 的一行（I-148）"
     )
-    assert lines_with(s02, "版权边界", "不下载", "01-source-extraction.md"), (
-        "02 看原理图的做法没写版权边界，或没指回 01 的图片纪律（I-148）"
-    )
-    s06 = read_ref("06-storyboard.md")
-    assert lines_with(s06, "原理图", "02-planning.md"), (
-        "06 切镜规则没指回 02 记下的原理图（I-148）"
-    )
+
+
+def test_storyboard_points_back_to_the_noted_source_diagrams():
+    """I-148：06 切镜规则指回 02 记下的那一行，画面写清讲的是什么、哪部分会动。"""
+    assert lines_with(
+        read_ref("06-storyboard.md"),
+        "画面是照信源原理图重做的",
+        "02-planning.md",
+        "讲的是什么、哪部分会动",
+    ), "06 切镜规则没指回 02 记下的原理图（I-148）"
