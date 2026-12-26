@@ -523,6 +523,9 @@ def test_router_gates_match_stages():
 
 
 # ---------------- 两处停给用户看（I-147）----------------
+#
+# 门只能写成文字，机器判不了「用户点头」。用例钉的是整句：只查散词的话，前面加个「不用」
+# 照样绿。
 
 
 def _section(text: str, heading_start: str) -> str:
@@ -551,28 +554,224 @@ def test_prose_gate_needs_user_review_and_05_repeats_it():
     只收子代理和机器的结论时，照规格走会从文案一路做到终渲，用户没有机会改稿。
     """
     gate = next(s["gate"] for s in stages() if s["id"] == "prose-refinement")
-    assert "用户审过文案" in gate, f"⑤ 的门没有「用户审过文案」：{gate!r}"
+    assert "正集、大集另须用户审过文案" in gate, gate
     acceptance = _section(_spec("prose-refinement"), "## 十、验收")
     assert gate in acceptance, f"05 第十节的通过门与 stages.toml 不一致，应含：{gate}"
 
 
-def test_planning_tier_says_drafts_never_stop_and_unattended_stops():
-    """02 的档位一节写明：草集两处都不停；没人在场的会话停在那里（I-147）。"""
+def test_render_gate_needs_user_to_watch_the_draft_and_agree():
+    """⑨ 的门写明正集、大集要用户看过草渲并同意终渲；只写「用户」「草渲」两个词不够（I-147）。"""
+    gate = next(s["gate"] for s in stages() if s["id"] == "render-qa")
+    assert "正集、大集另须用户看过草渲并同意终渲" in gate, gate
+
+
+@pytest.mark.parametrize(
+    "needles",
+    [
+        pytest.param(("草集两处都不停",), id="drafts-never-stop"),
+        pytest.param(("⑤ 之后", "审过策划案和逐字稿，才开始 ⑥"), id="after-prose"),
+        pytest.param(("⑨ 之后", "看过草渲并同意，才做 ⑩"), id="after-draft"),
+        pytest.param(("产物的完整路径，和要用户定的事",), id="what-to-hand-over"),
+        pytest.param(("没人在场", "就停在那里", "不自己往下走"), id="unattended"),
+        pytest.param(("没写档位", "判不准就按正集停"), id="tier-missing"),
+        pytest.param(("草渲出来以后说「出终版」，就算看过并同意终渲",), id="consent"),
+        pytest.param(
+            ("「改完这处就出终版」", "另外还动了别的，就再给用户看"),
+            id="conditional-consent",
+        ),
+        pytest.param(("亲自给了改好的句子，就是审过这句",), id="own-words"),
+        pytest.param(
+            ("开工时说的", "「直接出终版」都不算"), id="kickoff-is-not-consent"
+        ),
+        pytest.param(("用户明说「不用给我看」的，照办",), id="opt-out"),
+    ],
+)
+def test_planning_tier_spells_out_the_two_stops(needles):
+    """怎么停只写在 02 的档位一节，逐句钉住（I-147）。"""
     tier = _section(_spec("planning"), "## 成本档位与开工门")
-    assert lines_with(tier, "草集", "不停"), "02 档位一节没写草集不停"
-    assert lines_with(tier, "没人在场", "停"), "02 档位一节没写没人在场时停下来"
+    assert lines_with(tier, *needles), f"02 档位一节没有同时含 {needles} 的一行"
+
+
+@pytest.mark.parametrize(
+    "needles",
+    [
+        pytest.param(
+            (
+                "正集、大集停下来请用户审文案",
+                "02-planning.md",
+                "由主 Agent 来问，子代理不直接问用户",
+            ),
+            id="who-asks",
+        ),
+        pytest.param(
+            (
+                "`script/planning.md` 和 `script/narration.md` 的完整路径",
+                "要用户定的事：开篇钩子用哪条",
+            ),
+            id="what",
+        ),
+        pytest.param(
+            ("`script/narration.en.md`", "译好后再给用户看一遍"), id="english"
+        ),
+        pytest.param(
+            ("用户审过后", "补上「用户已审」", "成文优化，用户已审）"), id="mark"
+        ),
+        pytest.param(
+            ("又改稿的，去掉「用户已审」，改的句子再请用户看一遍",), id="mark-expires"
+        ),
+    ],
+)
+def test_prose_acceptance_spells_out_the_user_review(needles):
+    """05 第十节写清给用户什么、谁来问、审过怎么标、改稿后怎么办（I-147）。"""
+    acceptance = _section(_spec("prose-refinement"), "## 十、验收")
+    assert lines_with(acceptance, *needles), f"05 第十节没有同时含 {needles} 的一行"
+
+
+def test_storyboard_waits_for_user_review():
+    """06 开头写明正集、大集等用户审过文案再动笔，停法指回 02（I-147）。"""
+    quote = next(
+        ln for ln in _spec("storyboard").split("\n") if ln.startswith("> Stage ⑥")
+    )
+    assert "正集、大集等用户审过文案再动笔" in quote, quote
+    assert "02-planning.md" in quote, "06 开头没有指回 02 的停法"
+
+
+@pytest.mark.parametrize(
+    "needles",
+    [
+        pytest.param(
+            ("先停下来请用户看草渲，用户同意了才做 ⑩ 终渲", "02-planning.md"),
+            id="stop",
+        ),
+        pytest.param(("`$P/out/draft.mp4`", "完整路径"), id="what"),
+        pytest.param(("`$P/out/draft.en.mp4`", "同意哪份就终渲哪份"), id="english"),
+        pytest.param(
+            ("要用户定的事**：能不能终渲", "由主 Agent 来问，子代理不直接问用户"),
+            id="decide",
+        ),
+        pytest.param(
+            ("重出草渲后再给用户看，改之前的同意不算这一版的",), id="consent-expires"
+        ),
+        pytest.param(
+            ("说过「改完这处就出终版」的除外", "02-planning.md"), id="exception"
+        ),
+    ],
+)
+def test_render_qa_spells_out_the_user_viewing(needles):
+    """09 有「给用户看草渲」一节，写清停、给什么、定什么、改过以后重新看（I-147）。"""
+    show = _section(_spec("render-qa"), "## 给用户看草渲")
+    assert lines_with(show, *needles), f"09 该节没有同时含 {needles} 的一行"
 
 
 def test_final_render_prerequisite_needs_user_watching_draft():
-    """10 的前置写明用户看过草渲，并指到 09 该给用户看什么（I-147）。
+    """10 的前置写明用户看过草渲并同意、Agent 目检没有遗留问题，并指到 09（I-147）。
 
-    「人工目检通过」读起来像有人看过，实际是 Agent 自己照目检清单看抽帧。
+    整句比对：链接文字「给用户看草渲」里就有「用户」和「草渲」，查散词会被它蒙混过去。
     """
     first_quote = next(
         ln for ln in _spec("final-render").split("\n") if ln.startswith("> 前置")
     )
-    assert "用户" in first_quote and "草渲" in first_quote, first_quote
+    assert "正集、大集另须用户本人看过草渲并同意终渲" in first_quote, first_quote
+    assert "看过抽帧，没有遗留问题" in first_quote, first_quote
     assert "09-render-qa.md" in first_quote, "10 的前置没有指到 09"
+
+
+#: 终渲命令的两种写法：经编排入口，或在 video/ 里直调 remotion。
+FINAL_RENDER_RE = re.compile(r"render --final|remotion render Main \S*out/final\.mp4")
+#: 命令清单里「先过 ⑨ 门」的写法；SKILL.md 受字数上限，⑨ 写在同一条注释开头。
+DRAFT_GATE_RE = re.compile(r"(?<!不用)过(?:了|流水线的)? ⑨ 门|⑨ .*过门才终渲")
+FENCE_RE = re.compile(r"^ *```.*?^ *```", re.MULTILINE | re.DOTALL)
+
+
+def _orders_ending_in_final_render() -> dict[str, str]:
+    """→ {出处: 终渲命令之前的那段}：能照抄的命令清单（代码块），和用 → 串起来的步骤行。
+
+    扫 SKILL.md、references/ 与两份工程 README 模板；描述性的提及（表格、括注）不在内。
+    仓根 README 不扫：它的 quickstart 是三句话的草集，本来就不停。
+    """
+    found: dict[str, str] = {}
+    for doc in (
+        ROUTER,
+        *sorted((SKILL_ROOT / "references").glob("*.md")),
+        *sorted((SKILL_ROOT / "assets").glob("*/README.md.tmpl")),
+    ):
+        text = doc.read_text(encoding="utf-8")
+        chains = [ln for ln in text.split("\n") if re.search(r"→ `?render --final", ln)]
+        for chunk in (*FENCE_RE.findall(text), *chains):
+            if m := FINAL_RENDER_RE.search(chunk):
+                no = text[: text.index(chunk)].count("\n") + 1
+                found[f"{doc.relative_to(SKILL_ROOT)}:{no}"] = chunk[: m.start()]
+    return found
+
+
+def test_every_copyable_order_passes_the_draft_gate_before_final_render():
+    """照抄哪份清单都会先碰到 ⑨ 门：终渲命令之前的那段里写着它（I-147）。
+
+    门只写在规格里不够：Agent 多半是抄命令往下跑，清单里没有这一步就会直接终渲。
+    """
+    orders = _orders_ending_in_final_render()
+    assert len(orders) >= 8, f"只扫到 {sorted(orders)}（写法变了？本门不得空转）"
+    missing = sorted(
+        k for k, before in orders.items() if not DRAFT_GATE_RE.search(before)
+    )
+    assert not missing, f"这些清单抄下来会跳过 ⑨ 门直接终渲：{missing}"
+
+
+def test_revoicing_shows_the_new_draft_to_the_user():
+    """评审后重配音：换声后的草渲也要给用户看，换声前的同意不算（I-147）。"""
+    step = next(
+        ln for ln in _spec("tts-voice").split("\n") if ln.startswith("5. 下游全量重推")
+    )
+    assert "正集、大集请用户看这版草渲" in step and "换声前的同意不算" in step, step
+
+
+def test_rebuilt_worktree_passes_the_draft_gate_before_final_render():
+    """10 的重建清单：换机、换 worktree 重出草渲后，先过 ⑨ 门再终渲（I-147）。"""
+    step = next(
+        ln for ln in _spec("final-render").split("\n") if ln.startswith("6. **render**")
+    )
+    assert "→ 过 ⑨ 门 → 终渲" in step, step
+
+
+def test_storyboard_comes_after_the_prose_gate_wherever_the_order_is_listed(capsys):
+    """写着「逐字稿之后写分镜」的清单，中间都有「过 ⑤ 门」（I-147）。
+
+    scaffold 建集后打印的步骤、SKILL.md 工作流和 PIPELINE 新集清单，都是 Agent 照着往下做的。
+    """
+    import engines
+    import scaffold
+
+    orders = {
+        "SKILL.md 工作流": lines_with(_router_text(), "narration.md →", "storyboard.md")
+    }
+    for engine, steps in (
+        ("remotion", scaffold._next_steps_remotion),
+        ("hyperframes", scaffold._next_steps_hyperframes),
+    ):
+        template = engines.TEMPLATES[engine]
+        skel = tomllib.loads((template / "skeleton.toml").read_text(encoding="utf-8"))
+        assert steps(template, skel) == 0
+        out = capsys.readouterr().out
+        orders[f"scaffold（{engine}）"] = lines_with(
+            out, "narration.md", "storyboard.md"
+        )
+    for where, lines in orders.items():
+        assert lines, f"{where} 里没找到「逐字稿 → 分镜」那一行（写法变了？）"
+        for ln in lines:
+            between = ln[ln.index("narration.md") : ln.index("storyboard.md")]
+            assert "→ 过 ⑤ 门" in between, f"{where} 没写分镜前先过 ⑤ 门：{ln.strip()}"
+    checklist = _section(
+        PIPELINE_MD.read_text(encoding="utf-8"), "## 六、新集脚手架清单"
+    )
+    assert lines_with(checklist, "定稿，过 ⑤ 门再写 ⑥ 分镜"), (
+        "PIPELINE 新集清单没写先过 ⑤ 门"
+    )
+
+
+def test_router_sends_script_edits_to_the_prose_gate():
+    """改稿迭代也要读 ⑤：审过以后又改的句子，要再请用户看（I-147）。"""
+    (row,) = lines_with(_router_text(), "| 改稿迭代")
+    assert "⑤" in row.split("|")[3], row
 
 
 #: SKILL.md 的 qa 调用行：取子命令后的实参（止于行尾注释）。

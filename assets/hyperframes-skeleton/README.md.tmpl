@@ -42,7 +42,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P render
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --scene P1 --check   # 按幕体检，逐幕各跑一次
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 6 --check   # 尾幕渐黑必查
 
-# ⑤ 交付
+# ⑤ 交付（先过流水线的 ⑨ 门：正集、大集要用户看过草渲并同意终渲，见 $T/references/09-render-qa.md）
 uv run --no-project $T/scripts/pipeline.py --project $P captions
 uv run --no-project $T/scripts/pipeline.py --project $P render --final
 uv run --no-project $T/scripts/pipeline.py --project $P deliver

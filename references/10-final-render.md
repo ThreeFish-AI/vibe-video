@@ -1,6 +1,6 @@
 # Stage ⑩ 终渲与交付（skill 规格 · 10）
 
-> 前置：自动体检零 FAIL；Agent 照 [09「人工目检清单」](./09-render-qa.md) 看过抽帧；正集、大集另须用户本人看过草渲并同意终渲（草集不用），给用户看什么见 [09「给用户看草渲」](./09-render-qa.md)；文稿与音频已冻结（末次 TTS 产物即可——默认 edge；克隆重配仅在本人显式触发后存在，不是终渲前置）。
+> 前置：自动体检零 FAIL；Agent 照 [09「人工目检清单」](./09-render-qa.md) 看过抽帧，没有遗留问题；正集、大集另须用户本人看过草渲并同意终渲（草集不用），给用户看什么见 [09「给用户看草渲」](./09-render-qa.md)；文稿与音频已冻结（末次 TTS 产物即可——默认 edge；克隆重配仅在本人显式触发后存在，不是终渲前置）。
 
 **目录**：终渲 · 交付件清单 · 交付归档 · 平台合规 · 换机 / 换 worktree 重建 runbook
 
@@ -10,6 +10,7 @@
 
 ```bash
 cd $P/video
+# 先过 ⑨ 门：正集、大集要用户看过草渲并同意终渲（见本页开头的前置）
 # 终渲（codec/crf/pixel-format/audio 已固化在 remotion.config.ts）
 ./node_modules/.bin/remotion render Main ../out/final.mp4
 ```
@@ -101,4 +102,4 @@ git 只带走入库字节——`out/` 渲染产物、archify 的 mp4/末帧 PNG�
    `$T/scripts/archify_manifest.py --project $P`。
 5. **build / check**：`pipeline.py build` 重建 narration.json 派生物 → `pipeline.py check`
    （含画面文字复述口播门与 archify 覆盖门）→ `video/` 内 `tsc --noEmit`。
-6. **render**：草渲 + 抽帧 QA（[references/09](./09-render-qa.md)）→ 终渲（本文件上文）。
+6. **render**：草渲 + 抽帧 QA（[references/09](./09-render-qa.md)）→ 过 ⑨ 门 → 终渲（本文件上文）。

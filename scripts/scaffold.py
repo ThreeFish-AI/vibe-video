@@ -221,7 +221,7 @@ def main() -> int:
 
 
 def _next_steps_remotion(template: Path, skel: dict) -> int:
-    """Remotion 集的人工步骤清单（输出与单引擎时代逐字一致）。"""
+    """Remotion 集的人工步骤清单。"""
     print("接下来**必须**人工完成的（脚手架刻意不代做）：")
     print(
         "  1. research/ 取证：Stage ① —— A 型论文走 paper_extract.py，B 型走 source_ledger.py，"
@@ -234,7 +234,8 @@ def _next_steps_remotion(template: Path, skel: dict) -> int:
         "  3. video/src/design/theme.ts：换本集概念色（≥4.5:1，色相不与系列已用色撞车）"
     )
     print(
-        "  4. script/narration.md → storyboard.md → video/src/scenes/*.tsx（全部新写）；"
+        "  4. script/narration.md → 过 ⑤ 门（正集、大集要用户审过文案）→ storyboard.md"
+        " → video/src/scenes/*.tsx（全部新写）；"
         "④ 校验后按 Stage ⑤ 润色笔记/策划/逐字稿再切镜，分镜定稿前回调 ⑤ 第七节"
     )
     print(
@@ -267,7 +268,7 @@ def _next_steps_remotion(template: Path, skel: dict) -> int:
 
 
 def _next_steps_hyperframes(template: Path, skel: dict) -> int:
-    """HF 集的人工步骤清单（Remotion 分支的输出保持原样，不与本函数共用）。"""
+    """HF 集的人工步骤清单（两个引擎各写一份，不共用）。"""
     print("接下来**必须**人工完成的（脚手架刻意不代做）：")
     print(
         "  1. research/ 取证：Stage ① —— A 型论文走 paper_extract.py，B 型走 source_ledger.py，"
@@ -280,7 +281,8 @@ def _next_steps_hyperframes(template: Path, skel: dict) -> int:
         "  3. video/src/design/theme.css：换本集概念色（≥4.5:1，色相不与系列已用色撞车）"
     )
     print(
-        "  4. script/narration.md → storyboard.md → video/compositions/<幕>.html（每幕一个子合成，"
+        "  4. script/narration.md → 过 ⑤ 门（正集、大集要用户审过文案）→ storyboard.md"
+        " → video/compositions/<幕>.html（每幕一个子合成，"
         f"全部新写；样例 {template / 'compositions-EXAMPLE.html.txt'}，写法见 references/08b）"
     )
     print(

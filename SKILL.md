@@ -22,10 +22,10 @@ allowed-tools: Read Write Edit Glob Grep Bash
 |---|---|---|
 | 全新制作一集 | 下节「工作流」逐步过门；进阶段前读速查表规格 | 阶段规格 |
 | GL 精读产物成片 | /guided-learn 产物 → ① C 型冻结快照，后同主流水线 | [01](references/01-source-extraction.md) |
-| 改稿迭代（已有集改口播） | 只改 `narration.md` → `build` → `check` → `tts` → `render` + `qa`；只改画面跳过 `tts`；交付接工作流第 7 步 | 速查表 ③④⑨ |
+| 改稿迭代（已有集改口播） | 只改 `narration.md` → `build` → `check` → `tts` → `render` + `qa`；只改画面跳过 `tts`；交付接工作流第 7 步 | 速查表 ③④⑤⑨ |
 | 润色成稿（像 AI 写的） | 按 ⑤ 规格四层 pass 原地改稿，事实与句 id 冻结；独立子代理成文评审 → 改动句回 ④ 复核 → `build` → `check`（无分镜时改跑 `check_script.py --pre-tts`） | 速查表 ⑤ |
 | 出英文版 / 双语 | `pipeline.toml` 声明 `narration.langs = ["zh","en"]` + 句 id 对齐的译稿 `narration.en.md`；tts/render/captions/deliver 加 `--lang en`（build/check 缺省全覆盖） | [PIPELINE.md §五「双语渲染」](references/PIPELINE.md) |
-| 评审后重配音（本人声音） | 零改稿换声：toml 升 indextts＋填 ref 指纹 → tts --allow-voice-switch --final-voice → render → qa → check → captions → render --final；en 追配独立触发 | [07](references/07-tts-voice.md) |
+| 评审后重配音（本人声音） | 零改稿换声：toml 升 indextts＋填 ref 指纹 → tts --allow-voice-switch --final-voice → render → qa → check → captions → 过 ⑨ 门 → render --final；en 追配独立触发 | [07](references/07-tts-voice.md) |
 | 交付归档 | 终渲后显式 `deliver`；根路径 `--root`/env `VIBE_VIDEO_DELIVER_ROOT`（一次性/持久，不进 toml） | 速查表 ⑩ |
 | 环境 / 状态排障 | `pipeline.py doctor`（配置/时序/指纹/TTS/浏览器）/ `status` | [PIPELINE.md §三](references/PIPELINE.md) |
 | 本 Skill 自身缺陷或改进 | 走 RSI 回路，不顺手改 `$T` | [RSI.md](RSI.md) |
@@ -42,7 +42,7 @@ uv run --no-project $T/scripts/scaffold.py --init-workspace <目录>   # 即 $W
 #    样本指纹可选（首次重配前），写进 $V/refs.toml（刻意不代做）
 uv run --no-project $T/scripts/scaffold.py <slug> --title "本集标题"
 
-# 3) ①–⑥ 内容层：research/ 取证 → planning.md → narration.md → storyboard.md；
+# 3) ①–⑥ 内容层：research/ 取证 → planning.md → narration.md → 过 ⑤ 门 → storyboard.md；
 #    循环「改稿 → build → check」至零 FAIL
 uv run --no-project $T/scripts/pipeline.py --project $P build
 uv run --no-project $T/scripts/pipeline.py --project $P check
@@ -54,7 +54,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P tts    # 秒级幂等
 #    装依赖先 npm view remotion version 对照最新（规则见 §九）
 cd $P/video && pnpm install && ./node_modules/.bin/tsc --noEmit
 
-# 6) ⑨ 循环「修场景 → render → qa」至零 FAIL，过 ⑨ 门才终渲
+# 6) ⑨ 循环「修 → render → qa」至零 FAIL，过门才终渲
 uv run --no-project $T/scripts/pipeline.py --project $P render   # → $P/out/draft.mp4
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 6 --check
 
