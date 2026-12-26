@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **提速脚本六处没人盯的行为补上测试**（I-152）：[test_tempo_audio.py](tests/test_tempo_audio.py) 新增六条：换速率后从 raw take 重算；缺 `.tempo` 标记时 `--check` 报错；manifest 里别的字段和顺序原样留着，排版固定 `indent=1`；中途失败或被 Ctrl-C 都不留临时文件；mp3、`.sha`、`.tempo` 是指到集外的软链就拒绝；真 ffmpeg 变速不变调。最后一条要用环境变量 `VIBE_VIDEO_FFMPEG` 指到一个 ffmpeg 才跑，没设或指的不是文件就跳过。每处都改坏试过，对应的那条会红。脚本本身没动。背景见 [台账](docs/.agents/issue.md)。
+
 ### Fixed
 
 - **提速脚本遇到坏 mp3，报一行 ERROR 点名文件**（I-151）：素材库或 `public/audio` 里坏了一句，[tempo_audio.py](scripts/tempo_audio.py) 原先抛 24 行 traceback，不说是哪个文件；提速时还会先改掉排在它前面的几句。现在报一行 `ERROR`，写明是哪个文件、怎么处置，退出码仍是 1，`--check` 和提速两条路都一样。提速先把要读的 raw take 和已加速的 mp3 都读一遍，坏一份就停，`public/audio` 里一个文件都不动。没有读权限这类系统错误另报「打不开」，不叫人删文件。素材库缺这一句时的提示也改了：原先让人直接重跑 `tts`，集里已加速的 mp3 会被它当成 raw 存回去，再提速就快了两遍，`--check` 也看不出来；现在先删掉已加速的再跑。截断的、开头完好后面乱码的 mp3 照样读得出时长，这里认不出来。背景见 [台账](docs/.agents/issue.md)。

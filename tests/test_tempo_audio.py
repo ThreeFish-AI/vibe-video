@@ -2,20 +2,22 @@
 
 背景：`tts` 产物恒为 1.0× raw take，整集提速是独立的 atempo 后处理——速率 SSOT =
 timing.json 的 `narrationTempo`，源恒为 tts-store 的 raw take，结果回写 manifest 的
-durationSec。此处钉死：速率读数与校验、raw 缺失整体拒绝（不留半成品）、幂等跳过、
-manifest 回写、--check 的两道容差判定（manifest↔实测 DUR_TOL、实测↔raw/rate RAW_TOL，
-后者即编码器首尾填充口径）、坏 mp3 的一行 ERROR。
+durationSec。此处钉死：速率读数与校验、raw 缺失整体拒绝（不留半成品）、幂等跳过、换速率
+从 raw 重算、manifest 回写、--check 的两道容差判定（manifest↔实测 DUR_TOL、实测↔raw/rate
+RAW_TOL，后者即编码器首尾填充口径）、坏 mp3 的一行 ERROR。
 
 mp3/ffmpeg 边界缺省注入（apply_tempo/check_tempo 的 stretch_fn / duration_fn 接缝）：
 音频文件用占位文本字节（内容编码时长秒数），同 tests/test_tts_store.py 的 `_mk` 先例——
-store 只按字节与 .sha 校验、不解析音频；只有坏 mp3 的用例走真 mutagen，ffmpeg 变速不在
-本文件测试面。tts.py 恢复分支的提示串用源码扫描钉住（防未来恢复路径改动时提示被静默删丢）。
+store 只按字节与 .sha 校验、不解析音频。例外两处：坏 mp3 的用例走真 mutagen，变速不变调
+的用例走 VIBE_VIDEO_FFMPEG 指向的真 ffmpeg（没设就跳过）。tts.py 恢复分支的提示串用源码
+扫描钉住（防未来恢复路径改动时提示被静默删丢）。
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -29,14 +31,18 @@ from tempo_audio import (
     check_tempo,
     main,
     marker_text,
+    mp3_duration,
     pick_kbps,
     read_rate,
+    stretch,
 )
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 
 FAKE_DIGEST = "0123456789abcdef" * 2 + "01234567"
 RATE = 1.25
+#: 真 ffmpeg 的可执行文件；没装可借分集的 `node_modules/.bin/remotion ffmpeg` 包一层脚本
+FFMPEG = os.environ.get("VIBE_VIDEO_FFMPEG", "")
 #: 真 mp3 字节：MPEG-2 Layer III 静音，64 kbps、22.05 kHz、单声道，100 帧 2.6 秒
 GOOD_MP3 = (b"\xff\xf3\x80\xc0" + b"\0" * 204) * 100
 BROKEN_MP3 = b"not an mp3 " * 40
@@ -206,15 +212,102 @@ def test_apply_rejects_when_one_raw_missing_leaves_no_half_state(tmp_path):
     assert calls == []  # 全量预检：任何一句缺失即整体拒绝、不产生半成品
 
 
+def test_rate_change_recomputes_from_raw(tmp_path):
+    """换速率要重算，且从 raw 算：接着已加速的那份算，2.0 会变成 1.25×2.0。"""
+    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
+    raw = {"p4-01": 10.0}
+    _mk_audio(project, raw)
+    store = _mk_store(tmp_path, project.name, raw)
+    audio = project / "video" / "public" / "audio"
+    calls: list[tuple[str, float]] = []
+    kw = dict(stretch_fn=_fake_stretch_calls(calls), duration_fn=_fake_duration)
+    rates = (RATE, 1.2, 2.0, 1.0)  # 1.25 与 1.2 只差在第二位小数，标记不能混
+    for rate in rates:
+        stats = apply_tempo(project, rate, store, [], **kw)
+        assert stats["stretched"] == 1, f"速率改成 {rate} 没重算"
+        assert _fake_duration(audio / "p4-01.mp3") == pytest.approx(10.0 / rate)
+        assert check_tempo(project, rate, store, duration_fn=_fake_duration) == []
+    assert calls == [(f"p4-01.{FAKE_DIGEST[:12]}.mp3", rate) for rate in rates]
+
+
+def test_apply_keeps_other_manifest_fields_and_layout(tmp_path):
+    """只改 durationSec：别的字段和顺序原样留着，中文不转义，排版固定 indent=1（同 tts.py）。"""
+    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
+    raw = {"p4-01": 10.0, "p4-02": 8.0}
+    _mk_audio(project, raw)
+    store = _mk_store(tmp_path, project.name, raw)
+    manifest = project / "video" / "public" / "audio" / "manifest.json"
+    items = json.loads(manifest.read_text(encoding="utf-8"))
+    items[0] |= {"cue": {"emo": "calm", "alpha": 0.3}, "blockSplit": "fallback"}
+    manifest.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
+    apply_tempo(
+        project,
+        RATE,
+        store,
+        [],
+        stretch_fn=_fake_stretch_calls([]),
+        duration_fn=_fake_duration,
+    )
+    want = [it | {"durationSec": raw[it["id"]] / RATE} for it in items]
+    assert manifest.read_text(encoding="utf-8") == (
+        json.dumps(want, ensure_ascii=False, indent=1) + "\n"
+    )
+
+
+@pytest.mark.parametrize("error", [TempoError("ffmpeg 失败"), KeyboardInterrupt()])
+def test_failed_stretch_leaves_no_temp_file(tmp_path, error):
+    """第二句写到一半失败或被 Ctrl-C：不留临时文件，它原来的 mp3 还在，也没打上「已加速」标记。"""
+    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
+    raw = {"p4-01": 10.0, "p4-02": 8.0}
+    _mk_audio(project, raw)
+    store = _mk_store(tmp_path, project.name, raw)
+    audio = project / "video" / "public" / "audio"
+    before = {p.name for p in audio.iterdir()}
+
+    def fails_halfway(src: Path, dst: Path, rate: float, _ffmpeg: list[str]) -> None:
+        dst.write_text(f"{float(src.read_text()) / rate:.6f}", encoding="utf-8")
+        if src.name.startswith("p4-02"):
+            raise error
+
+    with pytest.raises(type(error)):
+        apply_tempo(
+            project,
+            RATE,
+            store,
+            [],
+            stretch_fn=fails_halfway,
+            duration_fn=_fake_duration,
+        )
+    assert {p.name for p in audio.iterdir()} == before | {"p4-01.tempo"}
+    assert _fake_duration(audio / "p4-02.mp3") == 8.0
+
+
 def test_rate_one_copies_raw_verbatim(tmp_path):
     """rate=1.0 直拷 raw（真实 stretch 的无 ffmpeg 分支）。"""
-    from tempo_audio import stretch
-
     src = tmp_path / "raw.mp3"
     src.write_bytes(b"\x00\x01\x02raw-bytes")
     dst = tmp_path / "out.mp3"
     stretch(src, dst, 1.0, [])  # ffmpeg 参数不会被触碰
     assert dst.read_bytes() == src.read_bytes()
+
+
+@pytest.mark.skipif(
+    not Path(FFMPEG).is_file(), reason="VIBE_VIDEO_FFMPEG 没设，或指的不是文件"
+)
+def test_real_ffmpeg_speeds_up_without_pitch_shift(tmp_path):
+    """440 Hz 加速 1.25 倍：时长按速率缩短，听到的还是 440 Hz（重采样式的加速会到 550 Hz）。"""
+    import numpy as np
+    import soundfile as sf
+
+    sr = 22050
+    tone = 0.4 * np.sin(2 * np.pi * 440 * np.arange(4 * sr) / sr)
+    src, dst = tmp_path / "raw.mp3", tmp_path / "out.mp3"
+    sf.write(src, tone, sr, format="MP3")
+    stretch(src, dst, RATE, [FFMPEG])
+    assert mp3_duration(dst) == pytest.approx(mp3_duration(src) / RATE, abs=RAW_TOL)
+    heard, sr = sf.read(dst)
+    peak = np.abs(np.fft.rfft(heard)).argmax() * sr / len(heard)
+    assert peak == pytest.approx(440, abs=5)
 
 
 # ---------------- check_tempo：--check 两道容差 ----------------
@@ -291,8 +384,28 @@ def test_check_flags_manifest_duration_drift(tmp_path):
     assert DUR_TOL < RAW_TOL  # 两道容差量级关系钉住（manifest 精度更紧）
 
 
+def test_check_flags_missing_marker(tmp_path):
+    """标记没了：音频和 manifest 都对也要报，没有标记就说不清它是按哪个速率、哪份 raw 算的。"""
+    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
+    raw = {"p4-01": 10.0, "p4-02": 8.0}
+    _mk_audio(project, raw)
+    store = _mk_store(tmp_path, project.name, raw)
+    apply_tempo(
+        project,
+        RATE,
+        store,
+        [],
+        stretch_fn=_fake_stretch_calls([]),
+        duration_fn=_fake_duration,
+    )
+    (project / "video" / "public" / "audio" / "p4-02.tempo").unlink()
+    problems = check_tempo(project, RATE, store, duration_fn=_fake_duration)
+    assert len(problems) == 1
+    assert problems[0].startswith("p4-02: ") and "重跑本脚本" in problems[0]
+
+
 def test_check_flags_stale_marker_as_rerun(tmp_path):
-    """速率已变或标记缺失：--check 必须点名重跑，而不是拿旧标记蒙混。"""
+    """速率已变：--check 必须点名重跑，而不是拿旧标记蒙混。"""
     raw = {"p4-01": 10.0}
     project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
     _mk_audio(project, raw, marks={"p4-01": marker_text(1.1, FAKE_DIGEST)})
@@ -443,6 +556,33 @@ def test_manifest_rejects_illegal_sentence_id(tmp_path):
     store = _mk_store(tmp_path, project.name, {})
     with pytest.raises(TempoError, match="非法句 id"):
         check_tempo(project, RATE, store, duration_fn=_fake_duration)
+
+
+@pytest.mark.parametrize("mode", ["check", "apply"])
+@pytest.mark.parametrize("suffix", ["mp3", "sha", "tempo"])
+def test_symlink_out_of_audio_dir_is_refused(tmp_path, suffix, mode):
+    """句 id 合法、文件却是指到集外的软链：拒绝，不顺着链接去读写集外的文件。"""
+    project = _mk_episode(tmp_path, timing={"narrationTempo": RATE})
+    raw = {"p4-01": 10.0}
+    _mk_audio(project, raw, marks={"p4-01": marker_text(RATE, FAKE_DIGEST)})
+    store = _mk_store(tmp_path, project.name, raw)
+    link = project / "video" / "public" / "audio" / f"p4-01.{suffix}"
+    outside = link.rename(tmp_path / link.name)
+    link.symlink_to(outside)
+    before = outside.read_bytes()
+    with pytest.raises(TempoError, match=f"路径越界：p4-01.{suffix}"):
+        if mode == "check":
+            check_tempo(project, RATE, store, duration_fn=_fake_duration)
+        else:
+            apply_tempo(
+                project,
+                RATE,
+                store,
+                [],
+                stretch_fn=_fake_stretch_calls([]),
+                duration_fn=_fake_duration,
+            )
+    assert outside.read_bytes() == before
 
 
 # ---------------- tts.py 恢复分支提示（源码扫描防静默删丢） ----------------
