@@ -44,7 +44,7 @@ uv run --no-project $T/scripts/captions.py --project $P
 uv run --no-project $T/scripts/pipeline.py --project $P deliver
 ```
 
-**双语集（en 版）**：终渲 `pipeline.py --project $P render --final --lang en` → `out/final.en.mp4`；字幕 `captions --lang en` → `out/captions.en.{srt,vtt}`；归档 `deliver --lang en` → `<根>/<系列id>/<集标题> vN.en.mp4`（**版本号按语言独立**，与 zh 版互不抬号；标题暂仍取 series.json 的 zh 标题——英文标题字段属后续演进），字幕按 `captions.en.{srt,vtt}` 同名带出为 `<集标题> vN.en.{srt,vtt}`。完成行按语言分打（`>> render 完成（en，…s）`），某语言失败不打该语言完成行。Agent 自动化抽帧自检一律走 Headless `qa_frames.py` / `remotion still`（严禁自动拉起可见浏览器窗口）；仅当用户显式要求人工交互预览英文版时才运行 `remotion studio --props='{"lang":"en"}'`。
+**双语集（en 版）**：英文草渲过 ⑨ 门 → 终渲 `pipeline.py --project $P render --final --lang en` → `out/final.en.mp4`；字幕 `captions --lang en` → `out/captions.en.{srt,vtt}`；归档 `deliver --lang en` → `<根>/<系列id>/<集标题> vN.en.mp4`（**版本号按语言独立**，与 zh 版互不抬号；标题暂仍取 series.json 的 zh 标题——英文标题字段属后续演进），字幕按 `captions.en.{srt,vtt}` 同名带出为 `<集标题> vN.en.{srt,vtt}`。完成行按语言分打（`>> render 完成（en，…s）`），某语言失败不打该语言完成行。Agent 自动化抽帧自检一律走 Headless `qa_frames.py` / `remotion still`（严禁自动拉起可见浏览器窗口）；仅当用户显式要求人工交互预览英文版时才运行 `remotion studio --props='{"lang":"en"}'`。
 
 - [ ] `out/final.mp4`（1080p30，h264/aac192K；`remotion ffmpeg -i` 核流摘要）
 - [ ] `out/captions.srt` + `out/captions.vtt`

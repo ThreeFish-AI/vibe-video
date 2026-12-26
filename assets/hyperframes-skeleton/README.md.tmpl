@@ -32,7 +32,8 @@ uv run --no-project $T/scripts/source_ledger.py --project $P verify
 uv run --no-project $T/scripts/pipeline.py --project $P build
 uv run --no-project $T/scripts/pipeline.py --project $P check --check-scenes
 
-# ③ 配音（参数全部取自 pipeline.toml，勿在命令行另写 --style/--ref）
+# ③ 配音（改过稿的先过 ⑤ 门：正集、大集要用户审过文案，见 $T/references/05-prose-refinement.md）
+#    参数全部取自 pipeline.toml，勿在命令行另写 --style/--ref
 uv run --no-project $T/scripts/pipeline.py --project $P tts --plan   # 排期对账
 uv run --no-project $T/scripts/pipeline.py --project $P tts
 
