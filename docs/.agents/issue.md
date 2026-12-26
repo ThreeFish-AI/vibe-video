@@ -2305,7 +2305,7 @@
 **处理方式**：PR [#131](https://github.com/ThreeFish-AI/vibe-video/pull/131)（分支 `ThreeFish-AI/rsi-147-two-user-stops`）。用户看过以后，用 `pipeline.py approve script|draft --said '<用户原话>'` 记一笔；没记、或者之后又变了，脚本就拦。规则只写在 [02](../../references/02-planning.md)「停下来给用户看」一处，别的文档只留「过 ⑤ 门」「过 ⑨ 门」。
 
 - **记录**：`script/approvals[.<lang>].json`，一种语言一份，进 Git，实现在 [approvals.py](../../scripts/approvals.py)。文案按句存去掉读音标注的原文；没照 `narration.en.lock.json` 存指纹，因为拦住时要说出原来是什么、现在是什么，小改还要比数字，这些从指纹里算不回来。草渲存来源文件的指纹（`video/` 下影响成片的文件，加这个语言的配音清单），取自开渲那一刻：渲染要几分钟，途中改的代码不在草渲里，只比修改时间看不出来。
-- **配音的门**放在 [tts.py](../../scripts/tts.py) 里，编排入口、工程薄包装、`tts_resume.py` 三条路都经过它。`tts.py` 不 import 同目录模块（`test_tts_lang_mirror.py` 执法），所以起子进程问 `approvals.py`，每次多花约 0.25 秒；没选开口子 import，因为那条边界靠「一个都不许」才好守，`approvals.py` 自己又要用 langs、engines 几个模块。**终渲的门**在 `pipeline.py render --final`，两个引擎都经过。
+- **配音的门**放在 [tts.py](../../scripts/tts.py) 里，编排入口、工程薄包装、`tts_resume.py` 三条路都经过它。`tts.py` 不 import 同目录模块（`test_tts_lang_mirror.py` 执法），所以起子进程问 `approvals.py`，每次多花 0.1 到 0.3 秒；没选开口子 import，因为那条边界靠「一个都不许」才好守，`approvals.py` 自己又要用 langs、engines 几个模块。**终渲的门**在 `pipeline.py render --final`，两个引擎都经过。
 - **小改**（机器门逼出来的减字、避开读错的字）用 `approve script --minor`，不用再等用户，但脚本守着界限：先点过头；不加句、不删句、不挪句；数字和用户看过的那版一样（[numerals.py](../../scripts/numerals.py) 把「3-5 倍」和「三到五倍」认成一样）。
 - **草集不拦**：头部写着草集、主语言、edge 三样都占才放行。没写档位、没有 `planning.md`、写了两行对不上的，都按正集拦。
 - **绕得开的命令**一并删掉：08、10、VOICE-CLONING 里直接渲 `final.mp4` 的命令，和骨架 `package.json` 的 `render`、`render:draft` 两个脚本。
