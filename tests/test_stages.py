@@ -42,6 +42,7 @@ import paths  # noqa: E402 - conftest 已注入 scripts/
 from helpers import (  # noqa: E402 - conftest 已注入 scripts/
     ADDED_SENTENCE,
     edit_narration,
+    lines_with,
     offline_doctor_project,
     timing_constants,
 )
@@ -519,6 +520,59 @@ def test_router_gates_match_stages():
         f"只核到 {checked} 行（链接列形态变了？本门不得空转）"
     )
     assert not drift, "速查表门列与 stages.toml 漂移：\n  " + "\n  ".join(drift)
+
+
+# ---------------- 两处停给用户看（I-147）----------------
+
+
+def _section(text: str, heading_start: str) -> str:
+    """→ 以 heading_start 起头的二级节正文（到下一个 `## ` 止）；找不到即报错。"""
+    lines = text.split("\n")
+    start = next(
+        (i for i, ln in enumerate(lines) if ln.startswith(heading_start)), None
+    )
+    assert start is not None, f"找不到以 {heading_start!r} 起头的节（节名改了？）"
+    end = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")),
+        len(lines),
+    )
+    return "\n".join(lines[start:end])
+
+
+def _spec(stage_id: str) -> str:
+    """→ 该阶段规格全文（按 stages.toml 的 skill 指针取，不写死文件名）。"""
+    st = next(s for s in stages() if s["id"] == stage_id)
+    return (SKILL_ROOT / st["skill"]).read_text(encoding="utf-8")
+
+
+def test_prose_gate_needs_user_review_and_05_repeats_it():
+    """⑤ 的门写明正集、大集要用户审过文案，05 第十节的通过门与它逐字一致（I-147）。
+
+    只收子代理和机器的结论时，照规格走会从文案一路做到终渲，用户没有机会改稿。
+    """
+    gate = next(s["gate"] for s in stages() if s["id"] == "prose-refinement")
+    assert "用户审过文案" in gate, f"⑤ 的门没有「用户审过文案」：{gate!r}"
+    acceptance = _section(_spec("prose-refinement"), "## 十、验收")
+    assert gate in acceptance, f"05 第十节的通过门与 stages.toml 不一致，应含：{gate}"
+
+
+def test_planning_tier_says_drafts_never_stop_and_unattended_stops():
+    """02 的档位一节写明：草集两处都不停；没人在场的会话停在那里（I-147）。"""
+    tier = _section(_spec("planning"), "## 成本档位与开工门")
+    assert lines_with(tier, "草集", "不停"), "02 档位一节没写草集不停"
+    assert lines_with(tier, "没人在场", "停"), "02 档位一节没写没人在场时停下来"
+
+
+def test_final_render_prerequisite_needs_user_watching_draft():
+    """10 的前置写明用户看过草渲，并指到 09 该给用户看什么（I-147）。
+
+    「人工目检通过」读起来像有人看过，实际是 Agent 自己照目检清单看抽帧。
+    """
+    first_quote = next(
+        ln for ln in _spec("final-render").split("\n") if ln.startswith("> 前置")
+    )
+    assert "用户" in first_quote and "草渲" in first_quote, first_quote
+    assert "09-render-qa.md" in first_quote, "10 的前置没有指到 09"
 
 
 #: SKILL.md 的 qa 调用行：取子命令后的实参（止于行尾注释）。

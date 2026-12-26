@@ -54,7 +54,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P tts    # 秒级幂等
 #    装依赖先 npm view remotion version 对照最新（规则见 §九）
 cd $P/video && pnpm install && ./node_modules/.bin/tsc --noEmit
 
-# 6) ⑨ 循环「修场景 → render → qa」至零 FAIL，才放行终渲
+# 6) ⑨ 循环「修场景 → render → qa」至零 FAIL，过 ⑨ 门才终渲
 uv run --no-project $T/scripts/pipeline.py --project $P render   # → $P/out/draft.mp4
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 6 --check
 
@@ -74,11 +74,11 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver   # → <根>/<�
 | ② 策划案 | 受众/结构/钩子候选矩阵/视觉契约（色彩语义） | [02](references/02-planning.md) | —（authored） | planning.md 六节齐 + 钩子候选矩阵 + 档位声明 |
 | ③ 逐字稿 | `narration.md` ★单一事实源 | [03](references/03-narration.md) | `build` | build_narration.py 通过（narration.json 是派生物） |
 | ④ 双重校验 | 真实性回溯 + 易懂性 | [04](references/04-verification.md) | `check` | RISKY=0 且 REWRITE=0 |
-| ⑤ 成文优化 | 四稿按结构→衔接→句子→词句四层 pass 改成人写模样；只改表达不改事实 | [05](references/05-prose-refinement.md) | —（authored；改后 `build` + `check`，无分镜时 `check_script.py --pre-tts`） | 成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0 |
+| ⑤ 成文优化 | 四稿按结构→衔接→句子→词句四层 pass 改成人写模样；只改表达不改事实 | [05](references/05-prose-refinement.md) | —（authored；改后 `build` + `check`，无分镜时 `check_script.py --pre-tts`） | 成文评审 REWRITE=0 且改动句复核 RISKY=0、REWRITE=0；正集、大集另须用户审过文案 |
 | ⑥ 分镜表 | 前四列 + 可选 Visual Lock；Morph 见 06 | [06](references/06-storyboard.md) | `check --check-scenes` | beat 覆盖率无缺句（--check-scenes 分镜↔代码互比） |
 | ⑦ TTS 配音 | edge 草声直配（全程默认）；IndexTTS-2.5 克隆本人点名后升档（manifest 契约一致） | [07](references/07-tts-voice.md) | `tts` / `captions` | edge 草声直行；indextts 另过本人显式授权（--final-voice）+ refs 指纹门 + 试听定档 + ETA 排期 |
 | ⑧ 场景实现 | 代码动画；动效走 `src/motion/` | [08](references/08-remotion-implementation.md) | 工程内直调 `tsc --noEmit` 与 motion 测试 | tsc --noEmit 零错误 + 七条渲染红线 + 运动层铁律；HF 集 lint 零 error + seek 红线 |
-| ⑨ 草渲 + 抽帧 QA | 草渲与 Transition/Loop 抽帧 | [09](references/09-render-qa.md) | `render` + `qa` | qa --check 自动体检零 FAIL（含尾幕渐黑必查） |
+| ⑨ 草渲 + 抽帧 QA | 草渲与 Transition/Loop 抽帧 | [09](references/09-render-qa.md) | `render` + `qa` | qa --check 自动体检零 FAIL（含尾幕渐黑必查）；正集、大集另须用户看过草渲并同意终渲 |
 | ⑩ 终渲 + 交付 | 1080p30 成片 + srt/vtt 字幕 + 按系列/标题 vN 归档；终渲沿用既有音轨（未显式重配即 edge 成片） | [10](references/10-final-render.md) | `render --final` + `captions` + `deliver` | 实测时长落在 pipeline.toml 的预算窗内 |
 
 ## 关键不变量
@@ -118,7 +118,6 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver   # → <根>/<�
 | [VOICE-CLONING.md](references/VOICE-CLONING.md) | 部署 IndexTTS、备样、选风格档、配音排障 |
 | [SERIES-INTRO.md](references/SERIES-INTRO.md) | 做系列片头时 |
 | [INDEXTTS-2.5-ADVANCED.md](references/INDEXTTS-2.5-ADVANCED.md) | 机制循证、配音调优 |
-| [RSI.md](RSI.md) | 发现本 Skill 自身缺陷或改进项时 |
 | [README.md](README.md) | 安装/更新/依赖 |
 
 ## 相邻技能协作

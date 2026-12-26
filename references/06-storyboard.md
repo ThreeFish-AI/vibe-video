@@ -1,6 +1,6 @@
 # Stage ⑥ 分镜表生成（skill 规格 · 06）
 
-> Stage ⑥：把逐字稿切「镜」，产出 `script/storyboard.md`——Remotion 场景组件的实现规格。
+> Stage ⑥：把逐字稿切「镜」，产出 `script/storyboard.md`——Remotion 场景组件的实现规格。正集、大集等用户审过文案再动笔（停法见 [02「成本档位与开工门」](./02-planning.md)）。
 
 **目录**：产出结构 · archify 资产标注规范 · 切镜规则 · 镜头语言标注 · Morph Continuity 建模规则 · 验收
 

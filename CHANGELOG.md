@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- **正集和大集在文案后、草渲后各停一次给用户看**（I-147）：⑤ 的门加「正集、大集另须用户审过文案」，⑨ 的门加「正集、大集另须用户看过草渲并同意终渲」，[SKILL.md](SKILL.md) 速查表逐字同步，为守住正文 8000 字符的上限，删了「按需加载」表里和别处重复的 RSI.md 一行。怎么停只写在 [02 规格](references/02-planning.md)「成本档位与开工门」：草集两处都不停；没人在场的会话停在那里，把产物路径和要用户定的事写进收尾消息；用户已经明说过的不再问。[05 规格](references/05-prose-refinement.md) 第十节和 [09 规格](references/09-render-qa.md) 新节各写给用户看什么、要用户定什么，[10 规格](references/10-final-render.md) 的前置写清自动体检、Agent 看抽帧、用户看草渲各是谁做的事。此前规格没有要求停，Agent 会从 ① 一路做到 ⑩；画面做完用户才提意见，改一句要连分镜、配音、场景一起返工。背景见 [台账](docs/.agents/issue.md)。
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
