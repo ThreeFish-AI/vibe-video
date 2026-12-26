@@ -1,7 +1,7 @@
 """status 的「归档」行（I-053）：归档到第几版、那一版是哪天的、之后旁白改了几句，全部现算。
 
-每条都在 tmp_path 里建真的 Git 仓库：提交时间用 GIT_*_DATE 定，归档文件的时间用 os.utime 定。
-status 只读：查不到时退出码仍是 0，写出原因，不许说成没归档或「没改」。
+句数只跟最新那一版带出的字幕（`<标题> vN.srt`，一句一条）比，归档文件的时间用 os.utime 定。
+status 只读：查不到、比不出时退出码仍是 0，写出原因，不许说成没归档或「没改」，也不给数字。
 """
 
 from __future__ import annotations
@@ -9,8 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
-import subprocess
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -18,41 +17,22 @@ from types import SimpleNamespace
 
 import pytest
 
-import deliver  # conftest 已把 scripts/ 注入 sys.path
+import captions  # conftest 已把 scripts/ 注入 sys.path
+import deliver
 import pipeline
-from helpers import lines_with
+from helpers import lines_with, timing_constants
 
 TITLE = "测试集"
 EP = "episodes/demo/ep1"
 #: 初稿三句。刻意不写 `## Pn` 标题：归档行只认句行，不要求整份旁白过得了 build。
 DRAFT = {"p0-01": "这是第一句。", "p0-02": "这是第二句。", "p0-03": "这是第三句。"}
-#: 改过两句的一稿。
-REVISED = DRAFT | {"p0-01": "第一句改过了。", "p0-02": "第二句改过了。"}
+UNCHANGED = "之后旁白没改"
+CANNOT = "比不出之后旁白改了几句"
 
 
 def write_narration(ep: Path, lines: dict[str, str], name: str = "narration.md"):
     body = "".join(f"- [{sid}] {text}\n" for sid, text in lines.items())
     (ep / "script" / name).write_text(f"# 旁白\n\n{body}", encoding="utf-8")
-
-
-def git(ws: Path, day: str, *args: str) -> None:
-    """提交时间定在 day 正午；不读本机的 git 配置和环境，免得签名和钩子串进来。"""
-    at = f"{day}T12:00:00"
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {
-        "GIT_AUTHOR_DATE": at,
-        "GIT_COMMITTER_DATE": at,
-        "GIT_CONFIG_GLOBAL": os.devnull,
-        "GIT_CONFIG_NOSYSTEM": "1",
-    }
-    who = ["-c", "user.name=t", "-c", "user.email=t@t"]
-    subprocess.run(
-        ["git", *who, *args], cwd=ws, env=env, check=True, capture_output=True
-    )
-
-
-def commit(ws: Path, day: str) -> None:
-    git(ws, day, "add", "-A")
-    git(ws, day, "commit", "-qm", day)
 
 
 def register(ws: Path, **changes) -> None:
@@ -65,26 +45,16 @@ def register(ws: Path, **changes) -> None:
     )
 
 
-@pytest.fixture(scope="module")
-def seed(tmp_path_factory) -> Path:
-    """登记好的一集，初稿 2026-03-01 提交。只建一次，每条用例拷一份：起 git 进程慢。"""
-    ws = tmp_path_factory.mktemp("seed") / "ws"
+@pytest.fixture()
+def box(tmp_path, monkeypatch) -> SimpleNamespace:
+    """登记好的一集，旁白是初稿；归档目录配好了，里面还没有成片。"""
+    for key in [k for k in os.environ if k.startswith("VIBE_VIDEO_")]:
+        monkeypatch.delenv(key)
+    ws, archive = tmp_path / "ws", tmp_path / "archive"
     (ws / EP / "script").mkdir(parents=True)
     (ws / ".vibe-video-root").touch()
     register(ws)
     write_narration(ws / EP, DRAFT)
-    git(ws, "2026-03-01", "init", "-qb", "main")
-    commit(ws, "2026-03-01")
-    return ws
-
-
-@pytest.fixture()
-def box(seed, tmp_path, monkeypatch) -> SimpleNamespace:
-    """本条用例自己的工作区；归档目录配好了，里面还没有成片。"""
-    for key in [k for k in os.environ if k.startswith(("VIBE_VIDEO_", "GIT_"))]:
-        monkeypatch.delenv(key)
-    ws, archive = tmp_path / "ws", tmp_path / "archive"
-    shutil.copytree(seed, ws)
     archive.mkdir()
     monkeypatch.setenv("VIBE_VIDEO_WORKSPACE", str(ws))
     monkeypatch.setenv(deliver.ENV_ROOT, str(archive))
@@ -100,6 +70,19 @@ def put_archive(box, name: str, when: str) -> None:
     os.utime(f, (at, at))
 
 
+def srt(*said: str) -> str:
+    """→ 一句一条的字幕文件全文，由 captions 自己的渲染函数写；said 照原样写进去。"""
+    return captions.render_srt([(i, i + 0.9, t) for i, t in enumerate(said, 1)])
+
+
+def put_captions(box, name: str, *said: str) -> Path:
+    """往归档目录放一份字幕；不给 said 就是初稿那三句，句尾的「。」已经剥掉。"""
+    f = box.archive / "demo" / name
+    said = said or [captions.strip_tail(t, "zh") for t in DRAFT.values()]
+    f.write_text(srt(*said), encoding="utf-8")
+    return f
+
+
 def archive_rows(box, capsys, *langs: str) -> list[str]:
     """跑一次 status：退出码必须是 0，每种语言正好一行「归档」。"""
     langs = langs or ("zh",)
@@ -113,74 +96,101 @@ def archive_rows(box, capsys, *langs: str) -> list[str]:
 
 
 def test_latest_version_its_date_and_changed_sentences(box, capsys):
-    """v10 排在 v2 后面；拿归档前最后一稿比；新增、删除、改字各算一句，没提交的也算。"""
-    put_archive(box, f"{TITLE} v1.mp4", "2026-03-02")
+    """v10 排在 v2 后面；只跟 v10 的字幕比；新增、删除、改字各算一句，合计 3 句。"""
     put_archive(box, f"{TITLE} v2.mp4", "2026-03-05")
     put_archive(box, f"{TITLE} v10.mp4", "2026-03-07")
     (box.archive / "demo" / f"{TITLE} v11.mp4").mkdir()  # 同名目录不是成片
-    third = {"p0-03": "归档前就改过的第三句。"}
-    write_narration(box.ep, DRAFT | third)
-    commit(box.ws, "2026-03-06")
-    now = {"p0-02": "第二句改过了。"} | third  # 删了 p0-01
-    write_narration(box.ep, now)
-    commit(box.ws, "2026-03-09")
-    write_narration(box.ep, now | {"p0-04": "新加的第四句，还没提交。"})
-    want = "  归档  v10（2026-03-07），之后旁白改了 3 句（和 2026-03-06 提交的那份比）"
-    assert archive_rows(box, capsys) == [want]
+    put_captions(box, f"{TITLE} v2.srt", "旧版第一句")
+    put_captions(box, f"{TITLE} v10.srt")
+    now = {"p0-02": "第二句改过了。", "p0-03": DRAFT["p0-03"], "p0-04": "新加的一句。"}
+    write_narration(box.ep, now)  # 删了 p0-01
+    assert archive_rows(box, capsys) == ["  归档  v10（2026-03-07），之后旁白改了 3 句"]
 
 
 @pytest.mark.parametrize(
-    "second", ["这是第二句。", "这是第<二|ER4>句。"], ids=["untouched", "marks-only"]
+    "said, now, since",
+    [
+        pytest.param("甲乙丙", "甲。 乙。 丙。", UNCHANGED, id="untouched"),
+        pytest.param("甲乙丙", "甲。 <乙|YI3>。 丙", UNCHANGED, id="marks-and-tail"),
+        # 2026-09-14 以前导出的字幕，句尾的「。」还在
+        pytest.param(
+            ("甲。", "乙。"), "甲。 乙。", UNCHANGED, id="tail-kept-in-captions"
+        ),
+        pytest.param("甲乙丙", "甲。 丁。 丙。", "之后旁白改了 1 句", id="reworded"),
+        pytest.param("甲乙丙", "甲。 丁。 乙。 丙。", "之后旁白改了 1 句", id="added"),
+        pytest.param("甲乙丙", "乙。 丙。", "之后旁白改了 1 句", id="first-deleted"),
+        pytest.param("甲乙丙", "丁。 甲。 乙。", "之后旁白改了 2 句", id="both-ends"),
+        pytest.param("甲乙丙", "乙。 甲。 丙。", "之后旁白改了 2 句", id="swapped"),
+        pytest.param("甲甲", "甲。", "之后旁白改了 1 句", id="one-of-two-alike"),
+        pytest.param("甲乙丙", "丁。 戊。", "之后旁白改了 3 句", id="all-new"),
+    ],
 )
-def test_same_wording_counts_as_unchanged(box, capsys, second):
-    """一字没动，或只加了发音标注，都算没改。"""
+def test_counts_the_fewest_edits_in_order(box, capsys, said, now, since):
+    """按顺序比，改字、加一句、删一句各算一句，取最少的改法；读音标注和句尾的「。」不算。
+
+    句 id 不参与：重排过编号、字没变的不算改；两句换先后算两句。
+    """
     put_archive(box, f"{TITLE} v1.mp4", "2026-03-07")
-    write_narration(box.ep, DRAFT | {"p0-02": second})
-    assert archive_rows(box, capsys) == ["  归档  v1（2026-03-07），之后旁白没改"]
+    put_captions(box, f"{TITLE} v1.srt", *said)
+    write_narration(box.ep, {f"p0-{i:02}": t for i, t in enumerate(now.split(), 1)})
+    assert archive_rows(box, capsys) == [f"  归档  v1（2026-03-07），{since}"]
 
 
-def test_each_language_is_counted_on_its_own(box, capsys):
-    """双语集：版本号、日期、句数各算各的，中文改稿不算到英文头上。"""
-    en = {"p0-01": "One.", "p0-02": "Two.", "p0-03": "Three."}
+def test_each_language_is_compared_with_its_own_captions(box, capsys):
+    """双语集各比各的；英文句尾只剥单个「.」，省略号留着，和导出字幕时一样。"""
+    en = {"p0-01": "One.", "p0-02": "Wait...", "p0-03": "Three?"}
     write_narration(box.ep, en, "narration.en.md")
-    commit(box.ws, "2026-03-02")
     put_archive(box, f"{TITLE} v3.mp4", "2026-03-07")
+    put_captions(box, f"{TITLE} v3.srt")
     put_archive(box, f"{TITLE} v1.en.mp4", "2026-03-08")
+    put_captions(box, f"{TITLE} v1.en.srt", "One", "Wait...", "Three?")
     write_narration(box.ep, DRAFT | {"p0-01": "第一句改过了。"})
-    changed = en | {"p0-01": "First.", "p0-02": "Second."}
-    write_narration(box.ep, changed, "narration.en.md")
     assert archive_rows(box, capsys, "zh", "en") == [
-        "  归档  v3（2026-03-07），之后旁白改了 1 句（和 2026-03-01 提交的那份比）",
-        "  归档  v1（2026-03-08），之后旁白改了 2 句（和 2026-03-02 提交的那份比）",
+        "  归档  v3（2026-03-07），之后旁白改了 1 句",
+        "  归档  v1（2026-03-08），之后旁白没改",
     ]
 
 
-def test_bad_bytes_in_history_and_worktree(box, capsys):
-    """历史里和工作区里的旁白都有坏字节：照样按句比，不崩。"""
+def test_what_deliver_brings_out_is_what_status_reads(box, capsys, monkeypatch):
+    """从旁白一路真跑 build 的解析、captions 导出、deliver 归档：刚归档完是没改，改一句是 1 句。"""
+    from build_narration import parse_md
+
     md = box.ep / "script" / "narration.md"
-    md.write_bytes(md.read_bytes() + b"- [p0-04] \xff\xfe\n")
-    commit(box.ws, "2026-03-02")
-    put_archive(box, f"{TITLE} v1.mp4", "2026-03-07")
-    md.write_bytes(md.read_bytes() + b"- [p0-05] \xff\n")
-    want = "  归档  v1（2026-03-07），之后旁白改了 1 句（和 2026-03-02 提交的那份比）"
-    assert archive_rows(box, capsys) == [want]
+    md.write_text(
+        "# 旁白\n\n## P0 开场\n\n- [p0-01] 这是<行|HANG2>业惯例。\n"
+        "- [p0-02] 数字是 3.5%，对吗？\n\n## P1 收尾\n\n- [p1-01] 完了……\n",
+        encoding="utf-8",
+    )
+    items = [it | {"durationSec": 1.5} for it in parse_md(md, None)[0]]
+    audio = box.ep / "video" / "public" / "audio"
+    audio.mkdir(parents=True)
+    (audio / "manifest.json").write_text(json.dumps(items), encoding="utf-8")
+    timing = box.ep / "video" / "src" / "timing.json"
+    timing.parent.mkdir()
+    timing.write_text(json.dumps(timing_constants()), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["captions.py", "--project", str(box.ep)])
+    captions.main()
+    (box.ep / "out" / "final.mp4").write_bytes(b"film")
+    monkeypatch.setattr(sys, "argv", ["deliver.py", "--project", str(box.ep)])
+    assert deliver.main() == 0
+    capsys.readouterr()
+    assert archive_rows(box, capsys)[0].endswith("），之后旁白没改")
+    md.write_text(md.read_text(encoding="utf-8").replace("对吗", "是吗"), "utf-8")
+    assert archive_rows(box, capsys)[0].endswith("），之后旁白改了 1 句")
 
 
 def test_dates_are_in_the_local_timezone(box, capsys, monkeypatch):
-    """归档日期和提交日期都按本地时区：时钟比 UTC 快 14 小时的地方，零点和正午在 UTC 都还是前一天。"""
+    """归档日期按本地时区：时钟比 UTC 快 14 小时的地方，零点在 UTC 还是前一天。"""
     try:
         with monkeypatch.context() as mp:
             mp.setenv("TZ", "UTC-14")  # POSIX 写法，正负号和平常相反
             time.tzset()
-            write_narration(box.ep, REVISED)
-            commit(box.ws, "2026-03-05")
             put_archive(box, f"{TITLE} v1.mp4", "2026-03-07")
-            write_narration(box.ep, DRAFT)
+            put_captions(box, f"{TITLE} v1.srt")
             rows = archive_rows(box, capsys)
     finally:
         time.tzset()
-    want = "  归档  v1（2026-03-07），之后旁白改了 2 句（和 2026-03-05 提交的那份比）"
-    assert rows == [want]
+    assert rows == ["  归档  v1（2026-03-07），之后旁白没改"]
 
 
 @pytest.mark.parametrize("other", ["旧标题 v3.mp4", None], ids=["renamed", "empty"])
@@ -203,98 +213,6 @@ def test_not_found_names_the_directory_it_looked_in(box, capsys, other):
         assert "归档到了别处" in row and "旧版本在旧名下" in row
         assert "还没归档过" not in row
         assert not re.search(r"v\d", row.replace(looked_in, "")), row
-
-
-# ---------------- 归档前那份稿子去哪儿找 ----------------
-
-
-def archive_from_topic(box) -> None:
-    """在 topic 分支上改两句、提交（03-05），再归档 v2（03-07）；人还留在 topic 上。"""
-    git(box.ws, "2026-03-05", "switch", "-qc", "topic")
-    write_narration(box.ep, REVISED)
-    commit(box.ws, "2026-03-05")
-    put_archive(box, f"{TITLE} v2.mp4", "2026-03-07")
-
-
-def squash_to_main(box) -> None:
-    """回 main，把 topic 压成一个提交（03-09，比成片晚）。"""
-    git(box.ws, "2026-03-09", "switch", "-q", "main")
-    git(box.ws, "2026-03-09", "merge", "-q", "--squash", "topic")
-    commit(box.ws, "2026-03-09")
-
-
-def test_archived_from_an_unmerged_branch_seen_from_main(box, capsys):
-    """归档用的稿子在没合并的分支上，main 还是初稿：差两句，不能说「没改」。"""
-    archive_from_topic(box)
-    git(box.ws, "2026-03-09", "switch", "-q", "main")
-    want = "  归档  v2（2026-03-07），之后旁白改了 2 句（和 2026-03-05 提交的那份比）"
-    assert archive_rows(box, capsys) == [want]
-
-
-@pytest.mark.parametrize("ref", ["refs/heads/topic", "refs/remotes/origin/topic"])
-def test_squash_merged_while_the_branch_is_still_around(box, capsys, ref):
-    """squash 合并后 main 上只有比成片晚的提交；原分支还在（本地或远端）就找得到那份稿子。"""
-    archive_from_topic(box)
-    squash_to_main(box)
-    git(box.ws, "2026-03-09", "update-ref", ref, "topic")
-    if "remotes" in ref:
-        git(box.ws, "2026-03-09", "branch", "-qD", "topic")
-    assert archive_rows(box, capsys) == ["  归档  v2（2026-03-07），之后旁白没改"]
-
-
-def test_squash_merged_and_the_branch_is_gone(box, capsys):
-    """原分支删了，只能拿更早的一份比：会多算，但写明了和哪天的比，看得出不能信。"""
-    archive_from_topic(box)
-    squash_to_main(box)
-    git(box.ws, "2026-03-09", "branch", "-qD", "topic")
-    want = "  归档  v2（2026-03-07），之后旁白改了 2 句（和 2026-03-01 提交的那份比）"
-    assert archive_rows(box, capsys) == [want]
-
-
-def test_detached_head_is_searched_too(box, capsys):
-    """游离 HEAD 上的提交不属于任何分支，也要找。"""
-    git(box.ws, "2026-03-05", "switch", "-q", "--detach")
-    write_narration(box.ep, REVISED)
-    commit(box.ws, "2026-03-05")
-    put_archive(box, f"{TITLE} v2.mp4", "2026-03-07")
-    assert archive_rows(box, capsys) == ["  归档  v2（2026-03-07），之后旁白没改"]
-
-
-def test_stash_is_not_a_draft(box, capsys):
-    """stash 里的稿子没有提交过，不能拿来比。"""
-    write_narration(box.ep, REVISED)
-    git(box.ws, "2026-03-05", "stash", "-q")
-    put_archive(box, f"{TITLE} v1.mp4", "2026-03-07")
-    assert archive_rows(box, capsys) == ["  归档  v1（2026-03-07），之后旁白没改"]
-
-
-def test_branch_that_moved_the_episode_away_is_skipped(box, capsys):
-    """别的分支把这一集搬走了，那个提交里没有这个路径：接着往前找，不说「找不到归档前的旁白」。"""
-    git(box.ws, "2026-03-06", "switch", "-qc", "tidy")
-    git(box.ws, "2026-03-06", "mv", EP, "episodes/demo/renamed")
-    commit(box.ws, "2026-03-06")
-    git(box.ws, "2026-03-06", "switch", "-q", "main")
-    put_archive(box, f"{TITLE} v1.mp4", "2026-03-07")
-    assert archive_rows(box, capsys) == ["  归档  v1（2026-03-07），之后旁白没改"]
-
-
-@pytest.mark.parametrize(
-    "rendered, since",
-    [
-        pytest.param("2026-03-05T12:00:00", "之后旁白没改", id="same-second"),
-        pytest.param(
-            "2026-03-05T11:59:59",
-            "之后旁白改了 2 句（和 2026-03-01 提交的那份比）",
-            id="one-second-before",
-        ),
-    ],
-)
-def test_commit_in_the_same_second_counts_as_before(box, capsys, rendered, since):
-    """提交在 03-05 正午：成片同一秒渲好，算提交在前；早一秒，就只能拿上一份比。"""
-    write_narration(box.ep, REVISED)
-    commit(box.ws, "2026-03-05")
-    put_archive(box, f"{TITLE} v1.mp4", rendered)
-    assert archive_rows(box, capsys) == [f"  归档  v1（2026-03-05），{since}"]
 
 
 # ---------------- 查不到：照实写原因 ----------------
@@ -400,6 +318,7 @@ def test_parent_without_permission_is_not_called_missing(box, capsys, monkeypatc
 def test_root_that_can_only_be_entered_is_enough(box, capsys):
     """归档根列不出、但进得去：系列目录照样能查，不报没权限。"""
     put_archive(box, f"{TITLE} v1.mp4", "2026-03-07")
+    put_captions(box, f"{TITLE} v1.srt")
     box.archive.chmod(0o311)
     try:
         rows = archive_rows(box, capsys)
@@ -408,54 +327,70 @@ def test_root_that_can_only_be_entered_is_enough(box, capsys):
     assert rows == ["  归档  v1（2026-03-07），之后旁白没改"]
 
 
-def timeout(*args, **kwargs):
-    raise subprocess.TimeoutExpired("git", 1)
+def compare_says_why(box, capsys, *reason: str) -> None:
+    """版本号和日期照报，只有句数比不出：写原因，一个句数都不给，也不说「没改」。"""
+    (row,) = archive_rows(box, capsys)
+    assert row.startswith("  归档  v10（2026-03-07），") and CANNOT in row, row
+    assert all(r in row for r in reason), row
+    assert "没改" not in row and not re.search(r"\d+\s*句", row), row
+
+
+def test_version_without_captions_is_not_compared_with_an_older_one(box, capsys):
+    """那一版没带字幕：照实说比不出。v2 的字幕就在旁边，也不拿来凑。"""
+    put_archive(box, f"{TITLE} v2.mp4", "2026-03-05")
+    put_captions(box, f"{TITLE} v2.srt")
+    put_archive(box, f"{TITLE} v10.mp4", "2026-03-07")
+    put_captions(box, f"{TITLE} v10.en.srt")  # 英文版的字幕也不算
+    want = "  归档  v10（2026-03-07），这一版没带字幕，比不出之后旁白改了几句"
+    assert archive_rows(box, capsys) == [want]
 
 
 @pytest.mark.parametrize(
-    "breakage, archived_on, reason",
+    "content",
     [
+        pytest.param(b"", id="empty"),
+        pytest.param(b"WEBVTT\n\n00:01.000 --> 00:02.000\n\xe7\x94\xb2\n", id="vtt"),
+        pytest.param(srt("甲", "乙").encode()[:-5], id="cut-short"),
+    ],
+)
+def test_captions_that_are_not_one_per_sentence(box, capsys, content):
+    """字幕是空的、不是 srt、写到一半断了：说读不全，不拿认出来的那几条去数。"""
+    put_archive(box, f"{TITLE} v10.mp4", "2026-03-07")
+    put_captions(box, f"{TITLE} v10.srt").write_bytes(content)
+    compare_says_why(box, capsys, f"{TITLE} v10.srt 读不全")
+
+
+def test_captions_not_in_utf8(box, capsys):
+    put_archive(box, f"{TITLE} v10.mp4", "2026-03-07")
+    put_captions(box, f"{TITLE} v10.srt").write_bytes(srt("甲").encode("gbk"))
+    compare_says_why(box, capsys, f"{TITLE} v10.srt 读不出", "utf-8")
+
+
+@needs_permission_bits
+def test_captions_without_permission(box, capsys):
+    """没权限读字幕，和「没带字幕」分开说。"""
+    put_archive(box, f"{TITLE} v10.mp4", "2026-03-07")
+    put_captions(box, f"{TITLE} v10.srt").chmod(0o000)
+    compare_says_why(box, capsys, f"没有权限读 {TITLE} v10.srt")
+
+
+@pytest.mark.parametrize(
+    "breakage, reason",
+    [
+        pytest.param(Path.unlink, "没有 narration.md", id="missing"),
         pytest.param(
-            lambda box, mp: shutil.rmtree(box.ws / ".git"),
-            "2026-03-07",
-            "不在 Git 仓库",
-            id="not-a-repo",
-        ),
-        pytest.param(
-            lambda box, mp: mp.setenv("PATH", ""),
-            "2026-03-07",
-            "读不到提交历史",
-            id="git-missing",
-        ),
-        pytest.param(
-            lambda box, mp: mp.setattr(pipeline.subprocess, "run", timeout),
-            "2026-03-07",
-            "读不到提交历史",
-            id="git-timeout",
-        ),
-        pytest.param(
-            lambda box, mp: None,
-            "2026-02-20",
-            "Git 历史里找不到归档前的旁白",
-            id="archived-before-first-commit",
-        ),
-        pytest.param(
-            lambda box, mp: (box.ep / "script" / "narration.md").unlink(),
-            "2026-03-07",
-            "现在没有 narration.md",
-            id="no-narration-now",
+            lambda md: md.write_bytes(b"- [p0-01] \xff\n"),
+            "narration.md 读不出",
+            id="not-utf8",
         ),
     ],
 )
-def test_cannot_compare_narration_says_why(
-    box, capsys, monkeypatch, breakage, archived_on, reason
-):
-    """版本号和日期照报，只有句数查不出：写原因，不许写成「没改」或「没提交过」。"""
-    put_archive(box, f"{TITLE} v1.mp4", archived_on)
-    breakage(box, monkeypatch)
-    (row,) = archive_rows(box, capsys)
-    assert row.startswith(f"  归档  v1（{archived_on}），") and reason in row
-    assert "没改" not in row and "没提交过" not in row
+def test_narration_that_cannot_be_read(box, capsys, breakage, reason):
+    """现在的旁白没有了或读不出：同样只写原因。"""
+    put_archive(box, f"{TITLE} v10.mp4", "2026-03-07")
+    put_captions(box, f"{TITLE} v10.srt")
+    breakage(box.ep / "script" / "narration.md")
+    compare_says_why(box, capsys, reason)
 
 
 def test_status_does_not_talk_about_delivering(box, capsys):

@@ -334,58 +334,52 @@ def _day(at: float) -> str:
     return time.strftime("%Y-%m-%d", time.localtime(at))
 
 
-def _narration_since(root: Path, lang: str, at: int) -> str:
-    """→ 从 at（epoch 秒）到现在旁白改了几句：at 之前最后一次提交里的那份，和工作区里的按句 id 比。
-    新增、删除、改字各算一句，只动发音标注不算；比不出来就写原因。
+def _edits(old: list[str], new: list[str]) -> int:
+    """→ 从 old 改成 new 最少动几句：改一句、加一句、删一句各算一句（编辑距离）。"""
+    row = list(range(len(new) + 1))
+    for i, a in enumerate(old, 1):
+        above, row = row, [i]
+        for j, b in enumerate(new):
+            row.append(min(above[j + 1] + 1, row[j] + 1, above[j] + (a != b)))
+    return row[-1]
 
-    本地和远端的分支都找：归档常在合并之前，squash 合并后当前分支上只剩一个比成片晚的提交，
-    归档用的那份稿子留在原分支上。原分支也删了，就只能拿到更早的一份，所以句数后面写明是和
-    哪天提交的那份比的。"""
-    # 惰性：句行文法与去标注的口径唯一在这两处。不用 parse_md：缺 `## Pn` 标题的句子它不收
+
+#: captions.render_srt 写出的一条字幕：序号、时间、一句话。
+SRT_CUE_RE = re.compile(r"^\d+\n[\d:,]+ --> [\d:,]+\n(.+)$", re.MULTILINE)
+
+
+def _narration_since(root: Path, lang: str, srt: Path) -> str:
+    """→ 归档那一版之后旁白改了几句：拿它带出的字幕 srt 和现在的旁白按顺序比。
+
+    字幕一句一条，就是那一版念的字。读音标注和句尾标点不算，口径和导出字幕时一样。
+    比不出来就写原因，不给数字，也不拿别的版本凑。"""
+    # 惰性：句行文法、去标注、剥句尾的口径唯一在这三处。不用 parse_md：缺 `## Pn` 标题的句子它不收
     from build_narration import LINE_RE
+    from captions import strip_tail
     from pron_marks import strip_marks
 
-    def git(*args: str) -> bytes | None:
-        """→ 标准输出；git 不存在、超时、非零退出都是 None。"""
-        try:
-            p = subprocess.run(
-                ["git", "-C", str(root), *args],
-                capture_output=True,
-                timeout=10,
-                check=False,
-            )
-        except (OSError, subprocess.SubprocessError):
-            return None
-        return p.stdout if p.returncode == 0 else None
-
-    def sentences(raw: bytes) -> dict[str, str]:
-        rows = map(LINE_RE.match, raw.decode("utf-8", "replace").splitlines())
-        return {m["id"]: strip_marks(m["text"].strip()) for m in rows if m}
-
-    unknown = "查不出之后旁白改了几句："
-    md = langs.narration_md(root, lang)
-    rel = md.relative_to(root).as_posix()
+    cannot = "比不出之后旁白改了几句"
     try:
-        now = sentences(md.read_bytes())
-    except OSError:
-        return f"{unknown}现在没有 {md.name}，或读不了"
-    # 不用 --all：那会把 stash 也算进来。HEAD 要单列：游离时它不属于任何分支
-    refs = ("--branches", "--remotes", "HEAD")
-    log = git("rev-list", "--timestamp", "-5", f"--min-age={at}", *refs, "--", rel)
-    if log is None:
-        return f"{unknown}不在 Git 仓库里，或读不到提交历史"
-    for line in log.decode().splitlines():  # 新的在前
-        committed, sha = line.split()
-        old = git("show", f"{sha}:./{rel}")
-        if old is not None:  # 把这一集搬走的提交里没有这个文件，接着往前找
-            break
-    else:
-        return f"{unknown}Git 历史里找不到归档前的旁白"
-    then = sentences(old)
-    changed = sum(then.get(sid) != now.get(sid) for sid in then.keys() | now.keys())
-    if not changed:
-        return "之后旁白没改"
-    return f"之后旁白改了 {changed} 句（和 {_day(int(committed))} 提交的那份比）"
+        text = srt.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return f"这一版没带字幕，{cannot}"
+    except PermissionError:
+        return f"没有权限读 {srt.name}，{cannot}"
+    except (OSError, ValueError) as e:
+        return f"{srt.name} 读不出（{e}），{cannot}"
+    then = [strip_tail(t, lang) for t in SRT_CUE_RE.findall(text)]
+    if not then or len(then) != text.count(" --> "):
+        return f"{srt.name} 读不全，{cannot}"
+    md = langs.narration_md(root, lang)
+    try:
+        lines = md.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return f"现在没有 {md.name}，{cannot}"
+    except (OSError, ValueError) as e:
+        return f"{md.name} 读不出（{e}），{cannot}"
+    said = (strip_marks(m["text"].strip()) for m in map(LINE_RE.match, lines) if m)
+    changed = _edits(then, [strip_tail(t, lang) for t in said])
+    return f"之后旁白改了 {changed} 句" if changed else "之后旁白没改"
 
 
 def _archive_state(root: Path, lang: str) -> str:
@@ -427,7 +421,8 @@ def _archive_state(root: Path, lang: str) -> str:
         return "查不到：" + str(e).split("\n")[0].split("。")[0]
     except (OSError, ValueError, RuntimeError) as e:
         return f"查不到：读 series.json 或归档目录时出错（{e}）"
-    return f"v{number}（{_day(at)}），{_narration_since(root, lang, int(at))}"
+    srt = (dest_dir / name).with_suffix(".srt")  # deliver 带出的同名字幕
+    return f"v{number}（{_day(at)}），{_narration_since(root, lang, srt)}"
 
 
 def _status_lang(root: Path, lang: str, multi: bool) -> None:
@@ -473,8 +468,8 @@ def _status_lang(root: Path, lang: str, multi: bool) -> None:
 
 
 def cmd_status(root: Path, _cfg: dict, langs: list[str] | None = None) -> int:
-    """派生式阶段新鲜度表，每种语言末尾一行归档现状（无状态文件：由产物 mtime/摘要、
-    归档目录与 Git 历史实时推断）。"""
+    """派生式阶段新鲜度表，每种语言末尾一行归档现状（无状态文件：由产物 mtime/摘要和
+    归档目录实时推断）。"""
     lang_list = langs or declared_langs(_cfg)
     for lang in lang_list:
         _status_lang(root, lang, multi=len(lang_list) > 1)
