@@ -246,6 +246,44 @@ def test_identical_rerun_backfills_late_captions(tmp_path: Path):
     assert not (root / SID / f"{TITLE} v2.mp4").exists()
 
 
+@pytest.mark.parametrize(
+    "stamps, carried, why",
+    [
+        # (配音清单, timing.json, srt, vtt) 的修改时间 → 带出哪几个、原因里点哪一个
+        pytest.param((1000, 4000, 3000, 3000), [], "比 timing.json 旧", id="retimed"),
+        pytest.param((4000, 1000, 3000, 3000), [], "比配音清单旧", id="redubbed"),
+        pytest.param((1000, 4000, 6000, 3000), ["srt"], "比 timing.json 旧", id="one"),
+        pytest.param((1000, 2000, 3000, 3000), ["srt", "vtt"], "", id="fresh"),
+    ],
+)
+def test_captions_older_than_the_pacing_are_left_behind(tmp_path, stamps, carried, why):
+    """只调了 timing.json 的停顿、没重配音：字幕的时间还是旧的，升版和补档都不带。"""
+    ws = build_ws(tmp_path, captions=False)
+    ep, root = ws / "episodes" / SLUG, tmp_path / "deliver"
+    film = ep / "out/final.mp4"
+    assert run_deliver(ws, "--root", str(root)).returncode == 0  # v1，没有字幕
+    inputs = [ep / "video/public/audio/manifest.json", ep / "video/src/timing.json"]
+    subs = [ep / "out/captions.srt", ep / "out/captions.vtt"]
+    for p, at in zip([*inputs, *subs], stamps):
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"[]")
+        os.utime(p, (at, at))
+    for version, content in (("v1", None), ("v2", b"fake-final-B")):  # 补档，再升版
+        if content:
+            film.write_bytes(content)
+        os.utime(film, (5000, 5000))
+        r = run_deliver(ws, "--root", str(root))
+        assert r.returncode == 0, out_text(r)
+        have = [
+            f
+            for f in ("srt", "vtt")
+            if (root / SID / f"{TITLE} {version}.{f}").exists()
+        ]
+        assert have == carried and (why in r.stdout if why else "旧" not in r.stdout), (
+            out_text(r)
+        )
+
+
 @pytest.mark.parametrize("moved", ["narration.md", "manifest.json"])
 @pytest.mark.parametrize("extra", [(), ("--dry-run",)], ids=["deliver", "dry-run"])
 def test_backfill_refused_when_script_or_dubbing_moved_on(tmp_path, moved, extra):

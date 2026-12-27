@@ -40,7 +40,7 @@ tests/test_config.py::test_machine_property_never_in_toml）——~/Documents/vi
     同字节跳过分支下归档字幕视为在档不动（已在档的补缺档形态除外）——
     字幕更新随成片下一版本进档，版本快照语义与成片一致；dry-run 全程
     零写入，跳过分支的补档也只打计划行。升版和补档都只带成片念的那一版字幕：
-    成片之后又改过稿、配过音的，或者字幕比配音清单旧的，不带，打印原因。
+    成片之后又改过稿、配过音的，或者字幕比配音清单、timing.json 旧的，不带，打印原因。
 
 用法：
   uv run --no-project $T/scripts/deliver.py --project $P [--lang zh|en]
@@ -148,15 +148,22 @@ def film_outdated(project: Path, lang: str, film: Path) -> str:
 def drop_old_captions(
     project: Path, lang: str, plan: list[tuple[Path, Path]]
 ) -> tuple[list[tuple[Path, Path]], str]:
-    """→ (能带的字幕, 有没带的就写原因)。比配音清单旧的字幕是上一次配音导出的。"""
-    manifest = langs.manifest(project, lang)
-    if not manifest.is_file():
+    """→ (能带的字幕, 有没带的就写原因)。字幕的时间由配音清单和 timing.json 一起算
+    （captions.py），比两者中较新的那个旧，就和现在的声音对不上。"""
+    inputs = (langs.manifest(project, lang), project / "video" / "src" / "timing.json")
+    moved = {p.stat().st_mtime: p for p in inputs if p.is_file()}
+    if not moved:
         return plan, ""
-    at = manifest.stat().st_mtime
+    at = max(moved)
     old = [src.name for src, _ in plan if src.stat().st_mtime < at]
     if not old:
         return plan, ""
-    why = f"{'、'.join(old)} 比配音清单旧，是上一次配音导出的。重跑 captions 再 deliver"
+    why = "、".join(old) + (
+        " 比 timing.json 旧，是改节奏之前导出的"
+        if moved[at] == inputs[1]
+        else " 比配音清单旧，是上一次配音导出的"
+    )
+    why += "。重跑 captions 再 deliver"
     return [x for x in plan if x[0].name not in old], why
 
 
