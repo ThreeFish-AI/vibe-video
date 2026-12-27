@@ -85,7 +85,7 @@ git 只带走入库字节——`out/` 渲染产物、archify 的 mp4/末帧 PNG�
    - **edge 终声集**（合法路径，见 [07「两档生命周期」](07-tts-voice.md)）：无需 IndexTTS
      服务，原参数重跑 `pipeline.py tts`（秒级幂等回收）。
    - **indextts 集**：先起 IndexTTS 服务（[VOICE-CLONING §二](VOICE-CLONING.md)）→
-     `pipeline.py tts --plan` 对账——**零待合成**：原参数照带 `--final-voice` 重跑
+     `pipeline.py tts --plan` 对账——**零待合成**（集里留着已加速的 mp3 时不算数，以 `tempo_audio.py --check` 为准）：原参数照带 `--final-voice` 重跑
      `pipeline.py tts`（机器级 tts-store 按 digest 逐句回收、整集零重合成，缓存口径见
      [VOICE-CLONING §六](VOICE-CLONING.md)；I-040 延续条款：恢复操作照带授权即可）；
      **有待合成**（store 丢失即整集重合成）＝新的一次显式要求，先向本人确认再跑。
