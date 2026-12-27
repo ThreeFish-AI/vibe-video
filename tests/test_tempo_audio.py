@@ -26,6 +26,7 @@ from pathlib import Path
 import pytest
 
 import tts
+from helpers import approve_as_is
 from tempo_audio import (
     DUR_TOL,
     RAW_TOL,
@@ -446,6 +447,7 @@ class Episode:
         items = [{"id": i, "scene": i[:2].upper(), "text": f"{i}。"} for i in ids]
         (self.project / "script").mkdir()
         (self.project / "script" / "narration.json").write_text(json.dumps(items))
+        approve_as_is(self.project)  # tts 要文案点过头才配音（I-147）
         monkeypatch.setenv("VIBE_VIDEO_TTS_STORE", str(self.store))
         health = {"ok": True, "supports_seed": True, "supports_blocks": True}
         monkeypatch.setattr(tts, "http_json", lambda *_a, **_k: health)

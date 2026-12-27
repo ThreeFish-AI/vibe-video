@@ -37,6 +37,7 @@ import hashlib
 import json
 import math
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -351,6 +352,16 @@ def enforce_final_voice_gate(
             "  · 只排期不实跑用 --plan，无需授权。\n"
             f"纪律与触发话术见 {SPEC_07}"
         )
+
+
+def require_script_approval(project: Path, lang: str, engine: str) -> None:
+    """文案没点头就不合成。起子进程问 approvals.py（本文件不 import 同目录模块），
+    被拦的原因、给用户看什么、之后跑哪条命令由它自己打印。tts_resume.py 起服务之前也走这里。"""
+    gate = Path(__file__).resolve().with_name("approvals.py")
+    argv = [sys.executable, str(gate), "--project", str(project)]
+    argv += ["--lang", lang, "--engine", engine]
+    if rc := subprocess.run(argv, check=False).returncode:
+        sys.exit(rc)
 
 
 # ---------------- 引擎一：edge-tts（历史路径，保持字节级一致） ----------------
@@ -1298,6 +1309,8 @@ async def main() -> None:
             f"narration{sfx}.json 不存在: {src}"
             f" —— 先运行 build_narration.py --lang {args.narration_lang} 生成"
         )
+    if not args.plan:
+        require_script_approval(root, args.narration_lang, args.engine)
     audio_base = root / "video" / "public" / "audio"
     out_dir = (
         audio_base if args.narration_lang == "zh" else audio_base / args.narration_lang

@@ -17,6 +17,7 @@ PROJECT 锚（工作区所在 git 仓库根）的两种形态各有专门用例�
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -326,24 +327,30 @@ def test_ts_call_shape_not_flagged_as_bare_link(tmp_path):
 
 
 def _init_git_repo(root: Path) -> None:
-    """fixture 内真 git 仓：init + 全量首提交（身份内联覆盖，防宿主全局缺配置）。"""
-    subprocess.run(["git", "-C", str(root), "init", "-q"], check=True)
-    subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
-    subprocess.run(
-        [
-            "git",
-            "-C",
-            str(root),
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "commit",
-            "-qm",
-            "fixture baseline",
-        ],
-        check=True,
+    """fixture 内真 git 仓：init + 全量首提交。身份内联给，全局与系统配置整个隔离
+    （同 test_init_workspace）：本机开了提交签名、全局 hook 也不受影响。"""
+    env = {
+        **os.environ,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+    }
+    git = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@t"]
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "fixture baseline"]):
+        subprocess.run([*git, *args], env=env, check=True)
+
+
+def test_git_fixture_ignores_the_machine_config(tmp_path, monkeypatch):
+    """维护者的机器开了提交签名，fixture 里的首提交照样过。"""
+    cfg = tmp_path / "gitconfig"
+    cfg.write_text(
+        "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /usr/bin/false\n",
+        encoding="utf-8",
     )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "a.md").write_text("a\n", encoding="utf-8")
+    _init_git_repo(repo)
 
 
 def test_untracked_target_warns_in_git_workspace(tmp_path):

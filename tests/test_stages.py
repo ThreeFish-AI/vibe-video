@@ -41,7 +41,9 @@ import paths  # noqa: E402 - conftest 已注入 scripts/
 
 from helpers import (  # noqa: E402 - conftest 已注入 scripts/
     ADDED_SENTENCE,
+    approve_as_is,
     edit_narration,
+    make_sketch,
     offline_doctor_project,
     timing_constants,
 )
@@ -592,7 +594,7 @@ def test_render_and_all_never_chain_deliver(monkeypatch, tmp_path):
     monkeypatch.setattr(
         pipeline, "run_capture", lambda cmd, cwd=None: (0, "{}"), raising=False
     )
-    pipeline.cmd_render(tmp_path, {}, final=True)
+    pipeline.cmd_render(make_sketch(tmp_path), {}, final=True)
     # engine=edge：cmd_tts 的 indextts 分支会触 paths.WORKSPACE（pytest CWD 无
     # 哨兵即大声退出），本测试只关心链条里有没有 deliver，不锚工作区。
     pipeline.cmd_all(tmp_path, {"tts": {"engine": "edge"}})
@@ -883,6 +885,7 @@ def test_render_zh_tokens_unchanged_en_gets_props(monkeypatch, tmp_path):
     zh = commands[0]
     assert "../out/draft.mp4" in zh
     assert "--props" not in zh
+    approve_as_is(tmp_path, "en")
     pipeline.cmd_render(
         tmp_path, {"narration": {"langs": ["zh", "en"]}}, final=True, langs=["en"]
     )
@@ -1403,6 +1406,7 @@ def _gate_real_tts_fake(monkeypatch, root: Path):
 def _tts(root: Path) -> int:
     import pipeline
 
+    make_sketch(root)
     return pipeline.cmd_tts(root, {"tts": {"engine": "edge"}}, False, False, None, None)
 
 

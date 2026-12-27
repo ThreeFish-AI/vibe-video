@@ -39,7 +39,8 @@ tests/test_config.py::test_machine_property_never_in_toml）——~/Documents/vi
   - 字幕随版带出：out/captions[.en].srt/.vtt 存在才拷、目的地已存在不覆写；
     同字节跳过分支下归档字幕视为在档不动（已在档的补缺档形态除外）——
     字幕更新随成片下一版本进档，版本快照语义与成片一致；dry-run 全程
-    零写入，跳过分支的补档也只打计划行。
+    零写入，跳过分支的补档也只打计划行。升版和补档都只带成片念的那一版字幕：
+    成片之后又改过稿、配过音的，或者字幕比配音清单、timing.json 旧的，不带，打印原因。
 
 用法：
   uv run --no-project $T/scripts/deliver.py --project $P [--lang zh|en]
@@ -56,7 +57,9 @@ import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import langs  # noqa: E402 - 后缀/命名规则的单一事实源（pipeline.py 家族）
@@ -92,6 +95,21 @@ def scan_versions(names: list[str], title: str, sfx: str = "") -> list[tuple[int
     return sorted((int(m.group(1)), n) for n in names if (m := pat.fullmatch(n)))
 
 
+def list_versions(dest_dir: Path, title: str, sfx: str = "") -> list[tuple[int, str]]:
+    """→ 版本目录里现有的 [(版本号, 文件名)] 升序，目录不存在即空表（main 与 pipeline.py status 共用）。
+
+    只收普通文件：同名目录不抬号也不进 sha1（占名冲突由 main 的 dest.exists() 复查兜底）。
+    列举与 main 的 sha1 读同环境条件（无读权限/并发删除）：同样大声退出，不裸栈。
+    """
+    names: list[str] = []
+    if dest_dir.is_dir():
+        try:
+            names = sorted(p.name for p in dest_dir.iterdir() if p.is_file())
+        except OSError as e:
+            sys.exit(f"版本目录列举失败: {e}")
+    return scan_versions(names, title, sfx)
+
+
 #: captions.py 的外挂字幕格式集（与 captions.py --fmt 词表一致，随成片版本带出）。
 CAPTION_FMTS = ("srt", "vtt")
 
@@ -115,6 +133,38 @@ def caption_sidecars(
         else:
             missing.append(fmt)
     return delivered, missing
+
+
+def film_outdated(project: Path, lang: str, film: Path) -> str:
+    """→ 成片之后稿子或配音又动过（按修改时间）就说明白：现在的字幕不一定是它念的。"""
+    at = film.stat().st_mtime
+    inputs = (langs.narration_md(project, lang), langs.manifest(project, lang))
+    moved = "、".join(p.name for p in inputs if p.is_file() and p.stat().st_mtime > at)
+    if not moved:
+        return ""
+    return f"成片之后 {moved} 又动过，现在的字幕不一定是这一版念的。重出终版、跑 captions 再归档"
+
+
+def drop_old_captions(
+    project: Path, lang: str, plan: list[tuple[Path, Path]]
+) -> tuple[list[tuple[Path, Path]], str]:
+    """→ (能带的字幕, 有没带的就写原因)。字幕的时间由配音清单和 timing.json 一起算
+    （captions.py），比两者中较新的那个旧，就和现在的声音对不上。"""
+    inputs = (langs.manifest(project, lang), project / "video" / "src" / "timing.json")
+    moved = {p.stat().st_mtime: p for p in inputs if p.is_file()}
+    if not moved:
+        return plan, ""
+    at = max(moved)
+    old = [src.name for src, _ in plan if src.stat().st_mtime < at]
+    if not old:
+        return plan, ""
+    why = "、".join(old) + (
+        " 比 timing.json 旧，是改节奏之前导出的"
+        if moved[at] == inputs[1]
+        else " 比配音清单旧，是上一次配音导出的"
+    )
+    why += "。重跑 captions 再 deliver"
+    return [x for x in plan if x[0].name not in old], why
 
 
 def missing_captions_hint(missing: list[str], sfx: str, lang: str) -> None:
@@ -264,11 +314,6 @@ def locate_episode(project: Path) -> tuple[dict, dict]:
     s, ep = hits[0]
     if "title" not in ep:
         sys.exit(f"series.json：系列 {s.get('id')!r} 的集 {ep.get('path')!r} 缺 title")
-    if ep.get("slug") != project.name:
-        print(
-            f"  ⚠️  series.json 条目 slug={ep.get('slug')!r} 与工程目录名"
-            f" {project.name!r} 不一致（按 path 锚继续交付；建议对齐登记）"
-        )
     return s, ep
 
 
@@ -286,6 +331,112 @@ def warn_if_inside_workspace(root: Path) -> None:
         f"  ⚠️  交付根在工作区内（{root_res}）且不在 episodes/ 下——"
         "成片不被 .gitignore 覆盖，会出现在 git status 里"
     )
+
+
+def _day(at: float) -> str:
+    """→ epoch 秒在本地时区是哪天。"""
+    return time.strftime("%Y-%m-%d", time.localtime(at))
+
+
+def edits(old: list[str], new: list[str]) -> int:
+    """→ 从 old 改成 new 最少动几项（编辑距离）：改、加、删各算一。比句、比字都用它。"""
+    row = list(range(len(new) + 1))
+    for i, a in enumerate(old, 1):
+        above, row = row, [i]
+        for j, b in enumerate(new):
+            row.append(min(above[j + 1] + 1, row[j] + 1, above[j] + (a != b)))
+    return row[-1]
+
+
+#: captions.render_srt 写出的一条字幕：序号、时间、一句话。
+SRT_CUE_RE = re.compile(r"^\d+\n[\d:,]+ --> [\d:,]+\n(.+)$", re.MULTILINE)
+
+
+def narration_since(root: Path, lang: str, srt: Path) -> tuple[str, bool]:
+    """→ (归档那一版之后旁白改了几句, 确实没改)：拿它带出的字幕 srt 和现在的旁白按顺序比。
+
+    字幕一句一条，归档时随成片带出；事后补的，它只在成片之后没再改稿、配音时才补。
+    读音标注和句尾标点不算，口径和导出字幕时一样。比不出来就写原因，不给数字，不拿别的版本凑，
+    也不算没改。"""
+    # 惰性：句行文法、去标注、剥句尾的口径唯一在这三处。不用 parse_md：缺 `## Pn` 标题的句子它不收
+    from build_narration import LINE_RE
+    from captions import strip_tail
+    from pron_marks import strip_marks
+
+    cannot = "比不出之后旁白改了几句"
+    try:
+        text = srt.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return f"这一版没带字幕，{cannot}", False
+    except PermissionError:
+        return f"没有权限读 {srt.name}，{cannot}", False
+    except (OSError, ValueError) as e:
+        return f"{srt.name} 读不出（{e}），{cannot}", False
+    then = [strip_tail(t, lang) for t in SRT_CUE_RE.findall(text)]
+    if not then or len(then) != text.count(" --> "):
+        return f"{srt.name} 读不全，{cannot}", False
+    md = langs.narration_md(root, lang)
+    try:
+        lines = md.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return f"现在没有 {md.name}，{cannot}", False
+    except (OSError, ValueError) as e:
+        return f"{md.name} 读不出（{e}），{cannot}", False
+    said = (strip_marks(m["text"].strip()) for m in map(LINE_RE.match, lines) if m)
+    changed = edits(then, [strip_tail(t, lang) for t in said])
+    if changed:
+        return f"之后旁白改了 {changed} 句", False
+    return "之后旁白没改", True
+
+
+class Archive(NamedTuple):
+    """一集在归档目录里的现状。"""
+
+    text: str  # status「归档」那一行
+    version: int | None = None  # 最新到第几版；没找到、查不到是 None
+    unchanged: bool = False  # 那一版之后旁白确实没改；比不出的不算
+
+
+def archive_state(root: Path, lang: str) -> Archive:
+    """归档现状：最新归档到第几版、那一版是哪天的、之后旁白改了几句。三个数都现算，不记账。
+
+    查系列、查标题、扫版本一失败就 sys.exit；status 和点头那道门只读，接住后照实写一句。"""
+
+    def denied(d: Path, need: int) -> bool:
+        """d 是不是没有权限。不看 is_dir()：Python 3.14 起它把没权限也算成不存在。"""
+        try:
+            d.stat()
+        except OSError as e:
+            return isinstance(e, PermissionError)
+        return not os.access(d, need)
+
+    try:
+        base, _ = resolve_root(None)
+        series, ep = locate_episode(root)
+        if denied(base, os.X_OK):  # 归档根能进就行，不用能列
+            return Archive(f"查不到：没有权限读 {base}")
+        if not base.is_dir():
+            return Archive(f"查不到：归档目录 {base} 不存在，可能没挂载，也可能还没建")
+        dest_dir = base / checked_name("系列 id", series.get("id"))
+        title = checked_name("集标题", ep["title"])
+        if denied(dest_dir, os.R_OK | os.X_OK):
+            return Archive(f"查不到：没有权限读 {dest_dir}")
+        sfx = langs.suffix(lang)
+        versions = list_versions(dest_dir, title, sfx)
+        if not versions:
+            return Archive(
+                f"没找到这一集的成片：{dest_dir} 里没有「{title} vN{sfx}.mp4」"
+                "（还没归档，或归档到了别处；改过集标题或系列 id 的，旧版本在旧名下）"
+            )
+        number, name = versions[-1]
+        at = (dest_dir / name).stat().st_mtime
+    except SystemExit as e:
+        return Archive("查不到：" + str(e).split("\n")[0].split("。")[0])
+    except (OSError, ValueError, RuntimeError) as e:
+        return Archive(f"查不到：读 series.json 或归档目录时出错（{e}）")
+    srt = (dest_dir / name).with_suffix(".srt")  # deliver 带出的同名字幕
+    since, unchanged = narration_since(root, lang, srt)
+    return Archive(f"v{number}（{_day(at)}），{since}", number, unchanged)
 
 
 def main() -> int:
@@ -313,6 +464,11 @@ def main() -> int:
     project = Path(args.project).resolve()
     root, via = resolve_root(args.root)
     series, ep = locate_episode(project)
+    if ep.get("slug") != project.name:
+        print(
+            f"  ⚠️  series.json 条目 slug={ep.get('slug')!r} 与工程目录名"
+            f" {project.name!r} 不一致（按 path 锚继续交付；建议对齐登记）"
+        )
 
     sfx = langs.suffix(args.lang)
     src_mp4 = project / "out" / f"final{sfx}.mp4"
@@ -327,29 +483,27 @@ def main() -> int:
     dest_dir = root / sid
     warn_if_inside_workspace(root)
 
-    # 只收普通文件：同名目录不抬号也不进 sha1（占名冲突由 dest.exists() 复查兜底）。
-    # 列举与下方 sha1 读同环境条件（无读权限/并发删除）——同样大声退出，不裸栈。
-    names: list[str] = []
-    if dest_dir.is_dir():
-        try:
-            names = sorted(p.name for p in dest_dir.iterdir() if p.is_file())
-        except OSError as e:
-            sys.exit(f"版本目录列举失败: {e}")
-    versions = scan_versions(names, title, sfx)
+    versions = list_versions(dest_dir, title, sfx)
     try:
         if versions and sha1_of(dest_dir / versions[-1][1]) == sha1_of(src_mp4):
-            print(f">> 与最新版本字节一致，跳过（{versions[-1][1]}）——内容变化才会升号")
+            latest = dest_dir / versions[-1][1]
+            print(f">> 与最新版本字节一致，跳过（{latest.name}）——内容变化才会升号")
             # 跳过不豁免字幕补档：首投时字幕尚未产出、后补 captions 的集在此补齐
             # （dry-run 只打补档计划行，零写入——「不写入」契约不因跳过分支豁免）。
-            s_plan, s_missing = caption_sidecars(
-                project, args.lang, dest_dir / versions[-1][1]
-            )
+            s_plan, s_missing = caption_sidecars(project, args.lang, latest)
+            todo = [x for x in s_plan if not x[1].exists()]  # 归档里还缺的
+            why = film_outdated(project, args.lang, src_mp4)
+            if why and (todo or s_missing):
+                print(f"   字幕不补：{why}")
+                return 0
+            fresh, why = drop_old_captions(project, args.lang, todo)
+            if why:
+                print(f"   字幕不补：{why}")
             if args.dry_run:
-                for _, dcap in s_plan:
-                    if not dcap.exists():
-                        print(f"   字幕 → {dcap.name}")
+                for _, dcap in fresh:
+                    print(f"   字幕 → {dcap.name}")
             else:
-                archive_captions(s_plan)
+                archive_captions([x for x in s_plan if x[1].exists()] + fresh)
             missing_captions_hint(s_missing, sfx, args.lang)
             return 0
     except OSError as e:  # 并发删除/无读权限：比对不了就大声退出，不裸栈
@@ -378,6 +532,10 @@ def main() -> int:
     # 字幕目的地同款覆写守卫：升号后的新版本号不应有既存字幕，dry-run 即拦
     # （「计划必须真实可落地」与成片守卫同一原则）。
     cap_plan, cap_missing = caption_sidecars(project, args.lang, dest)
+    if why := film_outdated(project, args.lang, src_mp4):
+        cap_plan, cap_missing = [], []  # 这时重跑 captions 出来的也不是成片念的那一版
+    else:
+        cap_plan, why = drop_old_captions(project, args.lang, cap_plan)
     for _, dcap in cap_plan:
         if dcap.exists():
             sys.exit(
@@ -390,6 +548,8 @@ def main() -> int:
     print(f"   → {dest}（v{nxt}；目录内既有 {len(versions)} 版）")
     for _, dcap in cap_plan:
         print(f"   字幕 → {dcap.name}")
+    if why:
+        print(f"   字幕不带：{why}")
     missing_captions_hint(cap_missing, sfx, args.lang)
     if args.dry_run:
         return 0
@@ -398,9 +558,7 @@ def main() -> int:
         dest_dir.mkdir(parents=True, exist_ok=True)
         atomic_copy(src_mp4, dest)
     except OSError as e:
-        sys.exit(
-            f"交付写入失败（.part 已清理）: {e}\n  源 {src_mp4} → 目的 {dest}"
-        )
+        sys.exit(f"交付写入失败（.part 已清理）: {e}\n  源 {src_mp4} → 目的 {dest}")
     for csrc, cdest in cap_plan:  # 成片在档后才带字幕：失败时已交付面明确
         try:
             atomic_copy(csrc, cdest)

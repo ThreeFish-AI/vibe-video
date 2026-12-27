@@ -191,9 +191,7 @@ def test_verify_fail0_scope_note_pinned_at_promise_sites():
     c_acc = text.split("## 八、验收", 1)[1].split("\n## ", 1)[0]
     c_fail0 = lines_with(c_acc, "`verify` FAIL 0")
     assert c_fail0, "C 型「八、验收」丢了 `verify` FAIL 0 验收行"
-    assert any(
-        "只覆盖 `research/sources.toml` 清单内的条目" in ln for ln in c_fail0
-    ), (
+    assert any("只覆盖 `research/sources.toml` 清单内的条目" in ln for ln in c_fail0), (
         "C 型验收的 `verify` FAIL 0 行缺覆盖面括注（只覆盖 sources.toml 清单内条目，"
         "需登录信源须另列人工复核）——FAIL 0 被当成全量担保（I-138 缺陷形态复发）"
     )

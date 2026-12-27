@@ -93,6 +93,7 @@ export VIBE_VIDEO_FFMPEG=/opt/homebrew/bin/ffmpeg   # 完整 ffmpeg，ffprobe �
 uv run --no-project $T/scripts/pipeline.py --project $P render            # 编译 → lint → 草渲
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --scene P1 --check
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 6 --check
+# 过 ⑨ 门
 uv run --no-project $T/scripts/pipeline.py --project $P render --final
 ```
 

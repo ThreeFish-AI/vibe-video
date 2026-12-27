@@ -469,7 +469,7 @@ uv run --no-project --with mutagen scripts/tts.py --engine indextts \
 ### 5.3 合成后重渲染
 
 ```bash
-cd video && pnpm run render:draft && pnpm run render   # render 脚本定义在 video/package.json
+uv run --no-project $T/scripts/pipeline.py --project $P render   # 草渲；过 ⑨ 门后再加 --final
 ```
 
 引擎/风格/样本任一变化都会改写每句时长，合成后**必须重跑草渲**让 Remotion 时间轴重算。edge ↔ indextts 换档同理＝digest 全异、整集重录：**授权与变化是两道闸**（`--final-voice` + `--allow-voice-switch`，分工见 [07-tts-voice.md](./07-tts-voice.md)「重配」）；预算门实测口径在换档中间态自动让路、重配完成即恢复，完整流程见同节。

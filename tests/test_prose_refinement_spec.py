@@ -10,7 +10,8 @@ test_directing_craft / test_voice_tiers 的文档级锚定执法）：
      新集默认走终声、与 07 两档表矛盾，不得回退；
   3. DIRECTING-CRAFT 的 13 CPS 是屏幕阅读速度的估值、未校准，限定语须留在
      含该数值的同一行；
-  4. 研究文档检查表覆盖面计数记为 Z1–Z14，旧计数 Z1–Z13 不得回退；
+  4. 研究文档写的检查表范围「Z1–Z<n>」与 05 第八节的表一致：n 从表里现数，不写死，
+     以后加条目不用改这里的数字；
   5. 研究文档 docs/research/directing-craft.md「已知局限」②（read-time 公式常数）
      里 13 CPS 记「来源未核实」（I-102），不得回写成与有出处的常数并列的
      「来自文献」；「未经本仓校准，仅作人工判据参考」仍覆盖三个常数，且与
@@ -19,15 +20,21 @@ test_directing_craft / test_voice_tiers 的文档级锚定执法）：
 
 from __future__ import annotations
 
+import re
+
 from helpers import lines_with, read_ref
 from paths import skill_root
 
 RESEARCH = skill_root() / "docs" / "research" / "prose-refinement.md"
 DIRECTING_RESEARCH = skill_root() / "docs" / "research" / "directing-craft.md"
 
+#: 05 第八节检查表的条目行 `| Z<n> | …`，与别处引用范围的写法 `Z1–Z<n>`。
+Z_ROW_RE = re.compile(r"^\| Z(\d+) \|", re.MULTILINE)
+Z_RANGE_RE = re.compile(r"Z1–Z(\d+)")
+
 
 def test_evidence_tiering_and_fact_corrections():
-    """I-095：05 依据分层与两处事实订正、13 CPS 未校准限定、研究文档 Z1–Z14 计数不回退。"""
+    """I-095：05 依据分层与两处事实订正、13 CPS 未校准限定。"""
     spec = read_ref("05-prose-refinement.md")
     assert "反而没有学习增益" not in spec, (
         "05 回写了「反而没有学习增益」：[18] 只支持其实验条件下的结论，"
@@ -48,12 +55,20 @@ def test_evidence_tiering_and_fact_corrections():
         "估值、暂无核实来源，限定语须与数值同行（I-095）"
     )
 
-    research = RESEARCH.read_text(encoding="utf-8")
-    assert "Z1–Z13" not in research, (
-        "研究文档回写了旧计数「Z1–Z13」：检查表覆盖面应记为 Z1–Z14"
-    )
-    assert "Z1–Z14" in research, (
-        "研究文档缺「Z1–Z14」：检查表覆盖面计数须与 05 检查表一致"
+
+def test_checklist_range_in_research_matches_the_table():
+    """研究文档里每处「Z1–Z<n>」都等于 05 检查表的实际条数，条目从 Z1 起连续无缺。
+
+    计数曾停在 Z1–Z13 没跟着表走（I-095）；写死数字的断言又让每次加条目都要改测试
+    （I-149），改成从表里现数。
+    """
+    rows = [int(n) for n in Z_ROW_RE.findall(read_ref("05-prose-refinement.md"))]
+    assert rows, "05 第八节没扫到 `| Z<n> |` 条目行（表的写法变了？本门不得空转）"
+    assert rows == list(range(1, len(rows) + 1)), f"检查表编号有缺漏或重复：{rows}"
+    ranges = [int(n) for n in Z_RANGE_RE.findall(RESEARCH.read_text(encoding="utf-8"))]
+    assert ranges, "研究文档没写检查表范围「Z1–Z<n>」"
+    assert set(ranges) == {len(rows)}, (
+        f"研究文档的检查表计数须与 05 检查表一致：写到 Z{ranges}，表里有 {len(rows)} 条"
     )
 
 

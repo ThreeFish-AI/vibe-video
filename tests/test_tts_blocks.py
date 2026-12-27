@@ -579,10 +579,10 @@ def test_status_tracks_cues_sidecar(tmp_path, capsys):
     for p, t in ((script / "narration.md", 100), (script / "narration.json", 200)):
         os.utime(p, (t, t))
     os.utime(cues, (300, 300))
-    pipeline._status_lang(tmp_path, "zh", multi=False)
+    pipeline._status_lang(tmp_path, "zh", multi=False, engine="edge")
     assert "输入已更新（narration.cues.toml）" in capsys.readouterr().out
     os.utime(cues, (150, 150))
-    pipeline._status_lang(tmp_path, "zh", multi=False)
+    pipeline._status_lang(tmp_path, "zh", multi=False, engine="edge")
     assert "narration.json    ✅ 新鲜" in capsys.readouterr().out
 
 

@@ -40,7 +40,7 @@ V=$W/voices                   # 音色样本目录（整目录 gitignored，生�
 | `VIBE_VIDEO_INDEX_TTS_ROOT` | IndexTTS 服务仓（`tts_resume` 冷重启与 `tts_bench` 的运行环境；服务脚本本身住 [vibe-tts](https://github.com/ThreeFish-AI/vibe-tts)，其 `VIBE_TTS_INDEX_TTS_ROOT` 同义、各读各的） | `~/tools/index-tts` |
 | `VIBE_TTS_HOME` | vibe-tts skill 根（TTS 机制原语的 SSOT；`tts.py` 定位顺序 `VIBE_TTS_HOME` → `~/.claude/skills/vibe-tts` → `~/.agents/skills/vibe-tts`，缺位即大声退出，不降级到内联副本） | 无（靠软链命中） |
 | `INDEXTTS_SERVER` | IndexTTS 服务地址，覆盖 `pipeline.toml` 的 `tts.server`（见下方字段表） | 无（回落 `tts.server` 缺省 `http://127.0.0.1:8766`） |
-| `VIBE_VIDEO_DELIVER_ROOT` | 交付归档根路径（`deliver` 子命令；`--root` 一次性优先于此） | 无（未配置时 deliver 大声退出并列两渠道） |
+| `VIBE_VIDEO_DELIVER_ROOT` | 交付归档根路径：`deliver` 往这里归档（`--root` 一次性优先于此），`status` 到这里查归档到第几版 | 无（未配置时 deliver 大声退出并列两渠道，`status` 的归档行写「查不到」） |
 | `VIBE_VIDEO_TEST_WORKSPACE` | 测试集成模式：指向真实内容工作区做真树回归 | 无（单测用 fixture） |
 | `VIBE_VIDEO_FFMPEG` | 完整 ffmpeg 路径（须含 psnr/afade/alimiter，ffprobe 取同目录），只给 `render.engine = "hyperframes"` 的集用：HF 渲染、该集抽帧 QA 与 archify 录制（`--project` 指向该集时）都读它；Remotion 集不读，照旧用 remotion 内置 ffmpeg | 无（HF 集未设即大声退出） |
 
@@ -82,6 +82,7 @@ $P/
 │   ├── planning.md         # 策划案
 │   ├── narration.md        # 逐字稿（唯一维护处，勿改 narration.json）
 │   ├── narration.json      # 派生物（build_narration.py 生成）
+│   ├── approvals.json      # 用户点头的记录（`approve` 写，入库，勿手改）
 │   ├── narration.cues.toml # 配音台本（可选，story 档：块边界/块情绪/表演标点；写稿阶段同产）
 │   ├── storyboard.md       # 分镜表（镜号↔句 id 区间↔画面↔动效）
 │   └── narration.en.md …   # 双语集才有：英文对齐译稿 + narration.en.json + 基线锁（见 §五「双语渲染」）
@@ -102,7 +103,7 @@ $P/
 **单入口 `pipeline.py`**（参数读各集 `pipeline.toml`；阶段契约见下表）：
 
 ```
-uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build|check|tts|captions|deliver|render|qa|all|clean-samples|stages}
+uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build|check|approve|tts|captions|deliver|render|qa|all|clean-samples|stages}
 ```
 
 > `clean-samples` 与 `stages` 与具体工程无关，不读 `pipeline.toml`（`--project` 可省）。
@@ -113,12 +114,17 @@ uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build
 | ----- | ---------------- | --------------------------------------------------- | ----------------------- |
 | ③     | `build`          | narration.md → narration.json + video/src/chapters.json | 纯函数               |
 | ④⑥    | `check`          | narration.json + storyboard.md + pipeline.toml → 门 | —                       |
+| ⑤⑨    | `approve script` / `approve draft` | 用户原话 → script/approvals[.<lang>].json（规则见 [02](./02-planning.md)） | 文案、来源没变就一直有效 |
 | ⑦     | `tts`（克隆档另加 `--plan`；实跑加 `--final-voice`） | narration.json（克隆档另需参考样本）→ 逐句 mp3 + manifest | sidecar 摘要 / 逐句续跑 |
 | ⑦+    | `captions`       | manifest + timing.json → out/captions.{srt,vtt}     | 纯函数                  |
 | ⑨     | `render` + `qa`  | src + audio → draft.mp4 + 抽帧体检                  | 渲染否 / 抽帧是         |
-| ⑩     | `render --final` + `deliver` | 同上 → final.mp4 + 归档副本（前置：⑨ 零 FAIL）  | 否                      |
+| ⑩     | `render --final` + `deliver` | 同上 → final.mp4 + 归档副本（前置：⑨ 过门）  | 否                      |
 
-`status` 为派生式新鲜度表（无状态文件——幂等已由内容摘要提供，再存阶段状态即第二事实源）；`doctor` 自检配置/时序 SSOT/样本指纹/IndexTTS 服务与自动化浏览器孤儿（`--clean-browsers` 回收）。`all` 一键链（build→check→tts→captions→render）是**草声链专用**：indextts 集在入口即拒（I-040，规则见 [07-tts-voice.md](./07-tts-voice.md)）。
+`status` 为派生式新鲜度表（无状态文件——幂等已由内容摘要提供，再存阶段状态即第二事实源），每种语言末尾一行报归档现状，两处点没点头读 `approve` 的记录；`doctor` 自检配置/时序 SSOT/样本指纹/IndexTTS 服务与自动化浏览器孤儿（`--clean-browsers` 回收）。`all` 一键链（build→check→tts→captions→render）是**草声链专用**：indextts 集在入口即拒（I-040，规则见 [07-tts-voice.md](./07-tts-voice.md)）。
+
+归档行形如 `归档  v10（2026-03-07），之后旁白改了 2 句`，都是现算的：版本号扫归档目录；日期取那个文件的修改时间，也就是成片渲好的时间；句数拿 `deliver` 随那一版带出的字幕（`<集标题> v10.srt`，一句一条）和现在的旁白按顺序比，改字、新增、删除各算一句，读音标注和句尾的句号不算。只比最新那一版，它没带字幕就写「这一版没带字幕，比不出之后旁白改了几句」。查不到、没找到或比不出时，这一行会写明原因，退出码仍是 0，别当成没归档过，也别当成没改。成片后改过稿、配过音，或字幕旧于配音清单、timing.json 的，`deliver` 不带字幕。
+
+句子换了先后，挪一句算两句。
 
 | 脚本 | 用途 | 工程内等价调用 |
 | ---- | ---- | -------------- |
@@ -129,6 +135,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P     {status|doctor|build
 | [scripts/prepare_ref.py](../scripts/prepare_ref.py) | 参考音色样本裁剪/规范化（长录音 → **10–14s** 干净 WAV；硬上限 15s——上游超出即静默前截） | 无工程薄包装（与具体工程无关），从 $T 调用：`uv run --no-project --with soundfile --with numpy $T/scripts/prepare_ref.py <源音频>` |
 | [scripts/prospect_ref.py](../scripts/prospect_ref.py) | 参考样本选段勘探（按 F0/起伏/音节率/限带质心筛「更亮更轻快」的候选起点）+ `--accept` **保真度验收**（削波/底噪/动态/有效带宽/超 15s，与风格分正交；损伤事后无法弥补故只否决不加权） | 无工程薄包装，从 $T 调用：`uv run --no-project --with soundfile --with numpy $T/scripts/prospect_ref.py <源音频…>`，见 [VOICE-CLONING.md §3.2](./VOICE-CLONING.md) |
 | [scripts/pipeline.py](../scripts/pipeline.py) | **单入口编排**（上表） | `uv run --no-project $T/scripts/pipeline.py --project $P tts` |
+| [scripts/approvals.py](../scripts/approvals.py) | 用户点头的记录与两道门：文案没点头不配音，草渲没点头不终渲；哪几句、哪个文件变了按句、按文件比，数字变没变问 [numerals.py](../scripts/numerals.py) | `approve` 子命令记；`tts.py`、`tts_resume.py`、`render --final` 自动查 |
 | [scripts/timeline.py](../scripts/timeline.py) | 时间轴 Python 侧实现（与 timing.ts 同构，直读 timing.json） | 被 qa_frames/captions/check_script/hf_compile 复用 |
 | [scripts/engines.py](../scripts/engines.py) | 渲染引擎事实表（单一分派点）：`ENGINES` 每引擎一行（骨架模板、场景目录、字幕组件、主题文件、内置 ffmpeg CLI、QA 缩放、语言与时长前提、still 能力），分集引擎判定（读 `render.engine`）、`pick` 分派、ffmpeg 与 ffprobe 直调前缀（Remotion 集用内置 ffmpeg，HF 集读 `VIBE_VIDEO_FFMPEG`）、planning 引擎声明门；调用方不写引擎名分支，由 AST 守卫测试执法 | 库，被 scaffold、verify_skeleton、pipeline、qa_frames、tempo_audio、check_script、record_archify、archify_lead 复用 |
 | [scripts/hf_compile.py](../scripts/hf_compile.py) | HyperFrames 集的时间轴编译：manifest 经 timeline.py 算帧号 → 生成根 `video/index.html`（幕宿主、字幕与音频的 `data-start`/`data-duration`，句级帧号注入 `window.__VV__`）；同时执法场景契约（幕文件缺失、`data-composition-id` 不符、直写系统字体族名即 FAIL）。只给 `render.engine = "hyperframes"` 的集用，场景写法见 [08b](./08b-hyperframes-implementation.md) | `render` 子命令自动调用；单跑 `uv run --no-project $T/scripts/hf_compile.py --project $P` |
@@ -215,7 +222,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
 
 ## 五、音画同步机制（零手工对轨）
 
-每句一段 MP3；`tts.py` 产出 `video/public/audio/manifest.json`（含每句实测时长）；Remotion `calculateMetadata` 读取 manifest 计算全片时间轴。**改稿后只需重跑：build → tts → render**。引擎可选 edge 预置音色或用自己的声音克隆（[VOICE-CLONING.md](./VOICE-CLONING.md)），两种引擎的 manifest 契约完全一致。
+每句一段 MP3；`tts.py` 产出 `video/public/audio/manifest.json`（含每句实测时长）；Remotion `calculateMetadata` 读取 manifest 计算全片时间轴。**改稿后只需重跑：build → 过 ⑤ 门 → tts → render**。引擎可选 edge 预置音色或用自己的声音克隆（[VOICE-CLONING.md](./VOICE-CLONING.md)），两种引擎的 manifest 契约完全一致。
 
 **时序常数单一事实源** = 每集 `video/src/timing.json`（句间/幕间/片头/片尾/幕间淡入淡出）：`timing.ts` 经 `resolveJsonModule` 同步 import，Python 侧（qa_frames/captions/check_script）经 `timeline.py` 直读同一文件——改节奏只动 JSON，双语言镜像漂移结构性不存在。**渲染主机约束**：三集未内嵌 CJK 字体（PingFang SC/Songti SC/SF Mono 系统栈），渲染仅限 macOS；两个重启触发器见 [references/08 事实条](./08-remotion-implementation.md)。
 
@@ -224,7 +231,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
 图示素材与配音都是派生物：改上游真源后只能管线再生，**勿手改产物清单**。
 
 - **图示链**（改图后）：图源真源是 PROJECT 根（`archify.html_dir` 同锚，见上方字段表）`docs/diagrams/<slug>/` 的 candidate JSON——archify 全局约定的图源唯一权威，入库；出图 HTML 落 `archify.html_dir`（同 PROJECT 锚，本地产）。做法：改 candidate → `/archify` 重出 HTML → `record_archify_all.py --project $P` 重录受影响图（换 worktree 全量重录属常规操作）。改图/改 views 后旧产物未删时，重录必须加 `--force`（或 `--only <slug> --force` 定点）——齐备判定只看产物文件是否齐（mtime/章节集两判据），不感知 HTML/candidate 内容漂移，缺省按「产物已齐」逐图跳过，draft 吸收的仍是旧素材而下游 build/check/qa 全绿（静默假绿）。坑位：`$P/video/public/archify/*.json` 是**录制 sidecar**（chapters/`capture_fps` 等实测与人工审定 `type` 的入库记录），不是 candidate——当 candidate 改会漏掉重出 HTML 这步，重录的仍是旧图。
-- **配音链**（改 narration 后）：`video/public/audio/manifest.json` 每句 `durationSec` 是 mp3 实测时长，下游时间轴按它排布。做法：改稿后走 `tts` 再生（幂等缓存只重录变更句块）。坑位：TTS 服务不可用时把重配登记为待办（如内容仓 issue 台账），**勿手改 manifest 文本**——manifest 随 `audio/` 整目录 gitignored、不入库，手改即与 mp3 静默失真且 git 无痕，下游按假时长排时间轴；草声重合成秒级、克隆档有 digest 缓存，等服务恢复后再生即可。
+- **配音链**（改 narration 后）：`video/public/audio/manifest.json` 每句 `durationSec` 是 mp3 实测时长，下游时间轴按它排布。做法：`build` → `check_script.py --pre-tts` → 过 ⑤ 门 → 改分镜 → `tts` 再生（幂等缓存只重录变更句块）→ 全量 `check`；加删过句子的，`check` 提前跑必红。坑位：TTS 服务不可用时把重配登记为待办（如内容仓 issue 台账），**勿手改 manifest 文本**——manifest 随 `audio/` 整目录 gitignored、不入库，手改即与 mp3 静默失真且 git 无痕，下游按假时长排时间轴；草声重合成秒级、克隆档有 digest 缓存，等服务恢复后再生即可。
 
 ### 双语渲染（zh 主稿 + en 对齐译稿，可选）
 
@@ -238,6 +245,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
 
 - **路径约定**：主语言 zh 与改造前逐字节一致；en 为 `script/narration.en.{md,json}`、`video/public/audio/en/`（独立 `.engine` 护栏）、`out/captions.en.{srt,vtt}`、`out/{draft,final}.en.mp4`、`out/frames.en/`、交付 `<标题> vN.en.mp4`（版本号按语言独立）。英文时间轴由英文配音实测时长自动重排——分镜 beat 以句 id 取窗，语言无关。
 - **对齐与失鲜**：`narration.en.md` 与主稿句 id 1:1（`build --lang en` 硬对齐门）；基线锁 `narration.en.lock.json` 记录翻译时的主稿句 digest，主稿改稿后 `check --lang en` 点名失配句。重建**不自动接受**改过的主稿（gettext fuzzy 语义）：译句改写即视为已重译、自动刷新；译文无需改动时 `build --lang en --accept <ids>` 显式确认。
+- **英文稿、英文草渲各自点头**：成文评审只管主稿，英文稿给用户看过、点过头才配音，见 [02「停下来给用户看」](./02-planning.md)。
 - **缺省语义（昂贵命令显式化）**：`build` / `check` / `captions` / `status` 缺省跑全部声明语言；**`tts` / `render` / `deliver` / `all` 缺省只跑 zh**（声明多语言而未指定即报错提示 `--lang`），显式多值才顺序执行且完成行按语言分打；`qa` 恒单语言（按视频文件名 `.en` 后缀推断）。
 - **本人声音追配（I-034）**：既有 zh 集追加 en 版可在 `[tts.en]` 声明 `engine = "indextts"` + 跨语种 `ref`/`style`（触发话术与完整流程见 [references/07](./07-tts-voice.md)「双语配音」；跨语种克隆必须先试听；**en 的克隆配音是独立的一次人工显式要求**——实跑 `tts --lang en --final-voice`，I-040）。
 - **骨架分代**：改 frozen 骨架文件引入语言维度属新代（工作区 `vibe-video.toml` 的 `[[skeleton.generation]]` 登记旧代指纹与花名册，格式见 `skeleton.toml`「骨架分代」节；`verify_skeleton.py` 执法原子性——半同步集报 `GENERATION-MIXED`）；zh 渲染逐像素不变，旧代集重渲时按代整组同步。
@@ -267,7 +275,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
    > `esbuild`，勿改回旧字段；缺失该许可会以 `ERR_PNPM_IGNORED_BUILDS` 中断安装并留下半残
    > `node_modules`。
 4. **登记到 `$W/series.json`**（阻塞门：`check_series.py` 规则 4 反向执法——未登记目录一旦写下 `script/narration.md` 即 FAIL；脚手架期为 WARN 分级）：顶层是 `seriesList[]`，新系列追加一个 series 对象（`id` / `title` / `sourceKind` / `rule` / `episodes`），既有系列的新集追加到其 `episodes`；集条目至少写 `episode` / `slug` / `title` / `cardSub` / `path`（build 从 `cardSub` 的「 · 」前一段派生系列层，缺 `title`、缺 `cardSub` 或层名为空时 build 报 FAIL 并点名是哪几条）。同步 `$W/series.md` 的分节表格。**分级是刻意的**：脚手架期（还没写 `narration.md`）只报 WARN，否则「先登记要先定色板色值、先写要先登记」会把新集夹死在两条门之间；`narration.md` 一落盘即转 FAIL——那一刻规则 1 的反串线扫描才真正需要看见它。`verify_skeleton.py` 也会点名孤儿工程目录，但保持 WARN 不计入未登记漂移（`--strict` 不失败）：漂移门管骨架一致性，登记是清单问题，阻塞执法只放在 `check_series.py` 一处。
-5. 按阶段规格 01→06 顺序走内容层（④ 校验后 ⑤ 成文优化定稿），再进生产层。Stage ① 先判**信源型别**：论文型走 A 型（`paper_extract.py` + `paper-notes.md`），文档/代码/课程站点型走 B 型（`source_ledger.py` + `source-notes.md` + 证据三级），guided-learn 精读产物走 C 型（`gl-notes.md` + 原始信源清单 + 穿透抽查），见 [references/01](./01-source-extraction.md)。
+5. 按阶段规格 01→06 顺序走内容层（④ 校验后 ⑤ 成文优化定稿，过 ⑤ 门再写 ⑥ 分镜），再进生产层。Stage ① 先判**信源型别**：论文型走 A 型（`paper_extract.py` + `paper-notes.md`），文档/代码/课程站点型走 B 型（`source_ledger.py` + `source-notes.md` + 证据三级），guided-learn 精读产物走 C 型（`gl-notes.md` + 原始信源清单 + 穿透抽查），见 [references/01](./01-source-extraction.md)。
 
 ## 七、工程模式
 

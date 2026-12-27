@@ -111,8 +111,10 @@ uv run --no-project $T/scripts/scaffold.py --init-workspace $W
 cd $W
 uv run --no-project $T/scripts/scaffold.py hello-video --title "你好 vibe-video"
 
-# 3) mini 篇幅调整：把时长预算窗缩到三句话的量级（引擎开箱即 edge 草声）
+# 3) mini 篇幅调整：把时长预算窗缩到三句话的量级（引擎开箱即 edge 草声）；档位写草集，
+#    配音和终渲不用等你点头（正集、大集要，规则见 references/02）
 sed -i '' -e 's/^target_minutes = .*/target_minutes = [0.1, 2.0]/' "$P/pipeline.toml"
+echo '成本档位: 草集' > "$P/script/planning.md"
 
 # 4) 写 mini 逐字稿（narration.md 是全片单一事实源；`## Pn 幕名` + 一句一行，
 #    幕标题还会派生为顶部分段章节进度条的段内文字）
@@ -156,7 +158,7 @@ uv run --no-project $W/scripts/pipeline.py --project $P render
 uv run --no-project $W/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 2 --check
 ```
 
-全绿后交付：`captions` 导出 srt/vtt，`render --final` 出 `out/final.mp4`（本文首屏 Demo 即由本流程产出）；`deliver`（`--root` 一次性或 env `VIBE_VIDEO_DELIVER_ROOT` 持久指定归档根）把成片按 `<根>/<系列id>/<标题> vN.mp4` 归档。随时可用 `status`（阶段新鲜度）与 `doctor`（环境自检）定位问题。真实制作的完整清单（信源取证、series.json 登记、概念色设计）见 [references/PIPELINE.md](references/PIPELINE.md)。
+全绿后交付：`captions` 导出 srt/vtt，`render --final` 出 `out/final.mp4`（本文首屏 Demo 即由本流程产出）；`deliver`（`--root` 一次性或 env `VIBE_VIDEO_DELIVER_ROOT` 持久指定归档根）把成片按 `<根>/<系列id>/<标题> vN.mp4` 归档。随时可用 `status`（阶段新鲜度，两处点没点头，以及归档到第几版、之后旁白改了几句）与 `doctor`（环境自检）定位问题。真实制作的完整清单（信源取证、series.json 登记、概念色设计）见 [references/PIPELINE.md](references/PIPELINE.md)。
 
 ## 五、文档地图
 

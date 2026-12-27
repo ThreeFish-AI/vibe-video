@@ -180,7 +180,7 @@ def test_status_and_tts_agree_on_stale_inputs(tmp_path, commands, capsys):
     """status 与 tts 共用同一判据：③ 行报哪份输入已更新，tts 就点名同一份。"""
     root = _fresh(tmp_path)
     _age(root / "script" / "narration.cues.toml", T0 + 200)
-    pipeline._status_lang(root, "zh", multi=False)
+    pipeline._status_lang(root, "zh", multi=False, engine="edge")
     assert "输入已更新（narration.cues.toml）" in capsys.readouterr().out
     assert _tts(root, plan=True) == 1
     assert "已更新：narration.cues.toml" in capsys.readouterr().out
