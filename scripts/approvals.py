@@ -483,7 +483,7 @@ def require_draft(root: Path, lang: str, engine: str) -> int:
         if not (late := moved_files(draft["files"], now)):
             return 0
         head = f"{_quote(draft)}，之后画面或配音又变了：{_names(late)}"
-        detail += _undubbed(root, lang)
+        detail += _undubbed(root, lang) or _rerecorded(root, late)
     if why := _draft_problem(root, lang, now):
         detail += [
             f"   {why}。先出一份新的，抽帧 QA 过了再给用户看：",
@@ -540,7 +540,7 @@ def _draft_status(root: Path, lang: str, engine: str, rec: dict) -> list[str]:
         return ["还没点头，终渲会被拦"]
     if late := moved_files(draft["files"], sources(root, lang)):
         head = f"⚠️ {_quote(draft)}，之后又变了：{_names(late)}"
-        return [head, *_undubbed(root, lang)]
+        return [head, *(_undubbed(root, lang) or _rerecorded(root, late))]
     return [f"✅ {_quote(draft)}"]
 
 
@@ -592,11 +592,26 @@ def _not_sketch(root: Path) -> list[str]:
     return ["   头部写着草集，但只有主语言、edge 配音的版本不用点头，这一版不是。"]
 
 
+def _recorded(root: Path) -> bool:
+    """这一集有没有 archify 录屏：录屏本身不进 Git，记录它的 json 进。"""
+    return any((root / "video" / "public" / "archify").glob("*.json"))
+
+
 def _undubbed(root: Path, lang: str) -> list[str]:
-    """→ 换了 clone、还没重配音时说一句：先配音，不用急着再问用户。"""
+    """→ 换了 clone、还没重配音时说一句先做什么。"""
     if langs.manifest(root, lang).is_file():
         return []
+    if _recorded(root):
+        return ["     配音和录屏不进 Git，这里还没有：先重跑 tts、重录 archify。录屏重录出来和原来的不一样，要重出草渲给用户看。"]  # fmt: skip
     return ["     配音不进 Git，这里还没有：先重跑 tts。别的没动过，点过的头就还算数。"]
+
+
+def _rerecorded(root: Path, late: list[str]) -> list[str]:
+    """→ 变的里有录屏时说一句：不是谁改了画面，也得重新给用户看。"""
+    shots = ("video/public/archify/", "video/src/archify.manifest.ts")
+    if not (_recorded(root) and any(f.startswith(shots) for f in late)):
+        return []
+    return ["     变的里有录屏：录屏重录一次就和原来的不一样，要重出草渲给用户看。"]
 
 
 def _nums(text: str) -> str:

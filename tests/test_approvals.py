@@ -633,6 +633,38 @@ def test_adding_english_series_titles_keeps_the_chinese_approval(ep):
     ]
 
 
+def test_clone_of_an_episode_with_recordings_says_the_draft_must_be_redone(ep):
+    """录屏不进 Git，重录出来和原来的不一样：照实说要重出草渲再给用户看。"""
+    e = ep()
+    assert e.git("init", "-q").ok
+    shots = e.P / "video/public/archify"
+    shots.mkdir(parents=True)
+    (shots / "demo.json").write_text('{"story_sec": 6.0}', encoding="utf-8")
+    (shots / "demo.webm").write_bytes(b"first take")
+    e.approve_all()
+    assert e.git("add", "-A").ok and e.git("commit", "-qm", "点过头").ok
+    assert e.git("clone", "-q", ".", "../换机器").ok
+    old, e.P = e.P, e.home / "换机器/episodes/demo/ep1"
+    deps = "video/node_modules"
+    shutil.copytree(old / deps, e.P / deps, dirs_exist_ok=True)
+    assert not (e.P / "video/public/archify/demo.webm").exists()
+
+    def told(out: str) -> bool:
+        return "录屏" in out and "重出草渲" in out and "点过的头就还算数" not in out
+
+    assert told(e.pl("render", "--final").out)  # 还没重配、重录
+    assert told(e.pl("status").out)
+    assert e.pl("build").ok and e.pl("tts").ok
+    shots = e.P / "video/public/archify"
+    (shots / "demo.webm").write_bytes(b"second take")
+    (shots / "demo.json").write_text('{"story_sec": 6.2}', encoding="utf-8")
+    r = e.pl("render", "--final")
+    assert r.stopped_for("draft") and told(r.out) and "demo.webm" in r.out, r.out
+    assert e.pl("render").ok
+    assert e.pl("approve", "draft", "--said", "看过了，出终版").ok
+    assert e.pl("render", "--final").ok
+
+
 def test_hyperframes_final_render_is_guarded_too(tmp_path, monkeypatch, capsys):
     """HF 集同一道门；每次渲染都重编的 index.html 和 .hyperframes/ 不算来源。"""
     import hf_compile
