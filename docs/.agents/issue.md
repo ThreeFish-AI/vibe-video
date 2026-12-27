@@ -154,6 +154,9 @@
 | I-147 | 两处该停给用户看的地方没人拦，改由脚本拦：文案没点头不配音，草渲没点头不终渲 | 🔄 进行中 | — | [详情](#I-147) |
 | I-148 | 没写画面要先找信源里的原理图、看懂后重做成动图 | 🔄 进行中 | — | [详情](#I-148) |
 | I-149 | 05 缺两条用词检查：不用生造词、黑话和方言，一样东西全片一个叫法 | 🔄 进行中 | — | [详情](#I-149) |
+| I-150 | 视频骨架的锁文件带着 1 条严重、5 条高危漏洞，新建的每一集都装上 | 🔄 进行中 | — | [详情](#I-150) |
+| I-151 | 提速脚本遇到坏 mp3 抛 20 多行 traceback，看不出是哪一句 | 🔄 进行中 | — | [详情](#I-151) |
+| I-152 | 提速脚本六处行为没有测试盯着，改坏了没人知道 | 🔄 进行中 | — | [详情](#I-152) |
 
 ---
 
@@ -2350,3 +2353,51 @@
 **后续防范**：换掉一个词之后把整句念一遍，别拿一个生硬的词顶替另一个（「坏法」换成「失效形态」是上游踩过的）。往检查表加条目先查有没有近义的旧条目，再查别的规格有没有相反的规定。
 
 **同类问题影响**：英文译稿有自己的喻体与术语规则（[04](../../references/04-verification.md) en 节），本条只管中文稿。
+
+---
+<a id="I-150"></a>
+## I-150：视频骨架的锁文件带着 1 条严重、5 条高危漏洞，新建的每一集都装上
+
+**表因**：（2026-12-26 登记）拿骨架 [pnpm-lock.yaml](../../assets/video-skeleton/video/pnpm-lock.yaml) 里锁着的每个版本去问 OSV 公开漏洞库，中了 6 条：cross-spawn 7.0.6 三条（GHSA-ghv9-86vm-4v8m 严重，GHSA-m6qr-m48x-3xhh、GHSA-w3gc-668g-rf8f 高危），source-map-js 1.2.1（GHSA-68fv-2mgg-jv7q）、ws 8.21.0（GHSA-37g9-w4hg-h9qr）、zod 4.5.4（GHSA-mrhx-c7xc-m3w5）各一条高危。[scaffold.py](../../scripts/scaffold.py) 把这份锁文件原样拷给新集，装出来就是这些版本。HyperFrames 骨架的锁文件一条没中。
+
+**根因**：锁文件生成之后没人再拿它对漏洞库，`overrides` 里只有 js-yaml 一条地板。ws 和 zod 光靠重装升不上去：`@remotion/renderer` 把 ws 写死在 8.21.0，`@remotion/studio`、`@remotion/studio-server`、`@remotion/studio-protocol`、`@remotion/media` 把 zod 写死在 4.5.4。
+
+**定性**：错误修正 · T1（触碰不变量 3：改的是 frozen 档的 `video/pnpm-workspace.yaml`，按原规则走，模板先改，存量集各自同步后由 `verify_skeleton.py` 逐字节核对）。
+
+**处理方式**：PR [#130](https://github.com/ThreeFish-AI/vibe-video/pull/130)（分支 `ThreeFish-AI/rsi-150-lock-vulns-tempo-errors`）。① 骨架的 [pnpm-workspace.yaml](../../assets/video-skeleton/video/pnpm-workspace.yaml) 换成维护者定的标准文本，内容工作区的各集同时换成同一份：六条地板都按大版本封顶，注释记漏洞编号和修复版，另写明两件别做的事：别带 `--ignore-workspace`（带了连这个文件也不读，实测重锁时 ws、zod 退回有漏洞的版本，退出码还是 0），别删这个文件。② 用 pnpm 11.25.0 跑 `pnpm install --lockfile-only` 重锁，只动了 cross-spawn（7.1.2）、source-map-js（1.3.0）、ws（8.23.4）、zod（4.6.7）和 fast-uri（3.1.9，标准文本里一并抬的中危地板），高危以上清零。③ [test_skeleton.py](../../tests/test_skeleton.py) 加 `test_lockfile_honours_override_floors`：两处 `overrides` 要一致，被点名的包锁定的版本要在区间内；只换地板不重锁、只改锁文件的 `overrides` 段不重解，两种都会红。④ [PIPELINE.md](../../references/PIPELINE.md) 第九章的例外 ② 改成不点名单个包，补上重锁和 zod 提示两件事。新旧两份锁文件各建一集，用 Playwright 自带的 Chromium 出第 130、210 帧和一段 2 秒带音轨的片段，都逐字节相同。没选升级 Remotion：那是另一件事，要整组追新并过渲染回归。
+
+**后续防范**：改 `overrides` 之后要重锁骨架的锁文件，别只改地板。锁着的版本有没有新漏洞要联网才知道，仓库的测试不联网，查不了，升级模板钉版时手动拿锁文件问一次 OSV。父包自己够新了，就按注释里的编号查一遍，把那条地板删掉。
+
+**同类问题影响**：存量集各有自己的锁文件，不会跟着骨架变，要把 `pnpm-workspace.yaml` 原样拷过去再裸 `pnpm install`（拿旧骨架建的一集试过，重锁出来和骨架新锁文件逐字节相同）；没拷之前 `verify_skeleton --strict` 报 STALE。锁文件里还有 6 条中危没动：postcss-selector-parser 两条、semver 三条、terser 一条。
+
+---
+<a id="I-151"></a>
+## I-151：提速脚本遇到坏 mp3 抛 20 多行 traceback，看不出是哪一句
+
+**表因**：（2026-12-26 登记）素材库或 `public/audio` 里有一句 mp3 坏了，[tempo_audio.py](../../scripts/tempo_audio.py) 就抛 traceback：`--check` 24 行，提速 25 行，末行只有 `mutagen.mp3.HeaderNotFoundError: can't sync to MPEG frame`，不带文件名，几十句里坏的是哪句要自己去试。提速还会先改掉排在坏句前面的几句再崩，manifest 没来得及回写，`public/audio` 停在半新半旧。
+
+**根因**：[I-144](#I-144) 收编时丢的。这个脚本进仓之前自带 `mp3_duration`，会把 mutagen 的异常转成带文件名的报错，还有一条用例盯着；收编时换成 vibe-tts 的同名函数，那个函数不转，用例也没带过来。于是读时长的五处（改前第 109、229、230、272、277 行）没有一处接得住：`pick_kbps` 留着 `except OSError`，而 mutagen 抛的几乎都是 `MutagenError` 的子类，文件不存在、没有权限也被它包了进去，不算 `OSError`，个别坏掉的 ID3 标签还会漏出 `struct.error`。动手前那遍校验只核对素材库里有没有这一句、`.sha` 对不对，不读音频。
+
+**定性**：错误修正 · T1（只改报错、处置和检查的先后，算出来的音频与 manifest 不变；不触碰 RSI.md 第九节的不变量）。
+
+**处理方式**：PR [#130](https://github.com/ThreeFish-AI/vibe-video/pull/130)（分支 `ThreeFish-AI/rsi-150-lock-vulns-tempo-errors`）。① 读时长改走新增的 `measure`，接住 `MutagenError`、`OSError`、`EOFError`、`struct.error`，分成坏了、缺了、打不开三种，带上文件路径。打不开是没有权限或读盘出错，文件多半好好的，先让人查权限和磁盘，不叫人删。② 提速和 `--check` 都先由 `survey` 把每一句的 raw 和集里的 mp3 读一遍，坏的、缺的一个文件一行 `ERROR` 列全；提速这时还没动手，`public/audio` 一个文件不动。③ raw 坏了或缺了要重跑 `tts`，先删三样，不删会越修越糟：素材库里坏的那份（`tts` 只看大小和 `.sha`，会把乱码拷回来）；这几句在集里已加速的 mp3（`tts` 会当成 raw 存回去，再提速就快了两遍，`--check` 也看不出来）；全部 `.tempo`（story 档按故事块配音，缺一句就整块重录，同块别的句子也换成新的 1.0×，标记却还对得上，本脚本会跳过；标记不是录音，删了只是从 raw 重算一遍）。别的句子不用重配，mp3 也不用删；但整块重录会覆盖同块的 raw，修完要重听整块。集里那份还是 1.0× 的，叫人留着给 `tts` 补库，这句就不用重录。说删之前先提醒一句：确认不是找错了地方，原库或备份里有好的先拷回来再重跑本脚本。搬库时盘满，整片 raw 会变成空文件，旧盘上那份还好好的，不提醒就白删了。没有标记、或标记是乱码时看先后：`tts` 先写 mp3 再写 `.sha`，提速只换 mp3，所以 mp3 比 `.sha` 新就是加过速。④ 整集的 raw 一份都摸不到（没有这一集的目录、目录读不了，或者一句都没有），多半是找错了库，或者集目录改过名、库里的键没跟着迁，录音还在：只叫人核对 `VIBE_VIDEO_TTS_STORE` 和集目录名，照 [07](../../references/07-tts-voice.md) 的改名迁移那一段办，不叫人删文件。集里有已加速的 mp3 时，核对完直接重跑本脚本，不再报这一条才算对上：mp3 和 `.sha` 都在，`tts --plan` 就不查库，没修好也回「待合成合计 0 句」，而 07 和 [10](../../references/10-final-render.md) 拿「零待合成」当可以跑 `tts` 的信号，接着跑就把已加速的 mp3 当 raw 存进了库。没有已加速的 mp3 时照旧用 `--plan` 对账。没有 `.sha` 的句子查不了摘要，就看库里存没存过这一句。集里要是还有读不出的 `.sha`，点名叫人先挪开，不然 `tts` 会崩在它上面。07 那一段和 10 的恢复流程各补一句：集里还留着已加速的 mp3 时，以 `tempo_audio.py --check` 为准。edge 配的集不进素材库，单独说一句：语速在合成时用 `--rate` 调，不用本脚本。I-144 写的提示是直接重跑 `tts`，正好踩进 ③ 的第二样。⑤ [test_tempo_audio.py](../../tests/test_tempo_audio.py) 新增的用例照报错里写的真做一遍：坏文件用真 mutagen 读，配音走真的 `tts.main()`，只把 HTTP 换成桩。十二种坏法各走逐句和 story 两档，没有标记的四种，整集摸不到的十种，做完 `--check` 都要通过；整集摸不到、mp3 和 `.sha` 都在的，没修好时先跑一遍 `--plan`，它回 0 句而本脚本照样报错；除了 story 档整块重录，没坏的一句不重录。坏法再随机组合 1600 组照做，也都在一轮以内修好；库里真的一句都没有的除外，那时先叫人核对。
+
+**后续防范**：换用别处的同名函数，先比一遍两边怎么报错；调第三方库读文件，先查它的异常基类，别默认是 `OSError`。要改一批文件的脚本，把该读的读完再动第一个。报错里写的处置也是代码，要让测试照着做一遍，而且把坏法组合起来做：头一版只按坏一句写，坏两句时照做会绕回原地，还白删了整集能用的配音，是评审读出来的。叫人删文件之前，先分清是坏了、缺了，还是找错了地方。拿一条命令当对账信号，先在没修好的时候跑一遍，看它会不会也说没事：`tts --plan` 就是这样，只在修好之后试过，漏过了一轮。
+
+**同类问题影响**：[tts.py](../../scripts/tts.py) 三处、[tts_sample.py](../../scripts/tts_sample.py) 一处也直接调 `mp3_duration`。`tts.py` 命中缓存、集里那份却坏了时，实测抛的也是 `can't sync to MPEG frame`，不带文件名；本条不改配音的行为，没动它，本脚本列坏文件时会把这种一并点名，让人先删掉。截断的、开头完好后面乱码的 mp3 照样读得出时长，这里认不出来。素材库真丢了（不是找错地方）时，报错只到「核对」为止：整集重配要本人拍板，照 [10](../../references/10-final-render.md) 的恢复流程走。另有一个旧坑没动，只写进了脚本说明：同一个目录里 `tts --force` 重配之后，旧的 `.tempo` 还对得上，本脚本会跳过这句，`--check` 会报时长偏离，删掉全部 `.tempo` 再跑就好；集里的 mp3 没了、标记还在，整集重配之后也一样。
+
+---
+<a id="I-152"></a>
+## I-152：提速脚本六处行为没有测试盯着，改坏了没人知道
+
+**表因**：（2026-12-26 登记）[tempo_audio.py](../../scripts/tempo_audio.py) 有六处行为眼下都对，却没有测试盯着：换速率后从 raw take 重算，缺 `.tempo` 标记时 `--check` 报错，manifest 里别的字段原样留着，中途失败不留临时文件，路径越界被拦，真 ffmpeg 变速不变调。六处拆成七种改坏的写法，逐一改坏再跑它的测试，只有「拿集里那份当源」会红，另外六种照样全绿。
+
+**根因**：[I-144](#I-144) 收编时重写了用例，没拿旧用例逐条对过。旧用例盯着其中五处，收编版一处也没留全；临时文件那处旧用例也只查了成功之后，没查中途失败。
+
+**定性**：非阻断改进 · T2（只加用例，脚本不动；收益走统一协议 §5 G2(b) 的变异检出率通道，检出率从 1/7 到 7/7）。
+
+**处理方式**：PR [#130](https://github.com/ThreeFish-AI/vibe-video/pull/130)（分支 `ThreeFish-AI/rsi-150-lock-vulns-tempo-errors`）。[test_tempo_audio.py](../../tests/test_tempo_audio.py) 加六个用例，参数化后共 12 条，沿用现有的占位音频和注入接缝：① `test_rate_change_recomputes_from_raw`，速率依次用 1.25、1.2、2.0、1.0，每次都要重算，并记下用的是哪个源文件、哪个速率。② `test_check_flags_missing_marker`，音频和 manifest 都对、只少标记，也要报。③ `test_apply_keeps_other_manifest_fields_and_layout`，按整份文本比，字段、顺序和固定的 `indent=1` 一起盯住。④ `test_failed_stretch_leaves_no_temp_file`，第二句写到一半失败或被 Ctrl-C，目录里不多出文件，它原来的 mp3 还在。⑤ `test_symlink_out_of_audio_dir_is_refused`，句 id 合法、文件却是指到集外的软链，mp3、`.sha`、`.tempo` 各走 `--check` 和提速；句 id 本身带 `../` 的，前面读 manifest 时就拦了，走不到这道检查。⑥ `test_real_ffmpeg_speeds_up_without_pitch_shift`，440 Hz 正弦加速 1.25 倍，量时长和主频。最后一条要用 `VIBE_VIDEO_FFMPEG` 指到一个 ffmpeg，没设或指的不是文件就跳过。每处都改坏试过，红的正是对应的那条。独立核验另想了 19 种改坏的写法，头一版漏掉 5 种（拿集里那份按速率比补算、标记只留一位小数、只在 `TempoError` 时清理临时文件、提速时不查 `.tempo` 越界、`--check` 全不查越界），补强后都红。
+
+**后续防范**：收编或重写测试时，拿旧用例逐条对，没带过来的写明为什么。补测试要先把被盯的那处改坏，看到它红了再改回来，只看它绿说明不了什么。
+
+**同类问题影响**：真 ffmpeg 那条平时是跳过的，改 `stretch` 的滤镜参数要自己设上 `VIBE_VIDEO_FFMPEG` 跑一遍；没装 ffmpeg 的机器，可以拿任一集的 `node_modules/.bin/remotion ffmpeg` 包一层脚本顶上。
