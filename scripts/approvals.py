@@ -110,12 +110,17 @@ def _write_json(p: Path, data: dict) -> None:
 
 def is_sketch(root: Path) -> bool:
     """planning.md 头部的成本档位写的是不是草集；没写、没有这份文件、写了两行对不上的都不是。"""
+    tiers = _tiers(root)
+    return bool(tiers) and all(map(SKETCH_RE.match, tiers))
+
+
+def _tiers(root: Path) -> list[str]:
+    """→ planning.md 头部每一行成本档位写的值。"""
     try:
         head = list(engines.header_lines(root / engines.PLANNING))
     except (OSError, ValueError):
-        return False
-    tiers = [m[1] for m in map(TIER_RE.match, head) if m]
-    return bool(tiers) and all(map(SKETCH_RE.match, tiers))
+        return []
+    return [m[1] for m in map(TIER_RE.match, head) if m]
 
 
 def exempt(root: Path, lang: str, engine: str) -> bool:
@@ -225,8 +230,10 @@ def approve_script(root: Path, lang: str, said: str) -> None:
         if todo := changes(last | {"minor": {}}, now):
             _say(
                 f"   和上次（{_quote(last)}）比，这次一并同意了 {len(todo)} 句改动。"
-                "用户没看过、又不在 02 那两个例外里的，现在发给用户看，回话前别往下走：",
+                "用户没看过、也没看着草渲说过「改完这处就出终版」、又不在 02 那两个例外里的，"
+                "现在发给用户看，回话前别往下走：",
                 *_show(todo, limit=None),
+                _undo_hint(root, lang),
             )
         return
     archive = deliver.archive_state(root, lang)
@@ -235,6 +242,14 @@ def approve_script(root: Path, lang: str, said: str) -> None:
             f"   ⚠️ 这一集归档过 {archive.text}。改过的地方用户没看过的话，"
             "现在发给用户看，回话前别往下走。"
         )
+        _say(_undo_hint(root, lang))
+
+
+def _undo_hint(root: Path, lang: str) -> str:
+    return (
+        f"   要先给用户看的话，这一笔记早了，撤掉：{_rel(root, lang)} 上一次的记录提交过，"
+        "就用 git 还原它；没提交过，就删掉它，重新给用户看。"
+    )
 
 
 def approve_minor(root: Path, lang: str, why: str) -> None:
@@ -525,7 +540,7 @@ def _script_status(root: Path, lang: str, engine: str, rec: dict) -> list[str]:
     head = [f"✅ {_quote(script)}"]
     if todo:
         head = [
-            f"⚠️ {_quote(script)}，之后又变了 {len(todo)} 句。记点头前先给用户看（两个例外见 02）：",
+            f"⚠️ {_quote(script)}，之后又变了 {len(todo)} 句。记点头前先给用户看（哪些不用再问，见 02）：",
             *_show(todo, limit=None),
         ]
     if not (small := _small_lines(root, lang, rec)):
@@ -587,9 +602,14 @@ def _names(what: list[str]) -> str:
 
 def _not_sketch(root: Path) -> list[str]:
     """拦住时头部却写着草集的，说一句为什么。"""
-    if not is_sketch(root):
-        return []
-    return ["   头部写着草集，但只有主语言、edge 配音的版本不用点头，这一版不是。"]
+    if is_sketch(root):
+        return ["   头部写着草集，但只有主语言、edge 配音的版本不用点头，这一版不是。"]
+    if any("草集" in t and not SKETCH_RE.match(t) for t in _tiers(root)):
+        return [
+            "   档位那一行写着草集，但没认作草集（多半是还提到了正集、大集或升档），按正集拦；"
+            "真是草集就只写「草集」。"
+        ]
+    return []
 
 
 def _recorded(root: Path) -> bool:

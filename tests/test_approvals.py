@@ -250,10 +250,15 @@ def test_status_lists_every_change_and_approval_says_what_it_covers(ep):
     assert "p0-14" not in e.pl("tts").out  # 报错照旧截断
     out = e.pl("status").out
     assert all(i in out for i in ids), out
+    assert "哪些不用再问，见 02" in out
     assert lines[13] in out and "这次要说什么" in out
     r = e.pl("approve", "script", "--said", "第二次点头")
     assert r.ok and all(i in r.out for i in ids), r.out
     assert "第一次点头" in r.out and lines[13] in r.out
+    # 看着草渲说过「改完这处就出终版」的算看过；记早了说得出怎么撤
+    assert "改完这处就出终版" in r.out, r.out
+    assert "script/approvals.json" in r.out and "git 还原" in r.out
+    assert "删掉它，重新给用户看" in r.out
 
 
 def test_what_a_new_approval_covers_includes_earlier_small_edits(ep):
@@ -297,7 +302,8 @@ def test_old_episode_reuses_the_redub_request_only_if_unchanged_since_archive(ep
     r = e.pl("tts")
     assert "之后旁白改了 1 句" in r.out and "发给用户看" in r.out, r.out
     assert "可以直接" not in r.out
-    assert "之后旁白改了 1 句" in e.pl("approve", "script", "--said", "行").out
+    out = e.pl("approve", "script", "--said", "行").out
+    assert "之后旁白改了 1 句" in out and "git 还原" in out and "删掉它" in out
 
     e.record.unlink()
     srt.unlink()
@@ -424,6 +430,21 @@ def test_tier_line(tmp_path, line, sketch):
     head = f"# 策划案\n\n> 说明\n\n{line}\n"
     (tmp_path / "script/planning.md").write_text(head, encoding="utf-8")
     assert approvals.is_sketch(tmp_path) is sketch
+
+
+@pytest.mark.parametrize(
+    "tier, said",
+    [
+        ("草集（edge 草声，不升档）", True),
+        ("草集（够不上正集）", True),
+        ("草集", False),
+        ("正集", False),
+    ],
+)
+def test_a_tier_line_that_missed_the_sketch_rule_says_so(ep, tier, said):
+    """写着草集却按正集拦的，报错里说是这一行的写法造成的，不然只能停下来问人。"""
+    out = ep(tier=tier).pl("tts").out
+    assert ("真是草集就只写「草集」" in out) is said, out
 
 
 def test_sketch_tier_does_not_cover_english(ep):
