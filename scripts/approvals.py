@@ -338,9 +338,10 @@ def sources(root: Path, lang: str) -> dict[str, str]:
 
     逐句的 mp3 不算，算配音清单（每句的字和实测时长）并进每句的合成摘要 {id}.sha：换了音色、
     重录过都认得出；音频不进 Git，换一份 clone 照原样重配，点过的头还有效。片头、背景音这类
-    不是逐句的音频按文件算。别的语言的配音和幕标题不算。"""
+    不是逐句的音频按文件算。别的语言的配音、幕标题、系列标题不算。"""
     video, audio = root / "video", langs.audio_dir(root, langs.PRIMARY)
-    own, chapters = langs.manifest(root, lang), video / "src" / "chapters.json"
+    own = langs.manifest(root, lang)
+    by_lang = {video / "src" / "chapters.json": _chapters, video / "src" / "series-layers.json": _layers}  # fmt: skip
     foreign = {audio / x for x in langs.LANGS if x not in (langs.PRIMARY, lang)}
     files: list[Path] = []
     for d, dirs, names in os.walk(video):
@@ -367,8 +368,8 @@ def sources(root: Path, lang: str) -> dict[str, str]:
 
     def digest(p: Path) -> str:
         try:
-            if p == chapters:
-                return hashlib.sha1(_chapters(p, lang)).hexdigest()[:12]
+            if view := by_lang.get(p):
+                return hashlib.sha1(view(p, lang)).hexdigest()[:12]
             with p.open("rb") as f:
                 h = hashlib.file_digest(f, "sha1")
             if p == own:
@@ -393,6 +394,19 @@ def _chapters(p: Path, lang: str) -> bytes:
     except (ValueError, KeyError, TypeError, AttributeError):
         return raw
     return json.dumps(rows).encode()
+
+
+def _layers(p: Path, lang: str) -> bytes:
+    """→ 系列层在这种语言里显示的内容，和章节条一样：给系列补英文标题，中文版没有变。"""
+    raw = p.read_bytes()
+    try:
+        data = json.loads(raw)
+        for row in data["layers"]:
+            row["titleI18n"] = (row.get("titleI18n") or {}).get(lang)
+        data["nextI18n"] = (data.get("nextI18n") or {}).get(lang)
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return raw
+    return json.dumps(data, sort_keys=True).encode()
 
 
 def _ids(audio_dir: Path) -> set[str]:

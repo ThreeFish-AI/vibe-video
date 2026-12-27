@@ -609,6 +609,30 @@ def test_adding_english_keeps_the_chinese_approval(ep):
     ]
 
 
+def test_adding_english_series_titles_keeps_the_chinese_approval(ep):
+    """给系列补英文标题，中文画面没变；英文版认自己的。"""
+    e = ep(en=True)
+    e.approve_all()
+    layers = e.P / "video/src/series-layers.json"
+    series = e.ws / "series.json"
+
+    def title(text: str) -> None:
+        data = json.loads(series.read_text(encoding="utf-8"))
+        data["seriesList"][0]["episodes"][0]["i18n"] = {"en": text}
+        series.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        assert e.pl("build").ok
+        assert text in layers.read_text(encoding="utf-8")
+
+    title("Demo episode")
+    r = e.pl("render", "--final", "--lang", "zh")
+    assert r.ok, r.out
+    before = approvals.sources(e.P, "en")
+    title("Another title")
+    assert approvals.moved_files(before, approvals.sources(e.P, "en")) == [
+        "video/src/series-layers.json"
+    ]
+
+
 def test_hyperframes_final_render_is_guarded_too(tmp_path, monkeypatch, capsys):
     """HF 集同一道门；每次渲染都重编的 index.html 和 .hyperframes/ 不算来源。"""
     import hf_compile
