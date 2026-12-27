@@ -43,8 +43,10 @@ PIPELINE = Path(__file__).resolve().parent / "pipeline.py"
 RULES = Path(__file__).resolve().parents[1] / "references" / "02-planning.md"
 #: 成本档位那一行，取写在后面的档位；粗体、列表、引用里的都认。
 TIER_RE = re.compile(r"[\s>*`-]*成本档位[\s*`]*[:：][\s*`「]*(.*)")
-#: 写的是草集；照抄模板没选的（草集 | 正集 | 大集）、后来升了档的（草集 → 正集）不算。
-SKETCH_RE = re.compile(r"草集(?![\s*`」]*(?:[|｜/→]|-+>|改|升))")
+#: 写的是草集。这一行还提到正集、大集或升档的（照抄模板没选的、「草集（已升正集）」）不算。
+SKETCH_RE = re.compile(
+    r"草集(?!.*(?:正集|大集|升[档级]))(?![\s*`」]*(?:[|｜/→]|-+>|改|升))"
+)
 SHOWN = 12  # 一次最多列几句、几个文件，多的只报总数
 
 
