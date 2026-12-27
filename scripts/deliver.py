@@ -39,8 +39,8 @@ tests/test_config.py::test_machine_property_never_in_toml）——~/Documents/vi
   - 字幕随版带出：out/captions[.en].srt/.vtt 存在才拷、目的地已存在不覆写；
     同字节跳过分支下归档字幕视为在档不动（已在档的补缺档形态除外）——
     字幕更新随成片下一版本进档，版本快照语义与成片一致；dry-run 全程
-    零写入，跳过分支的补档也只打计划行。补档只补成片念的那一版：成片之后
-    又改过稿、配过音的不补，打印原因。
+    零写入，跳过分支的补档也只打计划行。升版和补档都只带成片念的那一版字幕：
+    成片之后又改过稿、配过音的，或者字幕比配音清单旧的，不带，打印原因。
 
 用法：
   uv run --no-project $T/scripts/deliver.py --project $P [--lang zh|en]
@@ -135,10 +135,29 @@ def caption_sidecars(
     return delivered, missing
 
 
-def newer_than(film: Path, *inputs: Path) -> list[str]:
-    """→ 成片之后又动过的文件名（按修改时间）。"""
+def film_outdated(project: Path, lang: str, film: Path) -> str:
+    """→ 成片之后稿子或配音又动过（按修改时间）就说明白：现在的字幕不一定是它念的。"""
     at = film.stat().st_mtime
-    return [p.name for p in inputs if p.is_file() and p.stat().st_mtime > at]
+    inputs = (langs.narration_md(project, lang), langs.manifest(project, lang))
+    moved = "、".join(p.name for p in inputs if p.is_file() and p.stat().st_mtime > at)
+    if not moved:
+        return ""
+    return f"成片之后 {moved} 又动过，现在的字幕不一定是这一版念的。重出终版、跑 captions 再归档"
+
+
+def drop_old_captions(
+    project: Path, lang: str, plan: list[tuple[Path, Path]]
+) -> tuple[list[tuple[Path, Path]], str]:
+    """→ (能带的字幕, 有没带的就写原因)。比配音清单旧的字幕是上一次配音导出的。"""
+    manifest = langs.manifest(project, lang)
+    if not manifest.is_file():
+        return plan, ""
+    at = manifest.stat().st_mtime
+    old = [src.name for src, _ in plan if src.stat().st_mtime < at]
+    if not old:
+        return plan, ""
+    why = f"{'、'.join(old)} 比配音清单旧，是上一次配音导出的。重跑 captions 再 deliver"
+    return [x for x in plan if x[0].name not in old], why
 
 
 def missing_captions_hint(missing: list[str], sfx: str, lang: str) -> None:
@@ -465,23 +484,19 @@ def main() -> int:
             # 跳过不豁免字幕补档：首投时字幕尚未产出、后补 captions 的集在此补齐
             # （dry-run 只打补档计划行，零写入——「不写入」契约不因跳过分支豁免）。
             s_plan, s_missing = caption_sidecars(project, args.lang, latest)
-            moved = newer_than(
-                src_mp4,
-                langs.narration_md(project, args.lang),
-                langs.manifest(project, args.lang),
-            )
-            if moved and (s_missing or not all(d.exists() for _, d in s_plan)):
-                print(
-                    f"   字幕不补：成片之后 {'、'.join(moved)} 又动过，现在的字幕"
-                    "不一定是这一版念的。重出终版再归档，字幕会一起带上"
-                )
+            todo = [x for x in s_plan if not x[1].exists()]  # 归档里还缺的
+            why = film_outdated(project, args.lang, src_mp4)
+            if why and (todo or s_missing):
+                print(f"   字幕不补：{why}")
                 return 0
+            fresh, why = drop_old_captions(project, args.lang, todo)
+            if why:
+                print(f"   字幕不补：{why}")
             if args.dry_run:
-                for _, dcap in s_plan:
-                    if not dcap.exists():
-                        print(f"   字幕 → {dcap.name}")
+                for _, dcap in fresh:
+                    print(f"   字幕 → {dcap.name}")
             else:
-                archive_captions(s_plan)
+                archive_captions([x for x in s_plan if x[1].exists()] + fresh)
             missing_captions_hint(s_missing, sfx, args.lang)
             return 0
     except OSError as e:  # 并发删除/无读权限：比对不了就大声退出，不裸栈
@@ -510,6 +525,10 @@ def main() -> int:
     # 字幕目的地同款覆写守卫：升号后的新版本号不应有既存字幕，dry-run 即拦
     # （「计划必须真实可落地」与成片守卫同一原则）。
     cap_plan, cap_missing = caption_sidecars(project, args.lang, dest)
+    if why := film_outdated(project, args.lang, src_mp4):
+        cap_plan, cap_missing = [], []  # 这时重跑 captions 出来的也不是成片念的那一版
+    else:
+        cap_plan, why = drop_old_captions(project, args.lang, cap_plan)
     for _, dcap in cap_plan:
         if dcap.exists():
             sys.exit(
@@ -522,6 +541,8 @@ def main() -> int:
     print(f"   → {dest}（v{nxt}；目录内既有 {len(versions)} 版）")
     for _, dcap in cap_plan:
         print(f"   字幕 → {dcap.name}")
+    if why:
+        print(f"   字幕不带：{why}")
     missing_captions_hint(cap_missing, sfx, args.lang)
     if args.dry_run:
         return 0

@@ -44,8 +44,8 @@ uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4
 uv run --no-project $T/scripts/pipeline.py --project $P qa --video out/draft.mp4 --last-n 6 --check   # 尾幕渐黑必查
 
 # ⑤ 交付（先过 ⑨ 门；三条连跑，前一条失败后面就不跑）。归档可选，根 = --root 一次性 或 env VIBE_VIDEO_DELIVER_ROOT 持久，不进 toml
-uv run --no-project $T/scripts/pipeline.py --project $P captions &&
-  uv run --no-project $T/scripts/pipeline.py --project $P render --final &&
+uv run --no-project $T/scripts/pipeline.py --project $P render --final &&
+  uv run --no-project $T/scripts/pipeline.py --project $P captions &&
   uv run --no-project $T/scripts/pipeline.py --project $P deliver
 ```
 

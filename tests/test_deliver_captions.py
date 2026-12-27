@@ -272,6 +272,50 @@ def test_backfill_refused_when_script_or_dubbing_moved_on(tmp_path, moved, extra
     assert (root / SID / f"{TITLE} v1.srt").read_bytes() == b"srt-B"
 
 
+@pytest.mark.parametrize(
+    "stamps, carried",
+    [
+        # (成片, 稿子, 配音清单, srt, vtt) 的修改时间 → 带出哪几个
+        pytest.param((5000, 1000, 1000, 6000, 6000), ["srt", "vtt"], id="fresh"),
+        pytest.param(
+            (5000, 1000, 1000, 2000, 2000), ["srt", "vtt"], id="captions-before-film"
+        ),
+        pytest.param(
+            (5000, 1000, 4000, 3000, 3000), [], id="captions-older-than-dubbing"
+        ),
+        pytest.param((5000, 1000, 4000, 6000, 3000), ["srt"], id="one-of-two-stale"),
+        pytest.param((5000, 6000, 1000, 7000, 7000), [], id="script-newer-than-film"),
+        pytest.param((5000, 1000, 6000, 7000, 7000), [], id="dubbing-newer-than-film"),
+    ],
+)
+@pytest.mark.parametrize("extra", [(), ("--dry-run",)], ids=["deliver", "dry-run"])
+def test_new_version_only_takes_captions_of_that_film(tmp_path, stamps, carried, extra):
+    """升版那一支和同字节补档认同一条：字幕不是这一版成片念的就不带，写明原因。"""
+    ws = build_ws(tmp_path, captions=False)
+    ep, root = ws / "episodes" / SLUG, tmp_path / "deliver"
+    film = ep / "out/final.mp4"
+    assert run_deliver(ws, "--root", str(root)).returncode == 0  # v1
+    film.write_bytes(b"fake-final-B")
+    inputs = [ep / "script/narration.md", ep / "video/public/audio/manifest.json"]
+    for p in inputs:
+        p.parent.mkdir(parents=True)
+        p.write_text("[]", encoding="utf-8")
+    subs = [ep / "out/captions.srt", ep / "out/captions.vtt"]
+    for p in subs:
+        p.write_bytes(b"sub")
+    for p, at in zip([film, *inputs, *subs], stamps):
+        os.utime(p, (at, at))
+    r = run_deliver(ws, "--root", str(root), *extra)
+    assert r.returncode == 0, out_text(r)
+    planned = [f for f in ("srt", "vtt") if f"字幕 → {TITLE} v2.{f}" in r.stdout]
+    assert planned == carried, out_text(r)
+    if not extra:
+        have = [f for f in ("srt", "vtt") if (root / SID / f"{TITLE} v2.{f}").exists()]
+        assert have == carried and (root / SID / f"{TITLE} v2.mp4").exists()
+    if len(carried) < 2:
+        assert "字幕不带" in r.stdout and "不存在" not in r.stdout, out_text(r)
+
+
 def test_identical_rerun_with_captions_in_archive_no_rewrite(tmp_path: Path):
     """重跑且字幕已在档：不动归档件、不重复写（版本快照语义）。"""
     ws = build_ws(tmp_path)
