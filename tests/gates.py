@@ -118,6 +118,9 @@ class Episode:
             "PATH": f"{seed / 'bin'}{os.pathsep}{os.environ['PATH']}",
             "PYTHONPATH": str(seed / "lib"),
             "PYTHONDONTWRITEBYTECODE": "1",
+            # 用例里真跑 git commit：本机开了提交签名、全局 hook 也不受影响
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
             "FAKE_LOG": str(home / "log"),
             "VIBE_VIDEO_HOME": str(REPO),
             "VIBE_VIDEO_DELIVER_ROOT": str(self.archive),

@@ -122,6 +122,20 @@ def test_approval_travels_with_git(ep):
     assert e.pl("build").ok and e.pl("tts").ok
 
 
+def test_git_in_tests_ignores_the_machine_config(ep, tmp_path, monkeypatch):
+    """维护者的机器开了提交签名、全局 hook，用例里的 git commit 照样过。"""
+    cfg = tmp_path / "gitconfig"
+    cfg.write_text(
+        "[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = /usr/bin/false\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(cfg))
+    e = ep()
+    assert e.git("init", "-q").ok and e.git("add", "-A").ok
+    r = e.git("commit", "-qm", "一稿")
+    assert r.ok, r.out
+
+
 def test_approving_an_unbuilt_script_is_refused(ep):
     """用户看的是 narration.md，配音读的是 narration.json：对不上就不记。"""
     e = ep()
