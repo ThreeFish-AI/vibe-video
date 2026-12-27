@@ -11,6 +11,7 @@ import os
 import re
 import shlex
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -248,6 +249,60 @@ def test_what_a_new_approval_covers_includes_earlier_small_edits(ep):
     assert e.pl("approve", "script", "--minor", "读错").ok
     r = e.pl("approve", "script", "--said", "再行")
     assert r.ok and "p0-02" in r.out and ZH[1] in r.out, r.out
+
+
+# ---------------- 用户派活时的话，只在两种情况下能给文案点头 ----------------
+
+
+def _archived(e: Episode, *lines: str) -> Path:
+    """归档过一版：成片和它带出的字幕（句尾的句号已剥）。→ 归档里那份字幕。"""
+    d = e.archive / "demo"
+    d.mkdir(parents=True)
+    (d / "测试集 v2.mp4").write_bytes(b"film")
+    srt = d / "测试集 v2.srt"
+    srt.write_text(
+        "".join(
+            f"{i}\n00:00:0{i},000 --> 00:00:0{i},900\n{x.rstrip('。')}\n\n"
+            for i, x in enumerate(lines, 1)
+        ),
+        encoding="utf-8",
+    )
+    return srt
+
+
+def test_old_episode_reuses_the_redub_request_only_if_unchanged_since_archive(ep):
+    """旧集没有记录：归档过、之后旁白没改，才说重配那句话可以记；改过、比不出的照常给看。"""
+    e = ep()
+    srt = _archived(e, *ZH)
+    r = e.pl("tts")
+    assert r.stopped_for("script") and "之后旁白没改" in r.out, r.out
+    assert "重配" in r.out and "发给用户看" not in r.out
+    assert "亲自" not in r.out  # 没点过头，用户给的那一句顶不了整稿
+
+    e.edit(_changed(e, 1, "第二句换了说法，举 3 个例子。"))
+    r = e.pl("tts")
+    assert "之后旁白改了 1 句" in r.out and "发给用户看" in r.out, r.out
+    assert "可以直接" not in r.out
+    assert "之后旁白改了 1 句" in e.pl("approve", "script", "--said", "行").out
+
+    e.record.unlink()
+    srt.unlink()
+    e.edit(ZH)
+    r = e.pl("tts")
+    assert "比不出" in r.out and "发给用户看" in r.out and "可以直接" not in r.out
+
+
+def test_a_new_episode_is_not_told_about_the_old_episode_exception(ep):
+    r = ep().pl("tts")
+    assert r.stopped_for("script") and "归档" not in r.out and "发给用户看" in r.out
+
+
+def test_a_sentence_the_user_gave_is_mentioned_only_after_an_approval(ep):
+    e = ep()
+    assert e.pl("approve", "script", "--said", "行").ok
+    e.edit(_changed(e, 1, "第二句换了说法，举 3 个例子。"))
+    r = e.pl("tts")
+    assert r.stopped_for("script") and "亲自" in r.out, r.out
 
 
 @pytest.mark.parametrize(

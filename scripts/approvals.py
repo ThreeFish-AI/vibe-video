@@ -280,10 +280,12 @@ def require_script(root: Path, lang: str, engine: str) -> int:
     if exempt(root, lang, engine):
         return 0
     script, detail, show = None, _not_sketch(root), [langs.narration_md(root, lang)]
+    tail, unread = None, False
     try:
         script = load(root, lang).get("script")
     except Refused as e:
         detail.append(f"   {e}")
+        unread = True
     if script:
         try:
             todo = changes(script, to_be_dubbed(root, lang))
@@ -294,16 +296,31 @@ def require_script(root: Path, lang: str, engine: str) -> int:
             return 0
         head = f"{_quote(script)}，之后稿子又变了 {len(todo)} 句"
         detail += _show(todo)
+        tail = ["   不用再问的只有：上面改的全是用户亲自给的句子（原话里带着新句子）；或者用户看着草渲说了「改完这处就出终版」。"]  # fmt: skip
     else:
         head = f"用户还没看过这一集{_version(lang)}的文案"
         if lang == langs.PRIMARY and (root / engines.PLANNING).is_file():
             show.append(root / engines.PLANNING)
+        archive = deliver.archive_state(root, lang)
+        if archive.unchanged and not unread:
+            _say(
+                "",
+                f"❌ 先不配音：这一集{_version(lang)}的文案还没记过点头。",
+                f"   它是归档过的旧集，{archive.text}。",
+                "   用户让重配、重渲的那句话可以直接拿来记（草渲照样要给用户看）：",
+                f"     {_cmd(root, lang, 'approve', 'script', '--said', '<用户原话>')}",
+                _see_rules(),
+            )
+            return 1
+        if archive.version:
+            detail.append(f"   归档过 {archive.text}：用户让重配、重渲的那句话不算。")
     _block(
         f"先不配音：{head}",
         detail,
         "把上面的改动和这份稿子" if script else "把文案",
         show,
         _cmd(root, lang, "approve", "script", "--said", "<用户原话>"),
+        tail,
     )
     return 1
 
@@ -602,7 +619,18 @@ def _small_lines(root: Path, lang: str, rec: dict) -> list[str]:
     ]
 
 
-def _block(head: str, detail: list[str], what: str, show: list[Path], cmd: str) -> None:
+def _see_rules() -> str:
+    return f"   哪些话算、机器门逼出来的小改怎么记：{RULES}「停下来给用户看」"
+
+
+def _block(
+    head: str,
+    detail: list[str],
+    what: str,
+    show: list[Path],
+    cmd: str,
+    tail: list[str] | None = None,
+) -> None:
     _say(
         "",
         f"❌ {head}。",
@@ -611,8 +639,9 @@ def _block(head: str, detail: list[str], what: str, show: list[Path], cmd: str) 
         *(f"     {p}" for p in show),
         "   用户看过、同意了，再跑这条，引号里换成用户的原话：",
         f"     {cmd}",
-        "   没问过就别跑，也别替用户编一句。派活时说的「做成视频」「改完出终版」不算，那时他还没看到这一版。",
-        f"   哪些话算、机器门逼出来的小改怎么记：{RULES}「停下来给用户看」",
+        "   没问过就别跑，也别替用户编一句。派活时说的「做成视频」「改完出终版」「不用给我看」不算，那时用户还没看到这一版。",
+        *(tail or []),
+        _see_rules(),
     )
 
 

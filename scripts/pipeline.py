@@ -1469,7 +1469,7 @@ def main() -> None:
         "--said",
         type=approvals.words,
         metavar="用户原话",
-        help="用户看到这一版以后说的原话，不替用户写。派活时说的「改完出终版」不算",
+        help="用户看到这一版以后说的原话，不替用户写。派活时说的「改完出终版」不算（两个例外见 02）",
     )
     how.add_argument(
         "--minor",
