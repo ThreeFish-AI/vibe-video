@@ -151,7 +151,10 @@ def test_small_edit_goes_through_and_is_shown_with_the_draft(ep):
         assert "p0-02" in r.out and ZH[1] in r.out and "3 个会读错" in r.out
     r = e.pl("approve", "draft", "--said", "出终版")
     assert r.ok and "p0-02" in r.out
-    assert "p0-02" in e.pl("status").out  # 看过了还列着
+    out = e.pl("status").out
+    assert "p0-02" in out  # 看过了还列着
+    assert "给用户看过" not in out  # 脚本认不出补没补说，不替谁记一笔
+    assert "shown" not in e.record.read_text(encoding="utf-8")
 
 
 def test_small_edits_are_measured_from_what_the_user_saw(ep):
@@ -175,6 +178,76 @@ def test_small_edit_needs_an_approval_to_compare_with(ep):
     assert not e.pl("approve", "script", "--minor", "减字").ok
     assert not e.pl("approve", "draft", "--minor", "减字").ok
     assert not e.record.exists()
+
+
+def _items(chars: str) -> list[str]:
+    """→ 一串不带数字的句子，只有序号那个字不同。"""
+    return [f"这是第{c}条，讲清楚今天要说什么。" for c in chars]
+
+
+@pytest.mark.parametrize(
+    "was, now",
+    [
+        pytest.param(  # 盲测改的那句：换个更顺的说法，不是超时或读错逼的
+            "Git 把文件内容算成一串指纹，拿指纹当名字存起来。",
+            "Git 不看文件叫什么，只把内容算成一串指纹，拿它当名字存。",
+            id="reworded",
+        ),
+        pytest.param("再举个例子。", "这里换掉整段内容。", id="short-replaced"),
+    ],
+)
+def test_a_rewrite_is_not_a_small_edit(ep, was, now):
+    e = ep()
+    e.edit([was, *ZH[1:]])
+    assert e.pl("approve", "script", "--said", "行").ok
+    e.edit([now, *ZH[1:]])
+    r = e.pl("approve", "script", "--minor", "顺一下")
+    assert not r.ok and "p0-01" in r.out and "--said" in r.out, r.out
+    assert e.pl("tts").stopped_for("script")
+
+
+def test_small_edits_have_a_sentence_limit(ep):
+    """分两次记也一样：数的是和用户点头那版比改了几句。"""
+    e = ep()
+    lines = _items("甲乙丙丁戊己")
+    e.edit(lines)
+    assert e.pl("approve", "script", "--said", "行").ok
+    trimmed = [x.replace("今天", "这次") for x in lines]
+    e.edit(trimmed[:3] + lines[3:])
+    assert e.pl("approve", "script", "--minor", "超时减字").ok
+    e.edit(trimmed[:5] + lines[5:])
+    assert e.pl("approve", "script", "--minor", "超时减字").ok  # 五句还行
+    e.edit(trimmed)
+    r = e.pl("approve", "script", "--minor", "超时减字")
+    assert not r.ok and "6" in r.out and "5" in r.out and "--said" in r.out, r.out
+    assert e.pl("tts").stopped_for("script")
+
+
+def test_status_lists_every_change_and_approval_says_what_it_covers(ep):
+    """报错一次只列十来句；status 全列，带改前改后；点头时说清一并同意了哪几句。"""
+    e = ep()
+    lines = _items("甲乙丙丁戊己庚辛壬癸子丑寅卯")
+    e.edit(lines)
+    first = e.pl("approve", "script", "--said", "第一次点头")
+    assert first.ok and "p0-01" not in first.out  # 头一回没有可比的
+    e.edit([x.replace("今天", "这次") for x in lines])
+    ids = [f"p0-{i:02d}" for i in range(1, 15)]
+    assert "p0-14" not in e.pl("tts").out  # 报错照旧截断
+    out = e.pl("status").out
+    assert all(i in out for i in ids), out
+    assert lines[13] in out and "这次要说什么" in out
+    r = e.pl("approve", "script", "--said", "第二次点头")
+    assert r.ok and all(i in r.out for i in ids), r.out
+    assert "第一次点头" in r.out and lines[13] in r.out
+
+
+def test_what_a_new_approval_covers_includes_earlier_small_edits(ep):
+    e = ep()
+    assert e.pl("approve", "script", "--said", "行").ok
+    e.edit(_changed(e, 1, "这是第二句，举三个例子。"))
+    assert e.pl("approve", "script", "--minor", "读错").ok
+    r = e.pl("approve", "script", "--said", "再行")
+    assert r.ok and "p0-02" in r.out and ZH[1] in r.out, r.out
 
 
 @pytest.mark.parametrize(

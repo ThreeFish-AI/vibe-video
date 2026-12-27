@@ -4,7 +4,7 @@
 一种语言一份 script/approvals[.<lang>].json，跟着这一集进 Git：
 
   script.sentences  用户点头时每句念的字，去掉读音标注
-  script.minor      点头之后的小改：现在怎么写、为什么改、跟草渲一起给用户看过没有
+  script.minor      点头之后的小改：现在怎么写、为什么改
   draft.files       用户看的那份草渲是拿哪些文件渲的，逐个存指纹（范围见 sources）
 
 放法和按句存都照 narration.en.lock.json，只有一处不同：每句存原文，不存指纹。拦住时要说出
@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import deliver  # noqa: E402
 import engines  # noqa: E402
 import langs  # noqa: E402
 from build_narration import LINE_RE  # noqa: E402
@@ -47,7 +48,12 @@ TIER_RE = re.compile(r"[\s>*`-]*成本档位[\s*`]*[:：][\s*`「]*(.*)")
 SKETCH_RE = re.compile(
     r"草集(?!.*(?:正集|大集|升[档级]))(?![\s*`」]*(?:[|｜/→]|-+>|改|升))"
 )
-SHOWN = 12  # 一次最多列几句、几个文件，多的只报总数
+SHOWN = 12  # 报错里一次最多列几句、几个文件，多的只报总数；status 把句子全列出来
+#: 小改的量，都和用户点头那版比：最多改几句；每句增删改几个字，且不超过原句的一半
+MINOR_SENTENCES = 5
+MINOR_UNITS = 8
+#: 数「字」：汉字、标点各算一个，一个英文词或一串数字算一个
+_UNIT_RE = re.compile(r"[A-Za-z0-9]+(?:['’.\-][A-Za-z0-9]+)*|[^\sA-Za-z0-9]")
 
 
 class Refused(Exception):
@@ -76,7 +82,6 @@ def load(root: Path, lang: str) -> dict:
                 texts = [part["date"], part["said"], *part[body].values()]
                 if key == "script":
                     texts += [m[k] for m in part["minor"].values() for k in ("now", "why")]  # fmt: skip
-                    texts += [m.get("shown", "") for m in part["minor"].values()]
                 if not all(isinstance(t, str) for t in texts):
                     raise TypeError(f"{key} 里有不是文字的值")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
@@ -142,7 +147,6 @@ class Small(NamedTuple):
     why: str
     was: str
     now: str
-    shown: bool  # 跟草渲一起给用户看过了
 
 
 def spoken(root: Path, lang: str) -> dict[str, str]:
@@ -204,7 +208,7 @@ def small_edits(script: dict | None, now: dict[str, str]) -> list[Small]:
         return []
     was = script["sentences"]
     return [
-        Small(sid, m["why"], was[sid], m["now"], "shown" in m)
+        Small(sid, m["why"], was[sid], m["now"])
         for sid, m in script["minor"].items()
         if now.get(sid) == m["now"] and sid in was and m["now"] != was[sid]
     ]
@@ -213,34 +217,55 @@ def small_edits(script: dict | None, now: dict[str, str]) -> list[Small]:
 def approve_script(root: Path, lang: str, said: str) -> None:
     now = _built(root, lang)
     rec = load(root, lang)
+    last = rec.get("script")
     rec["script"] = {"date": _today(), "said": said, "sentences": now, "minor": {}}
     _save(root, lang, rec)
     _say(f"✅ 记下了：用户同意这版文案，「{said}」（{len(now)} 句，记在 {_rel(root, lang)}）")  # fmt: skip
+    if last:
+        if todo := changes(last | {"minor": {}}, now):
+            _say(
+                f"   和上次（{_quote(last)}）比，这次一并同意了 {len(todo)} 句改动。"
+                "用户没看过、又不在 02 那两个例外里的，现在发给用户看，回话前别往下走：",
+                *_show(todo, limit=None),
+            )
+        return
+    archive = deliver.archive_state(root, lang)
+    if archive.version and not archive.unchanged:
+        _say(
+            f"   ⚠️ 这一集归档过 {archive.text}。改过的地方用户没看过的话，"
+            "现在发给用户看，回话前别往下走。"
+        )
 
 
 def approve_minor(root: Path, lang: str, why: str) -> None:
     """机器门逼出来的小改（超时减字、避开读错的字）不用再等用户，出草渲时一起给用户看。
 
-    三条界限：用户先点过头；不加句、不删句、不挪句；句里的数字和用户点头那版一样。"""
+    用户先点过头。界限都和点头那版比，分几次记也一样：不加句、不删句、不挪句；句里的数字
+    不变；最多改 MINOR_SENTENCES 句，每句增删改不超过 MINOR_UNITS 个字、也不超过原句一半。"""
     now, rec = _built(root, lang), load(root, lang)
     script = rec.get("script")
     if not script:
         raise Refused(
             "用户还没点过头，没有底稿可比。先给用户看文案，再用 --said 记原话"
         )
-    todo = changes(script, now)
-    over = [f"{c.kind} {c.id}" for c in todo if c.kind != "改了"] + [
-        f"{c.id} 的数字从 {_nums(c.was)} 变成了 {_nums(c.now)}"
-        for c in todo
-        if c.kind == "改了" and not same_numbers(c.was, c.now)
-    ]
+    if not (todo := changes(script, now)):
+        _say("稿子和点过头的一样，没有要记的。")
+        return
+    since = changes(script | {"minor": {}}, now)
+    over = [f"{c.kind} {c.id}" for c in since if c.kind != "改了"]
+    for c in (c for c in since if c.kind == "改了"):
+        if not same_numbers(c.was, c.now):
+            over.append(f"{c.id} 的数字从 {_nums(c.was)} 变成了 {_nums(c.now)}")
+        was, new = _UNIT_RE.findall(c.was), _UNIT_RE.findall(c.now)
+        n, most = deliver.edits(was, new), min(MINOR_UNITS, len(was) // 2)
+        if n > most:
+            over.append(f"{c.id} 增删改了 {n} 个字，这一句最多 {most} 个")
+    if len(since) > MINOR_SENTENCES:
+        over.append(f"和点头那版比改了 {len(since)} 句，小改最多 {MINOR_SENTENCES} 句")
     if over:
         raise Refused(
             f"这不算小改，得给用户看：{'；'.join(over)}。用户同意了，用 --said 记原话"
         )
-    if not todo:
-        _say("稿子和点过头的一样，没有要记的。")
-        return
     kept = {i: m for i, m in script["minor"].items() if now.get(i) == m["now"]}
     script["minor"] = kept | {c.id: {"now": c.now, "why": why} for c in todo}
     _save(root, lang, rec)
@@ -406,14 +431,10 @@ def approve_draft(root: Path, lang: str, said: str) -> None:
         raise Refused(
             f"{why}。先出一份新的，抽帧 QA 过了再给用户看：\n     {_cmd(root, lang, 'render')}"
         )
-    small = _small_lines(root, lang, rec)
     rec["draft"] = {"date": _today(), "said": said, "files": now}
-    if small:
-        for c in small_edits(rec["script"], spoken(root, lang)):
-            rec["script"]["minor"][c.id]["shown"] = _today()
     _save(root, lang, rec)
     _say(f"✅ 记下了：用户看过草渲，同意出终版，「{said}」（记在 {_rel(root, lang)}）")
-    if small:
+    if small := _small_lines(root, lang, rec):
         _say("   文案点头之后有小改，没跟草渲一起告诉用户的话，现在补一句：", *small)
 
 
@@ -470,13 +491,15 @@ def _script_status(root: Path, lang: str, engine: str, rec: dict) -> list[str]:
         todo = changes(script, spoken(root, lang))
     except Refused as e:
         return [f"{_quote(script)}，⚠️ {e}"]
+    head = [f"✅ {_quote(script)}"]
     if todo:
-        head = f"⚠️ {_quote(script)}，之后又变了：{_names([f'{c.kind} {c.id}' for c in todo])}"  # fmt: skip
-    else:
-        head = f"✅ {_quote(script)}"
+        head = [
+            f"⚠️ {_quote(script)}，之后又变了 {len(todo)} 句。记点头前先给用户看（两个例外见 02）：",
+            *_show(todo, limit=None),
+        ]
     if not (small := _small_lines(root, lang, rec)):
-        return [head]
-    return [head, "     之后的小改，跟草渲一起给用户看：", *small]
+        return head
+    return [*head, "     之后的小改，跟草渲一起给用户看：", *small]
 
 
 def _draft_status(root: Path, lang: str, engine: str, rec: dict) -> list[str]:
@@ -549,16 +572,16 @@ def _nums(text: str) -> str:
     return "、".join(numbers(text)) or "没有数字"
 
 
-def _show(todo: list[Change]) -> list[str]:
+def _show(todo: list[Change], limit: int | None = SHOWN) -> list[str]:
     out = []
-    for c in todo[:SHOWN]:
+    for c in todo[:limit]:
         out.append(f"   {c.kind} {c.id}")
         if c.was and c.was != c.now:
             out.append(f"     原来：{c.was}")
         if c.now:
             out.append(f"     现在：{c.now}")
-    if len(todo) > SHOWN:
-        out.append(f"   还有 {len(todo) - SHOWN} 句，见 status")
+    if limit is not None and len(todo) > limit:
+        out.append(f"   还有 {len(todo) - limit} 句，status 里全列着")
     return out
 
 
@@ -572,7 +595,7 @@ def _small_lines(root: Path, lang: str, rec: dict) -> list[str]:
         line
         for c in small
         for line in (
-            f"     {c.id}（{c.why}{'，已经跟草渲给用户看过' if c.shown else ''}）",
+            f"     {c.id}（{c.why}）",
             f"       原来：{c.was}",
             f"       现在：{c.now}",
         )

@@ -1476,7 +1476,9 @@ def main() -> None:
         type=approvals.words,
         metavar="改了什么",
         help="只给 script：机器门逼出来的小改（超时减字、避开读错的字），不用再等用户。"
-        "用户得先点过头；加句、删句、改数字的不收；出草渲时一起给用户看",
+        "用户得先点过头；加句、删句、改数字的不收；和点头那版比最多 "
+        f"{approvals.MINOR_SENTENCES} 句，每句增删改不超过 {approvals.MINOR_UNITS} 个字"
+        "、不超过原句一半；出草渲时一起给用户看",
     )
     p.add_argument("--lang", metavar="zh|en", help="一次一种语言，缺省主语言")
     p = sub.add_parser("render", parents=[lang_flag], help="⑨⑩ 渲染")
