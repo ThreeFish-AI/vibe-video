@@ -57,7 +57,9 @@ import os
 import re
 import shutil
 import sys
+import time
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import langs  # noqa: E402 - 后缀/命名规则的单一事实源（pipeline.py 家族）
@@ -303,6 +305,112 @@ def warn_if_inside_workspace(root: Path) -> None:
         f"  ⚠️  交付根在工作区内（{root_res}）且不在 episodes/ 下——"
         "成片不被 .gitignore 覆盖，会出现在 git status 里"
     )
+
+
+def _day(at: float) -> str:
+    """→ epoch 秒在本地时区是哪天。"""
+    return time.strftime("%Y-%m-%d", time.localtime(at))
+
+
+def edits(old: list[str], new: list[str]) -> int:
+    """→ 从 old 改成 new 最少动几项（编辑距离）：改、加、删各算一。比句、比字都用它。"""
+    row = list(range(len(new) + 1))
+    for i, a in enumerate(old, 1):
+        above, row = row, [i]
+        for j, b in enumerate(new):
+            row.append(min(above[j + 1] + 1, row[j] + 1, above[j] + (a != b)))
+    return row[-1]
+
+
+#: captions.render_srt 写出的一条字幕：序号、时间、一句话。
+SRT_CUE_RE = re.compile(r"^\d+\n[\d:,]+ --> [\d:,]+\n(.+)$", re.MULTILINE)
+
+
+def narration_since(root: Path, lang: str, srt: Path) -> tuple[str, bool]:
+    """→ (归档那一版之后旁白改了几句, 确实没改)：拿它带出的字幕 srt 和现在的旁白按顺序比。
+
+    字幕一句一条，归档时随成片带出；事后补的，它只在成片之后没再改稿、配音时才补。
+    读音标注和句尾标点不算，口径和导出字幕时一样。比不出来就写原因，不给数字，不拿别的版本凑，
+    也不算没改。"""
+    # 惰性：句行文法、去标注、剥句尾的口径唯一在这三处。不用 parse_md：缺 `## Pn` 标题的句子它不收
+    from build_narration import LINE_RE
+    from captions import strip_tail
+    from pron_marks import strip_marks
+
+    cannot = "比不出之后旁白改了几句"
+    try:
+        text = srt.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return f"这一版没带字幕，{cannot}", False
+    except PermissionError:
+        return f"没有权限读 {srt.name}，{cannot}", False
+    except (OSError, ValueError) as e:
+        return f"{srt.name} 读不出（{e}），{cannot}", False
+    then = [strip_tail(t, lang) for t in SRT_CUE_RE.findall(text)]
+    if not then or len(then) != text.count(" --> "):
+        return f"{srt.name} 读不全，{cannot}", False
+    md = langs.narration_md(root, lang)
+    try:
+        lines = md.read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return f"现在没有 {md.name}，{cannot}", False
+    except (OSError, ValueError) as e:
+        return f"{md.name} 读不出（{e}），{cannot}", False
+    said = (strip_marks(m["text"].strip()) for m in map(LINE_RE.match, lines) if m)
+    changed = edits(then, [strip_tail(t, lang) for t in said])
+    if changed:
+        return f"之后旁白改了 {changed} 句", False
+    return "之后旁白没改", True
+
+
+class Archive(NamedTuple):
+    """一集在归档目录里的现状。"""
+
+    text: str  # status「归档」那一行
+    version: int | None = None  # 最新到第几版；没找到、查不到是 None
+    unchanged: bool = False  # 那一版之后旁白确实没改；比不出的不算
+
+
+def archive_state(root: Path, lang: str) -> Archive:
+    """归档现状：最新归档到第几版、那一版是哪天的、之后旁白改了几句。三个数都现算，不记账。
+
+    查系列、查标题、扫版本一失败就 sys.exit；status 和点头那道门只读，接住后照实写一句。"""
+
+    def denied(d: Path, need: int) -> bool:
+        """d 是不是没有权限。不看 is_dir()：Python 3.14 起它把没权限也算成不存在。"""
+        try:
+            d.stat()
+        except OSError as e:
+            return isinstance(e, PermissionError)
+        return not os.access(d, need)
+
+    try:
+        base, _ = resolve_root(None)
+        series, ep = locate_episode(root)
+        if denied(base, os.X_OK):  # 归档根能进就行，不用能列
+            return Archive(f"查不到：没有权限读 {base}")
+        if not base.is_dir():
+            return Archive(f"查不到：归档目录 {base} 不存在，可能没挂载，也可能还没建")
+        dest_dir = base / checked_name("系列 id", series.get("id"))
+        title = checked_name("集标题", ep["title"])
+        if denied(dest_dir, os.R_OK | os.X_OK):
+            return Archive(f"查不到：没有权限读 {dest_dir}")
+        sfx = langs.suffix(lang)
+        versions = list_versions(dest_dir, title, sfx)
+        if not versions:
+            return Archive(
+                f"没找到这一集的成片：{dest_dir} 里没有「{title} vN{sfx}.mp4」"
+                "（还没归档，或归档到了别处；改过集标题或系列 id 的，旧版本在旧名下）"
+            )
+        number, name = versions[-1]
+        at = (dest_dir / name).stat().st_mtime
+    except SystemExit as e:
+        return Archive("查不到：" + str(e).split("\n")[0].split("。")[0])
+    except (OSError, ValueError, RuntimeError) as e:
+        return Archive(f"查不到：读 series.json 或归档目录时出错（{e}）")
+    srt = (dest_dir / name).with_suffix(".srt")  # deliver 带出的同名字幕
+    since, unchanged = narration_since(root, lang, srt)
+    return Archive(f"v{number}（{_day(at)}），{since}", number, unchanged)
 
 
 def main() -> int:

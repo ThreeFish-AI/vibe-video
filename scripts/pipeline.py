@@ -49,6 +49,7 @@ sys.path.insert(0, str(SCRIPTS))  # noqa: E402 - 复用 timeline 的 load_consta
 
 import approvals  # noqa: E402 - 用户点头的记录，和配音、终渲前的两道门
 import config  # noqa: E402 - 必须在 sys.path 注入之后导入
+import deliver  # noqa: E402 - 归档现状
 import engines  # noqa: E402 - 渲染引擎分派（render/qa/doctor 的 HF 分支）
 import langs  # noqa: E402 - 语言注册表与选择解析的唯一事实源
 import paths  # noqa: E402 - WORKSPACE/PROJECT 惰性解析，stages 子命令不依赖工作区
@@ -337,102 +338,6 @@ def narration_inputs(root: Path, lang: str) -> list[Path]:
     return [langs.narration_md(root, lang), *cues]
 
 
-def _day(at: float) -> str:
-    """→ epoch 秒在本地时区是哪天。"""
-    return time.strftime("%Y-%m-%d", time.localtime(at))
-
-
-def _edits(old: list[str], new: list[str]) -> int:
-    """→ 从 old 改成 new 最少动几句：改一句、加一句、删一句各算一句（编辑距离）。"""
-    row = list(range(len(new) + 1))
-    for i, a in enumerate(old, 1):
-        above, row = row, [i]
-        for j, b in enumerate(new):
-            row.append(min(above[j + 1] + 1, row[j] + 1, above[j] + (a != b)))
-    return row[-1]
-
-
-#: captions.render_srt 写出的一条字幕：序号、时间、一句话。
-SRT_CUE_RE = re.compile(r"^\d+\n[\d:,]+ --> [\d:,]+\n(.+)$", re.MULTILINE)
-
-
-def _narration_since(root: Path, lang: str, srt: Path) -> str:
-    """→ 归档那一版之后旁白改了几句：拿它带出的字幕 srt 和现在的旁白按顺序比。
-
-    字幕一句一条，由 deliver.py 随成片带出；事后补的，它只在成片之后没再改稿、配音时才补。
-    读音标注和句尾标点不算，口径和导出字幕时一样。比不出来就写原因，不给数字，也不拿别的版本凑。"""
-    # 惰性：句行文法、去标注、剥句尾的口径唯一在这三处。不用 parse_md：缺 `## Pn` 标题的句子它不收
-    from build_narration import LINE_RE
-    from captions import strip_tail
-    from pron_marks import strip_marks
-
-    cannot = "比不出之后旁白改了几句"
-    try:
-        text = srt.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return f"这一版没带字幕，{cannot}"
-    except PermissionError:
-        return f"没有权限读 {srt.name}，{cannot}"
-    except (OSError, ValueError) as e:
-        return f"{srt.name} 读不出（{e}），{cannot}"
-    then = [strip_tail(t, lang) for t in SRT_CUE_RE.findall(text)]
-    if not then or len(then) != text.count(" --> "):
-        return f"{srt.name} 读不全，{cannot}"
-    md = langs.narration_md(root, lang)
-    try:
-        lines = md.read_text(encoding="utf-8").splitlines()
-    except FileNotFoundError:
-        return f"现在没有 {md.name}，{cannot}"
-    except (OSError, ValueError) as e:
-        return f"{md.name} 读不出（{e}），{cannot}"
-    said = (strip_marks(m["text"].strip()) for m in map(LINE_RE.match, lines) if m)
-    changed = _edits(then, [strip_tail(t, lang) for t in said])
-    return f"之后旁白改了 {changed} 句" if changed else "之后旁白没改"
-
-
-def _archive_state(root: Path, lang: str) -> str:
-    """归档现状：最新归档到第几版、那一版是哪天的、之后旁白改了几句。三个数都现算，不记账。
-
-    查系列、查标题、扫版本都用 deliver.py 的，它们一失败就 sys.exit；status 只读，
-    接住后照实写一句，退出码不变。"""
-    import deliver
-
-    def denied(d: Path, need: int) -> bool:
-        """d 是不是没有权限。不看 is_dir()：Python 3.14 起它把没权限也算成不存在。"""
-        try:
-            d.stat()
-        except OSError as e:
-            return isinstance(e, PermissionError)
-        return not os.access(d, need)
-
-    try:
-        base, _ = deliver.resolve_root(None)
-        series, ep = deliver.locate_episode(root)
-        if denied(base, os.X_OK):  # 归档根能进就行，不用能列
-            return f"查不到：没有权限读 {base}"
-        if not base.is_dir():
-            return f"查不到：归档目录 {base} 不存在，可能没挂载，也可能还没建"
-        dest_dir = base / deliver.checked_name("系列 id", series.get("id"))
-        title = deliver.checked_name("集标题", ep["title"])
-        if denied(dest_dir, os.R_OK | os.X_OK):
-            return f"查不到：没有权限读 {dest_dir}"
-        sfx = langs.suffix(lang)
-        versions = deliver.list_versions(dest_dir, title, sfx)
-        if not versions:
-            return (
-                f"没找到这一集的成片：{dest_dir} 里没有「{title} vN{sfx}.mp4」"
-                "（还没归档，或归档到了别处；改过集标题或系列 id 的，旧版本在旧名下）"
-            )
-        number, name = versions[-1]
-        at = (dest_dir / name).stat().st_mtime
-    except SystemExit as e:
-        return "查不到：" + str(e).split("\n")[0].split("。")[0]
-    except (OSError, ValueError, RuntimeError) as e:
-        return f"查不到：读 series.json 或归档目录时出错（{e}）"
-    srt = (dest_dir / name).with_suffix(".srt")  # deliver 带出的同名字幕
-    return f"v{number}（{_day(at)}），{_narration_since(root, lang, srt)}"
-
-
 def _status_lang(root: Path, lang: str, multi: bool, engine: str) -> None:
     """单语言的新鲜度行（多语言时标题带语言名；zh 单语言语义同旧——⑦ 行
     由「audio/manifest」标签改为显示 manifest 实际相对路径，属显示更明确）。"""
@@ -475,7 +380,7 @@ def _status_lang(root: Path, lang: str, multi: bool, engine: str) -> None:
     print(
         f"  ⑩ out/final{sfx}.mp4     {final.is_file() and fresh(final, draft) or '待产出'}"
     )
-    print(f"  归档  {_archive_state(root, lang)}")
+    print(f"  归档  {deliver.archive_state(root, lang).text}")
 
 
 def cmd_status(root: Path, _cfg: dict, langs: list[str] | None = None) -> int:
