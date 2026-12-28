@@ -71,14 +71,14 @@
 
 # B 型信源 · 文档 / 代码 / 课程站点
 
-> 首次实践：[claude-code-explained-video](https://github.com/ThreeFish-AI/negentropy/blob/1998183a7a23e32f9ae69d1ef392f0e7e66309ef/apps/negentropy-influence/episodes/claude-code-explained-video/research/source-notes.md)
+> 首次实践：claude-code-explained-video
 > （课程站点 4 页 + 代码仓库 @ 固定提交）。产出文件名用 `research/source-notes.md`
 > 以区别于 A 型的 `paper-notes.md`。
 
 ## 与 A 型的根本差异
 
 论文是冻结的，站点和仓库是活的。**逐字稿在录完音之后就冻住了，而信源还在动** —— 这就是
-[ISSUE-162](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/.agents/issue.md) 的成因。B 型的全部增量纪律都从这一条推出。
+[ISSUE-162](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-162) 的成因。B 型的全部增量纪律都从这一条推出。
 
 ## 一、双轨取证（缺一不可）
 
@@ -279,7 +279,7 @@ uv run --no-project $T/scripts/source_ledger.py --project $P fetch --name ua-gra
 
 ## 多章批量取证（多集系列 / 多章一集）
 
-> 规格落地：[source-map/](https://github.com/ThreeFish-AI/negentropy/blob/master/apps/negentropy-influence/source-map/)（首例 [claude-code-explained](https://github.com/ThreeFish-AI/negentropy/blob/master/apps/negentropy-influence/source-map/claude-code-explained.md)；工作区落点 `$W/source-map/`）。
+> 规格落地：工作区落点 `$W/source-map/`，每个系列一对同名文件（首例是 claude-code-explained 系列）：机器读的 `<series-id>.toml` 和人读的 `<series-id>.md`。TOML 顶层的 `rawBase` / `siteBase` 必填，`license`（写进台账的取证说明）、`seriesId`、`repo` 可选；每个钉一条 `[[pin]]`（必填 `ref`、`readmeFile`、覆盖的集号 `episodes`；可选 `codeFile`，写了才派生代码条目），每章一条 `[[chapter]]`（必填目录名 `id`、台账名前缀 `slug`、归属集 `episode`；可选站点路径 `sitePaths`，以及记归属或讲法上特殊处理的 `note`；结构测试要求没写 `sitePaths` 的章带 `note`）。
 > 适用：一个系列吃同一信源的多章（如课程站点 + 仓库），或一集吃 ≥3 章。
 
 1. **章节→集归属、钉选（pinnedRef）、README 文件名（随修订变）只在系列级 `source-map/<series-id>.toml` 登记一次**；
