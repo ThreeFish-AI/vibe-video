@@ -476,7 +476,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P render   # 草渲；过 
 
 ### 5.4 take 验收与重掷协议（句尾英文词 · 标注 + 重掷 + 无偏验证）
 
-**为什么需要**：IndexTTS 自回归采样在「中文句 + 句尾英文 token 收尾」（全角引号/句号收尾）的位置高频把尾音节拖成独立音节或复读尾簇——实测「这集拆一拆 Snowflake 的解法：「Horizon Context」。」句尾 *Context* 读成 "Context text"，**该位置缺陷率约 50%**；而坏 take 会被机器级 tts-store 按 digest 逐代继承（见下方 d），历轮 QA 全在视觉侧、成片音频无听审时缺陷直达成片（[ISSUE-192](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/.agents/issue.md)）。本节协议适用于全量合成（§5.2）之后、终渲交付之前，**至少覆盖所有句尾英文词收尾的句子**；机制循证见 [ADVANCED §2.3](./INDEXTTS-2.5-ADVANCED.md) 的 2026-09-21 定稿配方小节。
+**为什么需要**：IndexTTS 自回归采样在「中文句 + 句尾英文 token 收尾」（全角引号/句号收尾）的位置高频把尾音节拖成独立音节或复读尾簇——实测「这集拆一拆 Snowflake 的解法：「Horizon Context」。」句尾 *Context* 读成 "Context text"，**该位置缺陷率约 50%**；而坏 take 会被机器级 tts-store 按 digest 逐代继承（见下方 d），历轮 QA 全在视觉侧、成片音频无听审时缺陷直达成片（[ISSUE-192](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-192)）。本节协议适用于全量合成（§5.2）之后、终渲交付之前，**至少覆盖所有句尾英文词收尾的句子**；机制循证见 [ADVANCED §2.3](./INDEXTTS-2.5-ADVANCED.md) 的 2026-09-21 定稿配方小节。
 
 **a) 标注兜底（治本）**：句尾英文词读法一律 CMU 音素标注，**不赌采样**——narration.md 写 `<Context|K AA1 N T EH2 K S T>`（英文专名走 pron_marks.py 的 ARPAbet 通道，拼写须过 `pron_marks.validate`）。锁音素的两处要点：**重音数字落在首音节元音**（`AA1`）、**辅音簇收尾不带元音**（`K S T`）——正是防「尾音节多读/复读」的两个自由度。`strip_marks` 后 `text`（字幕/字数）零变化、仅 `ttsText` 变 ⇒ digest 自然只重配该句，其余句子缓存零波及。
 

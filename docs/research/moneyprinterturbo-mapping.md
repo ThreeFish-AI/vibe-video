@@ -1,6 +1,6 @@
 # MoneyPrinterTurbo ↔ vibe-video 机制映射报告
 
-> 声明：只评估、不引入机制，残差的修复另行立项；锚点均经实际代码核验（`grep -n` 实测，本仓取文基线 origin/main `e81e7a5`）。评估协议循 [I-068 先例](./opus5-video-techniques.md)四步：钉版取证（harry0703/MoneyPrinterTurbo `86f89116f`，2026-11-28）→ 许可核实（MIT）→ 净增量判定 → 引入形态比选。材料侧论断以钉版仓库源码为准，出处记 `文件:行号`（路径相对该仓根）；[精读 257](https://github.com/ThreeFish-AI/negentropy/pull/1253) 里原型的实跑数字一律不取用。每条判定都经过对抗核验：先逐条查锚，再由专人尝试推翻；下文六处仓内残差均已实跑复现，复现步骤登记在对应条目里。
+> 声明：只评估、不引入机制，残差的修复另行立项；锚点均经实际代码核验（`grep -n` 实测，本仓取文基线 origin/main `e81e7a5`）。评估协议循 [I-068 先例](./opus5-video-techniques.md)四步：钉版取证（harry0703/MoneyPrinterTurbo `86f89116f`，2026-11-28）→ 许可核实（MIT）→ 净增量判定 → 引入形态比选。材料侧论断以钉版仓库源码为准，出处记 `文件:行号`（路径相对该仓根）；[精读 257](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/research/video-production/257-moneyprinterturbo.md) 里原型的实跑数字一律不取用。每条判定都经过对抗核验：先逐条查锚，再由专人尝试推翻；下文六处仓内残差均已实跑复现，复现步骤登记在对应条目里。
 
 ## 结论先行
 
@@ -94,7 +94,7 @@
 
 ## 交叉引用
 
-- [MoneyPrinterTurbo 精读与通俗拆解](https://github.com/ThreeFish-AI/negentropy/pull/1253)（精读 257：机制详解与破坏性实验；合并后位于该仓 `docs/research/video-production/257-moneyprinterturbo.md`）
+- [MoneyPrinterTurbo 精读与通俗拆解](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/research/video-production/257-moneyprinterturbo.md)（精读 257：机制详解与破坏性实验；位于 maxwell 仓 `docs/research/video-production/257-moneyprinterturbo.md`）
 - [anatomy-skill-mapping.md](./anatomy-skill-mapping.md)（[I-071](../.agents/issue.md#I-071) 映射报告先例：已对齐项一行登记、锚点带文件:行号）
 - [opus5-video-techniques.md](./opus5-video-techniques.md)（I-068 外部借鉴四步协议先例；§五 cue 系统路线图输入）
 - [directing-craft.md](./directing-craft.md)（§四 数据契约 roadmap 的触发条件第 3 条；「落定同步带基线」节的实测误差）

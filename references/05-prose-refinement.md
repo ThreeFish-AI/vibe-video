@@ -224,8 +224,8 @@
 
 [29] Z. Shan, Y. Lee, and S. Hao, "AI writers have a consistent stylometric footprint, but AI editors do not," in *Proc. EMNLP*, 2026, arXiv:2608.27855.
 
-[30] ThreeFish-AI, 〈I-217：「坏法/堵」准行话词族跨面清零：文档/配图/三集脚本直述化与媒体面分叉登记〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/negentropy/blob/feature/1.x.x/docs/.agents/issue.md#I-217
+[30] ThreeFish-AI, 〈I-217：「坏法/堵」准行话词族跨面清零：文档/配图/三集脚本直述化与媒体面分叉登记〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-217
 
-[31] ThreeFish-AI, 〈I-234：视频文案与前置文档「拆/失效」词族整改〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/negentropy/blob/feature/1.x.x/docs/.agents/issue.md#I-234
+[31] ThreeFish-AI, 〈I-234：视频文案与前置文档「拆/失效」词族整改〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-234
 
-[32] ThreeFish-AI, 〈I-256：……逐字稿、分镜与策划案公理化重构与声画咬合〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/negentropy/blob/feature/1.x.x/docs/.agents/issue.md#I-256
+[32] ThreeFish-AI, 〈I-256：……逐字稿、分镜与策划案公理化重构与声画咬合〉, negentropy 仓 issue 台账, 2026. [Online]. Available: https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-256

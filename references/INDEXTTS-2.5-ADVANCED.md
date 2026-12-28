@@ -96,7 +96,7 @@
 归一化。逐字稿为字幕可读性把句子拆到 ≤43 字，反而**提高**了出现纯 ASCII 短句的概率——
 两个既有约束的隐性冲突。
 
-已上线三集曾有 8 句年份读错，修复与成门记于 [issue.md ISSUE-164](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/.agents/issue.md)；
+已上线三集曾有 8 句年份读错，修复与成门记于 [issue.md ISSUE-164](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-164)；
 禁写清单是 [check_script.py](../scripts/check_script.py) 的 `READING_TRAPS`，写稿侧规约见
 [references/03-narration.md](./03-narration.md)。
 
@@ -144,7 +144,7 @@
 #### 2026-09-21 定稿配方：CMU 标注 + seed 重掷 + 无偏验证（成片口径，取代上方旧判据）
 
 本小节**推翻**上方的 whisper-small 判据与「须人耳确认」结论（旧实验文字保留作方法演进的
-实证链）。定稿场景（[ISSUE-192](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/.agents/issue.md)）：成片 47s 处句尾
+实证链）。定稿场景（[ISSUE-192](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-192)）：成片 47s 处句尾
 *Context* 读成 "Context text"——自回归采样在「中文句 + 句尾英文 token 收尾」上高频复读尾簇，
 **该位置缺陷率约 50%、盲掷不可收敛**，且坏 take 被 tts-store 按 digest 逐代继承。三件套：
 

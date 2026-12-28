@@ -67,7 +67,7 @@ uv run --no-project $T/scripts/verify_skeleton.py --strict  # 有未登记漂移
 
 | 母题 | 出处 | 适用 |
 |---|---|---|
-| 终端窗口 + 打字机 | [claude-code-memory-video](https://github.com/ThreeFish-AI/negentropy/blob/feature/1.x.x/apps/negentropy-influence/episodes/claude-code-memory-video/video/src/components/motifs.tsx) `Terminal` | 任何「人机对话/命令行」痛点开场 |
+| 终端窗口 + 打字机 | claude-code-memory-video 的 motifs.tsx `Terminal`（暂无公开链接；打字机逐字流出本仓有 [useReveal](../assets/video-skeleton/video/src/motion/hooks.ts)） | 任何「人机对话/命令行」痛点开场 |
 | **恒定视觉锚**（环形循环） | 同上 `LoopRing` | 建模方法见 [手册 M-001](MODELING-PLAYBOOK.md)（实现要点：`strokeWidth` 取绝对像素、不随 size 缩放） |
 | 字典分发表 | 同上 `DispatchTable` | 键值查表、注册表、路由表 |
 | 闸门路由 | 同上 `GateRouter` | 多级判定/准入/过滤管线 |

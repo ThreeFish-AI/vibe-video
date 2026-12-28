@@ -269,9 +269,9 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
    > 自锚 + `allowBuilds.esbuild`）一并忽略 ⇒ `ERR_PNPM_IGNORED_BUILDS` 非零退出、`node_modules`
    > 半残（「能录」≠「装全」，remotion 内置 ffmpeg 半残下仍可跑）。对宿主仓库根 workspace 的
    > 隔离由该自锚文件真正兜住——pnpm 12 沿 `packageManager` 向上锚定也只锚到它为止
-   > （[ISSUE-175](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/.agents/issue.md) 结论反转）。
+   > （[ISSUE-175](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-175) 结论反转）。
    > pnpm ≥ 11 已不再读取 `package.json` 的 `pnpm.onlyBuiltDependencies`；构建脚本许可统一放在
-   > `pnpm-workspace.yaml` 的 `allowBuilds`（[ISSUE-076](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/.agents/issue.md)）。骨架已显式允许
+   > `pnpm-workspace.yaml` 的 `allowBuilds`（[ISSUE-076](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/.agents/issue.md#I-076)）。骨架已显式允许
    > `esbuild`，勿改回旧字段；缺失该许可会以 `ERR_PNPM_IGNORED_BUILDS` 中断安装并留下半残
    > `node_modules`。
 4. **登记到 `$W/series.json`**（阻塞门：`check_series.py` 规则 4 反向执法——未登记目录一旦写下 `script/narration.md` 即 FAIL；脚手架期为 WARN 分级）：顶层是 `seriesList[]`，新系列追加一个 series 对象（`id` / `title` / `sourceKind` / `rule` / `episodes`），既有系列的新集追加到其 `episodes`；集条目至少写 `episode` / `slug` / `title` / `cardSub` / `path`（build 从 `cardSub` 的「 · 」前一段派生系列层，缺 `title`、缺 `cardSub` 或层名为空时 build 报 FAIL 并点名是哪几条）。同步 `$W/series.md` 的分节表格。**分级是刻意的**：脚手架期（还没写 `narration.md`）只报 WARN，否则「先登记要先定色板色值、先写要先登记」会把新集夹死在两条门之间；`narration.md` 一落盘即转 FAIL——那一刻规则 1 的反串线扫描才真正需要看见它。`verify_skeleton.py` 也会点名孤儿工程目录，但保持 WARN 不计入未登记漂移（`--strict` 不失败）：漂移门管骨架一致性，登记是清单问题，阻塞执法只放在 `check_series.py` 一处。
@@ -279,7 +279,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
 
 ## 七、工程模式
 
-分集工程是代码动画加 manifest 自动对轨、可编程复渲的工程模式，渲染引擎两选一：**Remotion**（默认，`pipeline.toml` 缺 `[render] engine` 即是）与 **HyperFrames**（按系列 opt-in，只出 zh 版）。引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判，② 策划定案并写进 planning.md 第二行，与 `pipeline.toml` 的取值由 `check` 执法一致，系列内固定。两种引擎共用 ① 到 ⑦ 的产物、同一份时间轴算法（`timeline.py` 与 `timing.ts` 同构）、⑨ 抽帧 QA 与 ⑩ 交付，分叉只在 ⑧ 场景实现（[08](./08-remotion-implementation.md) / [08b](./08b-hyperframes-implementation.md)）与渲染命令。选型证据见 [双引擎审计](../docs/research/video-engine-dual-audit.md)；更早的横向选型（Remotion 增强簇 / HyperFrames / Motion Canvas·Revideo / Lottie 设计师资产管线）见 [动效建模与 Web 可视化搭建工具调研](https://github.com/ThreeFish-AI/negentropy/blob/master/docs/research/video-production/160-video-motion-modeling-web-visual-tooling.md)（永久链）。早期的单文件 Canvas 轻量制作包模式已于 2026-08 废弃移除（negentropy 仓 commit `f7d72814`）。
+分集工程是代码动画加 manifest 自动对轨、可编程复渲的工程模式，渲染引擎两选一：**Remotion**（默认，`pipeline.toml` 缺 `[render] engine` 即是）与 **HyperFrames**（按系列 opt-in，只出 zh 版）。引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判，② 策划定案并写进 planning.md 第二行，与 `pipeline.toml` 的取值由 `check` 执法一致，系列内固定。两种引擎共用 ① 到 ⑦ 的产物、同一份时间轴算法（`timeline.py` 与 `timing.ts` 同构）、⑨ 抽帧 QA 与 ⑩ 交付，分叉只在 ⑧ 场景实现（[08](./08-remotion-implementation.md) / [08b](./08b-hyperframes-implementation.md)）与渲染命令。选型证据见 [双引擎审计](../docs/research/video-engine-dual-audit.md)；更早的横向选型（Remotion 增强簇 / HyperFrames / Motion Canvas·Revideo / Lottie 设计师资产管线）见 [动效建模与 Web 可视化搭建工具调研](https://github.com/ThreeFish-AI/maxwell/blob/main/docs/research/video-production/160-video-motion-modeling-web-visual-tooling.md)（永久链）。早期的单文件 Canvas 轻量制作包模式已于 2026-08 废弃移除（negentropy 仓 commit `f7d72814`）。
 
 ## 八、许可注意
 
