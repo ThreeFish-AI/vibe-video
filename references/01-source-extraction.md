@@ -279,7 +279,7 @@ uv run --no-project $T/scripts/source_ledger.py --project $P fetch --name ua-gra
 
 ## 多章批量取证（多集系列 / 多章一集）
 
-> 规格落地：工作区落点 `$W/source-map/`，每个系列一对同名文件（首例是 claude-code-explained 系列）：机器读的 `<series-id>.toml` 和人读的 `<series-id>.md`。TOML 顶层写 `seriesId` / `repo` / `rawBase` / `siteBase` / `license`；每个钉一条 `[[pin]]`（`ref`、`readmeFile`、可选 `codeFile`、覆盖的集号 `episodes`），每章一条 `[[chapter]]`（目录名 `id`、台账名前缀 `slug`、归属集 `episode`、站点路径 `sitePaths`，没有站点页的章用 `note` 写明原因）。
+> 规格落地：工作区落点 `$W/source-map/`，每个系列一对同名文件（首例是 claude-code-explained 系列）：机器读的 `<series-id>.toml` 和人读的 `<series-id>.md`。TOML 顶层的 `rawBase` / `siteBase` 必填，`license`（写进台账的取证说明）、`seriesId`、`repo` 可选；每个钉一条 `[[pin]]`（必填 `ref`、`readmeFile`、覆盖的集号 `episodes`；可选 `codeFile`，写了才派生代码条目），每章一条 `[[chapter]]`（必填目录名 `id`、台账名前缀 `slug`、归属集 `episode`；可选站点路径 `sitePaths`，以及记归属或讲法上特殊处理的 `note`；结构测试要求没写 `sitePaths` 的章带 `note`）。
 > 适用：一个系列吃同一信源的多章（如课程站点 + 仓库），或一集吃 ≥3 章。
 
 1. **章节→集归属、钉选（pinnedRef）、README 文件名（随修订变）只在系列级 `source-map/<series-id>.toml` 登记一次**；
