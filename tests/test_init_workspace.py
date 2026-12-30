@@ -19,7 +19,10 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 import scaffold  # conftest 已把 scripts/ 注入 sys.path
+from helpers import vibe_video_stripped_env
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 SCAFFOLD = SKILL_ROOT / "scripts" / "scaffold.py"
@@ -190,6 +193,70 @@ def test_gitignore_template_covers_nested_episode_artifacts(tmp_path: Path):
     ignored = set(r.stdout.split())
     missing = [rel for rel in rels if f"episodes/{rel}" not in ignored]
     assert not missing, f"以下派生物未被 .gitignore 覆盖：{missing}"
+
+
+#: 装依赖、配音、录制、渲染以后落在分集里的东西（工程相对）
+EPISODE_PRODUCTS = (
+    "video/node_modules/remotion/index.js",
+    "video/public/audio/manifest.json",
+    "video/public/audio/p0-01.mp3",
+    "video/public/audio/p0-01.sha",
+    "video/public/audio/.engine",
+    "video/public/audio/en/p0-01.mp3",
+    "video/public/archify/d1--c1.webm",
+    "video/public/archify/d1--c1.mp4",
+    "video/public/archify/d1--c1-end.png",
+    "out/draft.mp4",
+    "out/final.en.mp4",
+    "out/draft.src.json",
+    "out/captions.srt",
+    "out/frames/p0-01.png",
+)
+
+
+@pytest.mark.parametrize("engine", ["remotion", "hyperframes"])
+def test_new_episode_ignores_its_products_on_its_own(tmp_path: Path, engine):
+    """老工作区根上没有通配规则（I-157）：忽略规则随骨架落在分集里，产物全挡住，脚手架建的
+    文件和 archify 的源文件照常看得见；集挪进系列子文件夹以后同样成立。"""
+    env = vibe_video_stripped_env() | {
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+    }
+
+    def out(*cmd: str) -> str:
+        r = subprocess.run(
+            cmd, cwd=ws, env=env, capture_output=True, encoding="utf-8", check=True
+        )
+        return r.stdout
+
+    def put(rel: str) -> None:
+        f = ws / "episodes/fresh" / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"x")
+
+    ws = tmp_path / "ws"
+    (ws / "episodes").mkdir(parents=True)
+    (ws / ".vibe-video-root").touch()
+    out("git", "init", "-q")
+    build = (sys.executable, str(SCAFFOLD), "fresh", "--title", "新的一集")
+    out(*build, "--engine", engine)
+    for rel in ("video/public/archify/d1.html", "video/public/archify/d1--c1.json"):
+        put(rel)
+    ep = ws / "episodes/fresh"
+    source = {p.relative_to(ep).as_posix() for p in ep.rglob("*") if p.is_file()}
+    for rel in EPISODE_PRODUCTS:
+        put(rel)
+    for where in ("episodes/fresh", "episodes/demo/fresh"):
+        if not (ws / where).exists():
+            (ws / where).parent.mkdir()
+            ep.rename(ws / where)
+        status = out(
+            *("git", "-c", f"core.excludesFile={os.devnull}"),
+            *("-c", "core.quotepath=off", "status", "--porcelain", "-uall"),
+        )
+        mark = f"?? {where}/"
+        seen = {x.removeprefix(mark) for x in status.splitlines() if mark in x}
+        assert seen == source, where
 
 
 def test_workspace_readme_template_is_layout_neutral():

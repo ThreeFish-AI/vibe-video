@@ -110,8 +110,8 @@ def test_declared_paths_exist_and_every_file_is_classified():
 
 
 def test_wrappers_are_byte_identical_across_engines():
-    """薄包装引擎无关：两份模板各持一份，任一侧单改即分叉。"""
-    for rel in WRAPPERS:
+    """薄包装和产物忽略规则引擎无关：两份模板各持一份，任一侧单改即分叉。"""
+    for rel in (*WRAPPERS, ".gitignore.tmpl"):
         assert (HF / rel).read_bytes() == (REMOTION / rel).read_bytes(), rel
 
 

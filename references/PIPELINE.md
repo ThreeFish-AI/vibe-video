@@ -77,6 +77,7 @@ $W/
 ```
 $P/
 ├── README.md               # 本集说明（目录表/复现流水线/视觉契约/许可）
+├── .gitignore              # 本集产物的忽略规则（随骨架落盘，可按集加例外）
 ├── research/<notes>.md     # 事实源（A/B/C 型文件名见 01）：全部口播断言须可回溯至此
 ├── script/
 │   ├── planning.md         # 策划案
@@ -262,7 +263,7 @@ uv run --no-project $T/scripts/pipeline.py --project $P deliver [--root ~/Docume
    uv run --no-project $T/scripts/scaffold.py <slug> --title "本集标题"
    # 开箱即 edge 草声（无需样本）；--ref/--ref-sha1 首次重配前补齐、--style 是终声档锚点
    ```
-   scaffold 按 skeleton.toml 复制 frozen 文件 + 渲染 4 个模板（package.json / theme.ts / pipeline.toml / README），**刻意不生成 scenes/**（样例留在模板里）、不改 .gitignore（ignore 规则随工作区模板落盘、已通配到分集级）、不写 series.json。slug 即目录名（= series.json 的 slug），机制对 -video 后缀无假设；既有集目录带 -video 后缀仍合法（历史命名形态）。跑完立刻 `uv run --no-project $T/scripts/verify_skeleton.py` 确认新集与模板零漂移。HyperFrames 集加 `--engine hyperframes`：模板换成 [assets/hyperframes-skeleton/](../assets/hyperframes-skeleton/skeleton.toml)，渲染 3 个模板（package.json / pipeline.toml / README），`theme.css` 原样复制，另建空的 `video/compositions/`；引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判、② 策划定案，系列内固定。
+   scaffold 按 skeleton.toml 复制 frozen 文件 + 渲染 5 个模板（package.json / theme.ts / pipeline.toml / README / .gitignore），**刻意不生成 scenes/**（样例留在模板里）、不改工作区根 .gitignore（产物的忽略规则随骨架落在分集里，工作区根没有通配规则也生效，I-157）、不写 series.json。slug 即目录名（= series.json 的 slug），机制对 -video 后缀无假设；既有集目录带 -video 后缀仍合法（历史命名形态）。跑完立刻 `uv run --no-project $T/scripts/verify_skeleton.py` 确认新集与模板零漂移。HyperFrames 集加 `--engine hyperframes`：模板换成 [assets/hyperframes-skeleton/](../assets/hyperframes-skeleton/skeleton.toml)，渲染 4 个模板（package.json / pipeline.toml / README / .gitignore），`theme.css` 原样复制，另建空的 `video/compositions/`；引擎建集时按 [路由协议](./ENGINE-ROUTING.md) 预判、② 策划定案，系列内固定。
 2. `theme.ts` 换本集概念色；`video/src/scenes/*` 与 `Main.tsx` 注册表全部新写。HF 集改 `video/src/design/theme.css` 的 `--concept` 一族，每幕写一个 `video/compositions/<幕>.html`（契约见 [08b](./08b-hyperframes-implementation.md)），没有注册表，hf_compile 按幕 id 挂载。
 3. `cd video && pnpm install`（**裸 install，勿加 `--ignore-workspace`**）；装完检查宿主仓库根 lockfile 零变更。HF 集另需完整 ffmpeg：`export VIBE_VIDEO_FFMPEG=<路径>`（ffprobe 同目录），`pipeline.py doctor` 会查。
    > pnpm ≥12 加 `--ignore-workspace` 会把工程自身 `video/pnpm-workspace.yaml`（`packages: []`
