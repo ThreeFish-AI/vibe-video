@@ -412,6 +412,33 @@ def test_link_to_a_directory_without_tracked_files_still_warns(tmp_path):
     assert rc == 0 and out.count("目标未入库") == 2, out
 
 
+@pytest.mark.parametrize("engine", ["remotion", "hyperframes"])
+def test_new_episode_has_no_dead_links_in_either_layout(tmp_path, engine):
+    """脚手架刚建的集、挪进一级系列子文件夹以后的集，规则 5 都不报（I-155）：README 指工作区根
+    series.json 的那处写成行内代码，用相对链接的话挪一层就是死链。"""
+    ws = build_workspace(tmp_path, [S("t", EP1)], {})
+    subprocess.run(
+        [
+            *(sys.executable, str(SCRIPTS_DIR / "scaffold.py"), "fresh"),
+            *("--title", "新的一集", "--engine", engine),
+        ],
+        cwd=ws,
+        env=vibe_video_stripped_env(),
+        capture_output=True,
+        check=True,
+    )
+    for path in ("episodes/fresh", "episodes/demo/fresh"):
+        if not (ws / path).exists():
+            (ws / path).parent.mkdir()
+            (ws / "episodes/fresh").rename(ws / path)
+        fresh = {**EP2, "slug": "fresh", "path": path}
+        (ws / "series.json").write_text(
+            json.dumps({"seriesList": [S("t", EP1, fresh)]}), encoding="utf-8"
+        )
+        _rc, out = run_series_check(ws)
+        assert not [ln for ln in out.splitlines() if "规则5" in ln], (path, out)
+
+
 def test_no_untracked_warn_without_git_repo(tmp_path):
     """非 git 环境（独立工作区）：无跟踪态可判，只做磁盘存在性判定。"""
     ws = build_workspace(tmp_path, [S("t", EP1, EP2)], {"notes.md": "n\n"})
