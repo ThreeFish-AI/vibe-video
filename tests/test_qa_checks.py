@@ -554,6 +554,46 @@ def test_compare_keeps_first_positional_id(project, monkeypatch):
 
 
 @pytest.mark.parametrize(
+    "selection",
+    [["zz-99"], ["zz-98", "zz-99"], ["--scene", "P99"]],
+    ids=["句id不认识", "几个都不认识", "没有这一幕"],
+)
+@pytest.mark.parametrize("check", [["--check"], []], ids=["带check", "不带check"])
+def test_default_qa_fails_when_no_frame_was_extracted(
+    project, monkeypatch, capsys, selection, check
+):
+    """I-163：一帧没抽到时曾照打「自动体检 · FAIL 0」并退出 0，句 id 打错一位就等于
+    整集没查。现在报错退出，并列出本集有哪些幕。"""
+    monkeypatch.setattr(qa_frames, "extract_frame", _mock_extract_content())
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["qa_frames.py", "--project", str(project), "draft.mp4", *selection, *check],
+    )
+    with pytest.raises(SystemExit) as exc:
+        qa_frames.main()
+    out, err = capsys.readouterr()
+    assert exc.value.code not in (0, None)
+    assert "自动体检" not in out and "一帧都没抽到" in err and "P0、P1" in err
+
+
+def test_default_qa_keeps_going_when_some_ids_are_unknown(project, monkeypatch, capsys):
+    """I-163 的边界：点的几句里有一句抽得到，就照常体检那一句，其余点名跳过。"""
+    monkeypatch.setattr(qa_frames, "extract_frame", _mock_extract_content())
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["qa_frames.py", "--project", str(project), "draft.mp4"]
+        + ["p0-01", "zz-99", "--check"],
+    )
+    with pytest.raises(SystemExit) as exc:
+        qa_frames.main()
+    out = capsys.readouterr().out
+    assert exc.value.code == 0
+    assert "跳过未知句 id: zz-99" in out and ">> 自动体检 · FAIL 0" in out
+
+
+@pytest.mark.parametrize(
     "mode",
     [
         ["draft.mp4", "--beat-heads", "1", "--scene", "P99"],

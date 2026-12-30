@@ -1363,6 +1363,11 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     ffmpeg = engines.ffmpeg_cmd(root)
     extracted = _extract_samples(ffmpeg, video, root, out, ids, tl, offset)
+    if not extracted:  # 没画面可看，照打「FAIL 0」就是假绿；其余两种模式同样报错
+        parser.error(
+            "一帧都没抽到：点的句 id 或幕在本集时间轴里都找不到（见上面「跳过」行）。"
+            f"本集有这些幕：{'、'.join(dict.fromkeys(k.split('-')[0].upper() for k in tl))}"
+        )
 
     if args.check:
         _run_default_check(args, root, out, extracted, tl)
