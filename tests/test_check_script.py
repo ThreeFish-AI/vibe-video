@@ -733,6 +733,40 @@ def test_term_density_pre_tts_mode_also_runs(project):
     assert any("p0-01" in ln and "3 个" in ln for ln in out.splitlines()), out
 
 
+def test_term_density_alone_runs_before_the_storyboard_exists(project):
+    """④ 的命令只带 --term-density（I-153）：分镜还没写也要跑完，跳过的门照样点名。"""
+    (project / "script" / "storyboard.md").unlink()
+    write_config(project, CFG_OK)
+    write_items(
+        project,
+        [
+            _item("p0-01", "甲乙丙一起讲。", beat=True),
+            _item("p0-02", "普通句。"),
+            _item("p1-01", "新幕。", beat=True),
+            _item("p1-02", "收尾。"),
+        ],
+    )
+    density = ("--term-density", "--terms", "甲,乙,丙")
+    rc, out = run_check(project, *density)
+    assert rc == 0, out
+    assert any("p0-01" in ln and "3 个" in ln for ln in out.splitlines()), out
+    assert "分镜未写，跳过覆盖性/淡入/场景互比" in out, out
+    # 与显式带 --pre-tts 同一套门、同一份输出，没有第二种口径
+    assert run_check(project, "--pre-tts", *density) == (rc, out)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [(), ("--term-density", "--check-scenes"), ("--term-density", "--check-motion")],
+)
+def test_gates_that_read_the_storyboard_still_demand_it(project, flags):
+    """完整内容门和分镜↔代码互比离不开分镜：缺了照旧报错，带上 --term-density 也不放行。"""
+    (project / "script" / "storyboard.md").unlink()
+    write_config(project, CFG_OK)
+    rc, out = run_check(project, *flags)
+    assert rc != 0 and "storyboard.md 不存在" in out, out
+
+
 # ---------------- --check-motion：动效列 @动词 ↔ 场景代码互比 ----------------
 
 
