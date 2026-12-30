@@ -2425,7 +2425,7 @@
 
 **定性**：错误修正 · T1（不触碰 RSI.md 第九节的不变量）。
 
-**处理方式**：分支 `rsi-11-fixes`。没有分镜、又带了 `--term-density` 时，改跑 `--pre-tts` 已有的那套门，跳过了哪些照旧由它点名，退出码和输出跟显式带 `--pre-tts` 一样。同时带了 `--check-scenes` 或 `--check-motion` 的照旧报错，那两道要拿分镜跟代码对。没选「改 04 的命令、叫人加 `--pre-tts`」：少写一个开关就一行结果都没有，不该靠人记。[test_check_script.py](../../tests/test_check_script.py) 加 4 条用例。改前改后各跑 13 组参数：有分镜时输出逐字节相同，没分镜时只有带 `--term-density` 的变了。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。没有分镜、又带了 `--term-density` 时，改跑 `--pre-tts` 已有的那套门，跳过了哪些照旧由它点名，退出码和输出跟显式带 `--pre-tts` 一样。同时带了 `--check-scenes` 或 `--check-motion` 的照旧报错，那两道要拿分镜跟代码对。没选「改 04 的命令、叫人加 `--pre-tts`」：少写一个开关就一行结果都没有，不该靠人记。[test_check_script.py](../../tests/test_check_script.py) 加 4 条用例。改前改后各跑 13 组参数：有分镜时输出逐字节相同，没分镜时只有带 `--term-density` 的变了。
 
 **后续防范**：给脚本加开关时，先看它在哪个阶段用、那时哪些文件还没有，再看入口的存在性检查会不会先把它拦下。
 
@@ -2441,7 +2441,7 @@
 
 **定性**：错误修正 · T1（只改一行规格，没有脚本读这一项）。
 
-**处理方式**：分支 `rsi-11-fixes`。第 5 项改成：写成三行的表就够（层 | 读什么 | 产出什么），要画图用 archify 出图，不写 mermaid 代码块，原因写在同一行。项名和「标注单一事实源节点」都留着，策划案照样要交代这三层。只动文档措辞，没加机器门。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。第 5 项改成：写成三行的表就够（层 | 读什么 | 产出什么），要画图用 archify 出图，不写 mermaid 代码块，原因写在同一行。项名和「标注单一事实源节点」都留着，策划案照样要交代这三层。只动文档措辞，没加机器门。
 
 **后续防范**：给人看的文件里，能用表说清的写成表；要图就给出好的图，不给源码。
 
@@ -2457,7 +2457,7 @@
 
 **定性**：错误修正 · T1（README 在 seeded 档，不进骨架门）。
 
-**处理方式**：分支 `rsi-11-fixes`。两份模板都改成行内代码，两种深度各写一次。没选「建集时按位置算深度」：集是建好以后才挪的，算了也会过期。[test_check_series.py](../../tests/test_check_series.py) 加 `test_new_episode_has_no_dead_links_in_either_layout`：两套骨架各建一集，在原位和挪进子文件夹以后各跑一遍真的门，规则 5 一行都不许有。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。两份模板都改成行内代码，两种深度各写一次。没选「建集时按位置算深度」：集是建好以后才挪的，算了也会过期。[test_check_series.py](../../tests/test_check_series.py) 加 `test_new_episode_has_no_dead_links_in_either_layout`：两套骨架各建一集，在原位和挪进子文件夹以后各跑一遍真的门，规则 5 一行都不许有。
 
 **后续防范**：骨架模板里指到集外的路径写行内代码，别写相对链接：集一挪，深度就变。
 
@@ -2473,7 +2473,7 @@
 
 **定性**：非阻断改进 · T2（触碰不变量 3：`video/package.json` 在骨架门里，按原规则走，先改模板，存量集登记或整组同步）。
 
-**处理方式**：分支 `rsi-11-fixes`。五个包一起升到 4.0.552，用 pnpm 11.25.0 重锁。新旧骨架各建一集对照：裸 `pnpm install` 和 `tsc` 都过；第 30、100、160、240、300 帧逐像素相同，整条 435 帧的草渲零差异；三句配音的开口时刻从 688、4222、9555 毫秒变成 600、4133、9466 毫秒，第一句正好落在时间轴写的 600；zod 那段提示不再打。拿锁文件问 OSV：旧的 289 个包 6 条中危，新的 283 个包 5 条中危，都没有高危以上。[test_skeleton.py](../../tests/test_skeleton.py) 加 `test_lockfile_was_resolved_from_the_current_pins`，改了版本没重锁会红，两套骨架都查。I-150 说过父包自己够新了就删掉 ws、zod 两条地板，这次没删：那份 `pnpm-workspace.yaml` 也在骨架门里，停在 4.0.529 的老集还靠它挡漏洞，删了每集还要多报一处漂移。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。五个包一起升到 4.0.552，用 pnpm 11.25.0 重锁。新旧骨架各建一集对照：裸 `pnpm install` 和 `tsc` 都过；第 30、100、160、240、300 帧逐像素相同，整条 435 帧的草渲零差异；三句配音的开口时刻从 688、4222、9555 毫秒变成 600、4133、9466 毫秒，第一句正好落在时间轴写的 600；zod 那段提示不再打。拿锁文件问 OSV：旧的 289 个包 6 条中危，新的 283 个包 5 条中危，都没有高危以上。[test_skeleton.py](../../tests/test_skeleton.py) 加 `test_lockfile_was_resolved_from_the_current_pins`，改了版本没重锁会红，两套骨架都查。I-150 说过父包自己够新了就删掉 ws、zod 两条地板，这次没删：那份 `pnpm-workspace.yaml` 也在骨架门里，停在 4.0.529 的老集还靠它挡漏洞，删了每集还要多报一处漂移。
 
 **后续防范**：升 Remotion 要整组升，连锁文件一起重锁，然后新旧骨架各渲一条，比帧，也比配音开口的时刻：只比帧看不出这次的 88 毫秒。
 
@@ -2489,7 +2489,7 @@
 
 **定性**：错误修正 · T1（新文件归 seeded 档，不进骨架门）。
 
-**处理方式**：分支 `rsi-11-fixes`。两套骨架各带一份一样的 `.gitignore.tmpl`，随建集落进分集目录，挡住 `node_modules/`、`out/`、`video/public/audio/`、mp4、mp3、wav，和 archify 录出来的 webm 与尾帧；脚手架建的文件、archify 的 HTML 和 json 照常入库。工作区根的文件仍然不碰：往根 `.gitignore` 追加，等于让脚手架改它不拥有的文件，没选。[test_init_workspace.py](../../tests/test_init_workspace.py) 加一条，两套骨架各建一集、放上 14 件产物，挪不挪进子文件夹，`git status` 里都只看得见源文件。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。两套骨架各带一份一样的 `.gitignore.tmpl`，随建集落进分集目录，挡住 `node_modules/`、`out/`、`video/public/audio/`、mp4、mp3、wav，和 archify 录出来的 webm 与尾帧；脚手架建的文件、archify 的 HTML 和 json 照常入库。工作区根的文件仍然不碰：往根 `.gitignore` 追加，等于让脚手架改它不拥有的文件，没选。[test_init_workspace.py](../../tests/test_init_workspace.py) 加一条，两套骨架各建一集、放上 14 件产物，挪不挪进子文件夹，`git status` 里都只看得见源文件。
 
 **后续防范**：脚手架靠别处的前提才成立时，要么自己带上，要么建集时查一遍，别在说明里写「已经覆盖了」。
 
@@ -2505,7 +2505,7 @@
 
 **定性**：错误修正 · T1（触碰不变量 3：改的是 frozen 档，先改模板，存量集登记或整组同步）。
 
-**处理方式**：分支 `rsi-11-fixes`。换成 `textWrapStyle`，它只管两行时断得匀不匀，不碰换不换行；`whiteSpace` 那一行一个字没动。改后同样 45 句一句不折，放不下的 11 句英文照样两行、断得匀。[test_subtitle_single_line.py](../../tests/test_subtitle_single_line.py) 加一条，骨架源码里再写 `textWrap:` 就红；[08 规格](../../references/08-remotion-implementation.md) 和 [09 规格](../../references/09-render-qa.md) 里的写法同步改了。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。换成 `textWrapStyle`，它只管两行时断得匀不匀，不碰换不换行；`whiteSpace` 那一行一个字没动。改后同样 45 句一句不折，放不下的 11 句英文照样两行、断得匀。[test_subtitle_single_line.py](../../tests/test_subtitle_single_line.py) 加一条，骨架源码里再写 `textWrap:` 就红；[08 规格](../../references/08-remotion-implementation.md) 和 [09 规格](../../references/09-render-qa.md) 里的写法同步改了。
 
 **后续防范**：React 内联样式里，同一组属性别把简写和长写混着用：简写给 undefined，会连长写一起清掉。改完字幕，拿快占满一行的句子在真浏览器里量，短句看不出毛病。
 
@@ -2521,7 +2521,7 @@
 
 **定性**：错误修正 · T1（这项只出 WARN，不改退出码）。
 
-**处理方式**：分支 `rsi-11-fixes`。加认 `.word(句 id, 中文, 英文)`：单引号、双引号、反引号都认，句 id 可以是变量，后面还能带别的参数。英文没写、空着、还是汉字，或者同一行另有漏译的，照报。[test_check_script.py](../../tests/test_check_script.py) 用 9 行样本盯着，4 行翻过的不报，5 行漏译的都报。[08 规格](../../references/08-remotion-implementation.md) 补了一句，这种写法也算翻过。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。加认 `.word(句 id, 中文, 英文)`：单引号、双引号、反引号都认，句 id 可以是变量，后面还能带别的参数。英文没写、空着、还是汉字，或者同一行另有漏译的，照报。[test_check_script.py](../../tests/test_check_script.py) 用 9 行样本盯着，4 行翻过的不报，5 行漏译的都报。[08 规格](../../references/08-remotion-implementation.md) 补了一句，这种写法也算翻过。
 
 **后续防范**：规格里多认一种双语写法，漏译扫描就同步多认一种，正反样本各放一行。
 
@@ -2537,7 +2537,7 @@
 
 **定性**：错误修正 · T1（不触碰 RSI.md 第九节的不变量）。
 
-**处理方式**：分支 `rsi-11-fixes`。不写 `--lang` 就只跑 zh，跑完接着打一行「没写 --lang，只跑了 zh；本集还声明了 en，要跑加 --lang en」。写了的照写的跑，单语集不多打这一行。[test_stages.py](../../tests/test_stages.py) 里钉着「不写就报错」的两条用例按新约定改写，都没删：一条改成断言四个命令都只跑 zh，一条从入口跑四个命令，连点名的那行一起查。拿 108 种命令和语言的组合跟改前逐个比，只有这四个命令在声明了两种语言、又没写 `--lang` 时变了。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。不写 `--lang` 就只跑 zh，跑完接着打一行「没写 --lang，只跑了 zh；本集还声明了 en，要跑加 --lang en」。写了的照写的跑，单语集不多打这一行。[test_stages.py](../../tests/test_stages.py) 里钉着「不写就报错」的两条用例按新约定改写，都没删：一条改成断言四个命令都只跑 zh，一条从入口跑四个命令，连点名的那行一起查。拿 108 种命令和语言的组合跟改前逐个比，只有这四个命令在声明了两种语言、又没写 `--lang` 时变了。
 
 **后续防范**：改 `--lang` 的缺省时，`resolve_langs` 和入口点名的那一行要一起改：少跑一种语言却不说，比报错更糟。
 
@@ -2553,7 +2553,7 @@
 
 **定性**：非阻断改进 · T2（新增参数，不带时照旧全查）。
 
-**处理方式**：分支 `rsi-11-fixes`。两个脚本都加 `--project <分集工程根>`。认集的代码收在 [paths.py](../../scripts/paths.py) 的 `registered_episode`：按 `series.json` 登记的路径认，没登记就列出能点的集、报错退出。收窄的是查谁，不是拿什么比：他集标题、系列配色、下集标题仍从整份清单取，这一集跟别集撞车照样报；骨架门只查一集时没有别的集可比，一律拿模板比，全系列一起落后也看得出来。工作区根的文档、没登记的目录、别的集的漂移都不报。不带参数时，12 种情形的输出跟改前逐字节相同；另有一处输出变了：三集以上撞同一个颜色时，原来只写前两集，现在全列出来。[test_check_series.py](../../tests/test_check_series.py) 加 11 条，[test_skeleton.py](../../tests/test_skeleton.py) 加 3 条。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。两个脚本都加 `--project <分集工程根>`。认集的代码收在 [paths.py](../../scripts/paths.py) 的 `registered_episode`：按 `series.json` 登记的路径认，没登记就列出能点的集、报错退出。收窄的是查谁，不是拿什么比：他集标题、系列配色、下集标题仍从整份清单取，这一集跟别集撞车照样报；骨架门只查一集时没有别的集可比，一律拿模板比，全系列一起落后也看得出来。工作区根的文档、没登记的目录、别的集的漂移都不报。不带参数时，12 种情形的输出跟改前逐字节相同；另有一处输出变了：三集以上撞同一个颜色时，原来只写前两集，现在全列出来。[test_check_series.py](../../tests/test_check_series.py) 加 11 条，[test_skeleton.py](../../tests/test_skeleton.py) 加 3 条。
 
 **后续防范**：工作区级的检查脚本都要解析参数，不认识的报错，别当没看见。收窄检查范围时，留一条「跟别集撞车照样报」的用例，防止把对比的依据也收没了。
 
@@ -2569,7 +2569,7 @@
 
 **定性**：错误修正 · T1（只影响 WARN，死链的 FAIL 判定没动）。
 
-**处理方式**：分支 `rsi-11-fixes`。先看清单里有没有目标本身，没有、而它又是个目录时，再看清单里有没有它下面的文件，有就算入库。空目录、里面全是没入库文件的目录照报，净 clone 下来确实没有它们；`docs/` 和 `docs-old/` 这种只是开头一样的不会混。[test_check_series.py](../../tests/test_check_series.py) 加 3 条用例。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。先看清单里有没有目标本身，没有、而它又是个目录时，再看清单里有没有它下面的文件，有就算入库。空目录、里面全是没入库文件的目录照报，净 clone 下来确实没有它们；`docs/` 和 `docs-old/` 这种只是开头一样的不会混。[test_check_series.py](../../tests/test_check_series.py) 加 3 条用例。
 
 **后续防范**：拿路径去 `git ls-files` 的结果里比之前，先分清它是文件还是目录。
 
@@ -2585,7 +2585,7 @@
 
 **定性**：错误修正 · T1（门变严）。
 
-**处理方式**：分支 `rsi-11-fixes`。一帧都没抽到就报错退出，列出本集有哪些幕，不带 `--check` 也一样。点的几句里有一句抽得到，就照常查那一句，其余的点名跳过。没选「有一个找不到就报错」：一次点几句，错一个就全不查，耽误事。[test_qa_checks.py](../../tests/test_qa_checks.py) 加 7 条用例，[09 规格](../../references/09-render-qa.md) 补了一句。
+**处理方式**：PR [#134](https://github.com/ThreeFish-AI/vibe-video/pull/134)（分支 `rsi-11-fixes`）。一帧都没抽到就报错退出，列出本集有哪些幕，不带 `--check` 也一样。点的几句里有一句抽得到，就照常查那一句，其余的点名跳过。没选「有一个找不到就报错」：一次点几句，错一个就全不查，耽误事。[test_qa_checks.py](../../tests/test_qa_checks.py) 加 7 条用例，[09 规格](../../references/09-render-qa.md) 补了一句。
 
 **后续防范**：检查类命令报「0 个问题」之前，先确认查了不止 0 个。
 
