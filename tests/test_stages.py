@@ -675,7 +675,7 @@ def test_cli_doctor_stages_clean_samples_have_no_lang_flag():
 
 def test_lang_default_policy_split_by_cost():
     """缺省语义按命令代价分类：build/check/captions/status 全部声明语言；
-    tts/render/deliver/all 仅主语言，声明多语言而未指定时报错点名 --lang。"""
+    tts/render/deliver/all 只跑主语言，声明了几种语言都一样（I-160）。"""
     import pipeline
 
     multi = {"narration": {"langs": ["zh", "en"]}}
@@ -683,8 +683,7 @@ def test_lang_default_policy_split_by_cost():
     for cheap in ("build", "check", "captions", "status"):
         assert pipeline.resolve_langs(cheap, None, multi) == ["zh", "en"]
     for expensive in ("tts", "render", "deliver", "all"):
-        with pytest.raises(ValueError, match="--lang"):
-            pipeline.resolve_langs(expensive, None, multi)
+        assert pipeline.resolve_langs(expensive, None, multi) == ["zh"]
         assert pipeline.resolve_langs(expensive, None, single) == ["zh"]
     # 显式给值恒优先（含昂贵命令的多值/all）
     assert pipeline.resolve_langs("tts", "en", multi) == ["en"]
@@ -694,23 +693,46 @@ def test_lang_default_policy_split_by_cost():
         pipeline.resolve_langs("tts", "en", single)
 
 
-def test_expensive_multi_lang_errors_at_cli(tmp_path):
-    """端到端：声明多语言的集缺省跑 tts ⇒ argparse 报错退出、stderr 指点 --lang。"""
+@pytest.mark.parametrize("cmd", ["tts", "render", "deliver", "all"])
+def test_expensive_commands_default_to_primary_and_name_the_rest(
+    cmd, monkeypatch, tmp_path, capsys
+):
+    """入口这一层：双语集不写 --lang 只跑 zh，完成行后点名没跑的语言；写了 --lang 就
+    照写的跑，单语集也不多话（I-160）。"""
+    import pipeline
+
+    ran: list[list[str]] = []
+
+    def fake(*args, **_kw):
+        ran.append(next(a for a in reversed(args) if isinstance(a, list)))
+        return 0
+
+    monkeypatch.setattr(pipeline, f"cmd_{cmd}", fake)
     ep = tmp_path / "ep"
     ep.mkdir()
-    (ep / "pipeline.toml").write_text(
-        '[episode]\nslug = "ep"\n[narration]\ntarget_minutes = [1.0, 2.0]\n'
-        'langs = ["zh", "en"]\n[tts]\nengine = "edge"\n',
-        encoding="utf-8",
-    )
-    r = subprocess.run(
-        [sys.executable, str(PIPELINE_PY), "--project", str(ep), "tts"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert r.returncode != 0
-    assert "--lang" in r.stderr
+
+    def cli(declared: str, *extra: str) -> tuple[list[str], str]:
+        (ep / "pipeline.toml").write_text(
+            '[episode]\nslug = "ep"\n[narration]\ntarget_minutes = [1.0, 2.0]\n'
+            f'langs = {declared}\n[tts]\nengine = "edge"\n',
+            encoding="utf-8",
+        )
+        argv = ["pipeline.py", "--project", str(ep), cmd, *extra]
+        monkeypatch.setattr(sys, "argv", argv)
+        with pytest.raises(SystemExit) as done:
+            pipeline.main()
+        out = capsys.readouterr().out
+        assert done.value.code == 0, out
+        return ran.pop(), out
+
+    got, out = cli('["zh", "en"]')
+    assert got == ["zh"]
+    assert "只跑了 zh" in out and "--lang en" in out
+    for extra, want in (("en", ["en"]), ("zh", ["zh"]), ("all", ["zh", "en"])):
+        got, out = cli('["zh", "en"]', "--lang", extra)
+        assert got == want and "只跑了" not in out, out
+    got, out = cli('["zh"]')
+    assert got == ["zh"] and "只跑了" not in out, out
 
 
 def test_build_check_default_all_declared_langs(monkeypatch, tmp_path):

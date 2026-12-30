@@ -24,8 +24,8 @@ flag 原样转发给每集（见 sub_argv——不转发就是静默缩小检查
 语言维度（--lang，声明源 pipeline.toml 的 narration.langs，默认仅 ["zh"]）：
   pipeline.py --project $P <cmd> --lang zh|en|zh,en|all
 缺省语义按命令代价分类——build/check/captions/status 跑全部声明语言；
-tts/render/deliver/all 只跑主语言（声明多语言而未指定时报错提示 --lang，昂贵命令
-显式化）；approve 一次只记一种语言，未给即主语言；qa 恒单语言（未给时按视频文件名 .<lang>.mp4 后缀推断）。多语言顺序执行、
+tts/render/deliver/all 只跑主语言（昂贵命令显式化：别的声明语言没跑，完成行后点名）；
+approve 一次只记一种语言，未给即主语言；qa 恒单语言（未给时按视频文件名 .<lang>.mp4 后缀推断）。多语言顺序执行、
 完成行按语言分打（某语言失败不打该语言的完成行，总行点名失败语言）。
 """
 
@@ -98,8 +98,8 @@ def declared_langs(cfg: dict) -> list[str]:
 
 #: 缺省跑**全部声明语言**的子命令（便宜、只读或派生物）。
 _ALL_LANGS_DEFAULT = frozenset({"build", "check", "captions", "status"})
-#: 缺省只跑**主语言**的子命令——声明多语言而未显式 --lang 时报错，绝不静默
-#: 跑半套或全跑（tts/render 是小时级不可逆命令；deliver 写外部归档）。
+#: 缺省只跑**主语言**的子命令（tts/render 是小时级不可逆命令；deliver 写外部
+#: 归档）——另有声明语言没跑时，main 在完成行后点名，不静默跑半套。
 _PRIMARY_DEFAULT = frozenset({"tts", "render", "deliver", "all"})
 
 
@@ -109,11 +109,6 @@ def resolve_langs(cmd: str, arg: str | None, cfg: dict) -> list[str]:
     declared = declared_langs(cfg)
     if arg is not None:
         return langs.parse_selection(arg, declared)
-    if cmd in _PRIMARY_DEFAULT and len(declared) > 1:
-        raise ValueError(
-            f"本集声明了多语言 {declared}，{cmd} 属昂贵命令、缺省只跑主语言"
-            f" {langs.PRIMARY!r}——请显式 --lang（zh|en|zh,en|all）选择本次产出哪些语言版本"
-        )
     return list(declared) if cmd in _ALL_LANGS_DEFAULT else [langs.PRIMARY]
 
 
@@ -1185,7 +1180,7 @@ def qa_scale(root: Path, cfg: dict, video: str | Path | None) -> float | None:
 def cmd_all(root: Path, cfg: dict, langs: list[str] | None = None) -> int:
     """build → check → tts → captions → render --draft → qa 抽帧（含自动体检）。
 
-    语言语义：all 属昂贵命令，缺省只跑主语言（声明多语言须显式 --lang）；
+    语言语义：all 属昂贵命令，缺省只跑主语言，别的语言要显式 --lang；
     显式多值时逐语言跑完整链（每语言一条独立产物链，语言完成行由各步分打）。"""
     lang_list = langs or declared_langs(cfg)
     # I-040 入口预检（fail-fast UX，执法 SSOT 在 tts.py 主闸）：all 是草声链专用——
@@ -1380,8 +1375,8 @@ def main() -> None:
         "--lang",
         metavar="zh|en|zh,en|all",
         help="语言版本：逗号分隔 / all=全部声明语言。缺省——build/check/captions/"
-        "status 跑全部声明语言；tts/render/deliver/all 仅主语言（声明多语言时须"
-        "显式指定）；qa 恒单语言（未给时按视频文件名 .<lang>.mp4 推断）",
+        "status 跑全部声明语言；tts/render/deliver/all 仅主语言（别的语言要显式"
+        "指定）；qa 恒单语言（未给时按视频文件名 .<lang>.mp4 推断）",
     )
     sub.add_parser(
         "status",
@@ -1631,6 +1626,12 @@ def main() -> None:
         )
     else:
         print(f"\n>> {args.cmd} 完成（{time.time() - t0:.1f}s，退出码 {rc}）")
+    if lang_arg is None and args.cmd in _PRIMARY_DEFAULT:
+        if rest := [x for x in declared_langs(cfg) if x not in lang_list]:
+            print(
+                f"   没写 --lang，只跑了 {'、'.join(lang_list)}；"
+                f"本集还声明了 {'、'.join(rest)}，要跑加 --lang {','.join(rest)}"
+            )
     sys.exit(rc)
 
 
