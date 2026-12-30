@@ -177,7 +177,7 @@ def build_workspace(
     return ws
 
 
-def run_series_check(ws: Path) -> tuple[int, str]:
+def run_series_check(ws: Path, *args: str) -> tuple[int, str]:
     """真脚本原地运行：SKILL 锚自脚本真实位置解析，CWD 落工作区内 → 哨兵搜索锚定。
 
     env 刻意剥掉 VIBE_VIDEO_*：workspace_root 的 env 优先级高于 CWD 搜索，外部
@@ -185,7 +185,7 @@ def run_series_check(ws: Path) -> tuple[int, str]:
     """
     env = vibe_video_stripped_env()
     r = subprocess.run(
-        [sys.executable, str(SCRIPT)],
+        [sys.executable, str(SCRIPT), *args],
         capture_output=True,
         text=True,
         check=False,
@@ -1764,6 +1764,86 @@ def test_rule1_nested_component_container_fails(tmp_path):
     rc, out = run_series_check(ws)
     assert rc == 1 and "规则1" in out and "本系列" in out
     assert "demo-group/ep-n1" in out
+
+
+# ---------------- --project 只查一集（I-161）----------------
+
+EP4 = {**OTHER1, "episode": 3, "slug": "ep-c", "path": "episodes/ep-c"}
+#: (规则, 乙集里改哪个文件, 改成什么)：每条都只让乙集自己犯规，甲、丙两集干净。
+BREAKS = [
+    ("规则1", "script/narration.md", "## P0\n\n- [p0-01] 上一集讲过。\n"),
+    ("规则1", "video/src/components/Intro.tsx", "const NARRATION = '本系列讲循环';\n"),
+    ("规则2", "notes.md", "先是《丙集标题》，再是《甲集标题》。\n"),
+    ("规则3", "notes.md", "第三集是《甲集标题》。\n"),
+    ("规则4", "video/src/design/theme.ts", "export const theme = {} as const;\n"),
+    ("规则5", "README.md", "# 乙集标题\n[坏链](./nope.md)\n"),
+    ("规则6", "video/src/Main.tsx", main_tsx("P0Hook", "P1Ending", "P2Ghost")),
+    ("规则7", "script/storyboard.md", "## P0\n\n- learn.shareai 首页\n"),
+]
+
+
+@pytest.mark.parametrize(
+    ("rule", "rel", "text"), BREAKS, ids=[f"{r}-{Path(p).name}" for r, p, _ in BREAKS]
+)
+def test_project_reports_only_that_episode(tmp_path, rule, rel, text):
+    """毛病在乙集：点甲集放行且一个字不提乙集，点乙集照拦，不点照旧全查。"""
+    ws = build_workspace(
+        tmp_path, [S("t", EP1, EP2, EP4)], {f"{EP2['path']}/{rel}": text}
+    )
+    rc, out = run_series_check(ws, "--project", str(ep_root(ws, EP1)))
+    assert rc == 0 and "ep-b" not in out and "只查 ep-a" in out, out
+    for args in (("--project", str(ep_root(ws, EP2))), ()):
+        rc, out = run_series_check(ws, *args)
+        assert rc == 1 and f"FAIL {rule}" in out, out
+
+
+def test_project_skips_workspace_level_debt(tmp_path):
+    """工作区根文档、未登记目录、别的集的序号断档，都不算点到的那集的毛病。"""
+    ws = build_workspace(
+        tmp_path,
+        [S("t", EP1, {**EP2, "episode": 5})],
+        {
+            "notes.md": "[坏链](./nope.md)\n",
+            "episodes/orphan/script/narration.md": "## P0\n\n- [p0-01] 独立成片。\n",
+        },
+    )
+    rc, out = run_series_check(ws, "--project", str(ep_root(ws, EP1)))
+    assert rc == 0 and "FAIL 0" in out and "orphan" not in out, out
+    rc, out = run_series_check(ws)
+    assert rc == 1 and "FAIL 3" in out and "orphan" in out, out
+
+
+def test_project_still_compares_with_the_whole_series(tmp_path):
+    """收窄的是「查谁」不是「拿什么比」：他集标题、系列配色、下集标题照样取自整份清单，
+    点一集就查不出它跟别集撞车，等于放水。"""
+    ws = build_workspace(
+        tmp_path,
+        [
+            S(
+                "claude-code-explained",
+                {**COURSE_S, "accents": NEXT_EP2["accents"]},
+                NEXT_EP2,
+            )
+        ],
+        {
+            f"{COURSE_S['path']}/script/narration.md": (
+                f"## P0\n\n- [p0-01] 见《{NEXT_EP2['title']}》。\n"
+            )
+        },
+        toml=NEXT_CARD_TOML,
+    )
+    _write_p6(ws, COURSE_S, f"// {{'{COURSE_S['title']}'}} {{'旧的下集标题'}}")
+    rc, out = run_series_check(ws, "--project", str(ep_root(ws, COURSE_S)))
+    assert rc == 1, out
+    assert "口播出现他集标题" in out
+    assert "系列内撞色" in out and "下期卡缺下集标题" in out
+
+
+def test_project_not_registered_exits_loudly(tmp_path):
+    """路径打错或还没登记：点名已登记的集并退出，不当成「查过了，没毛病」。"""
+    ws = build_workspace(tmp_path, [S("t", EP1, EP2)], {})
+    rc, out = run_series_check(ws, "--project", str(ws / "episodes/ep-typo"))
+    assert rc != 0 and "episodes/ep-a" in out and "FAIL 0" not in out, out
 
 
 # ---------------- 句行文法单一事实源（I-118）----------------

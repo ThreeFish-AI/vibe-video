@@ -139,6 +139,27 @@ def project_root(workspace: Path) -> Path:
     return workspace.resolve()
 
 
+def registered_episode(project: Path, series_list: list[dict]) -> dict:
+    """→ 分集工程根 project 在 series.json 里的条目；没登记就大声退出，列出能点的集。
+
+    `check_series` 与 `verify_skeleton` 的 `--project` 共用。按 path 认、不按目录名认
+    （slug 与 path 没有绑定门）；旧清单缺 path 时回退 episodes/<slug>。
+    """
+    ws = workspace_root()
+    known: list[str] = []
+    for series in series_list:
+        for ep in series["episodes"]:
+            rel = ep.get("path", f"episodes/{ep['slug']}")
+            if (ws / rel).resolve() == project.resolve():
+                return ep
+            known.append(rel)
+    sys.exit(
+        f"--project {project} 不是 {ws / 'series.json'} 登记的集，没法只查它。\n"
+        f"  已登记：{'、'.join(known) or '（空）'}\n"
+        "  —— 新集先登记（references/PIPELINE.md §六步骤 4），或去掉 --project 查全部。"
+    )
+
+
 #: skill 根：assets/ 模板与 references/ 文档的定位基准（模块加载期解析，永不失败）。
 SKILL = skill_root()
 

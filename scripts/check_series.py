@@ -63,8 +63,13 @@
     ——实测真树 #4A9EFF（self-evolution）与 #4ADE80（claude-code 系）同处
     蓝/绿邻域；expand 的二维平行列表天然按系列分组，跨系列互不可见。
 
-用法：uv run --no-project <skill>/scripts/check_series.py（自工作区内任意目录）
+用法（自工作区内任意目录）：
+  uv run --no-project <skill>/scripts/check_series.py                  # 查全部
+  uv run --no-project <skill>/scripts/check_series.py --project $P     # 只查这一集
 退出码：0 = 一致；1 = 有 FAIL。挂牌 pre-commit 后自动覆盖工作区相关提交。
+
+`--project` 只收窄「查谁」，不收窄「拿什么比」：他集标题、系列配色、下集标题照样
+从整份清单取。别的集、工作区根文档与未登记目录的毛病不报，交付整个系列前照旧查全部。
 
 受检范围按根拆分（见 COVERED_GLOBS / PROJECT_GLOBS）：工作区侧
 用相对 glob，故本脚本内不出现任何「工作区在宿主仓库中的位置」字面量。
@@ -72,6 +77,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -85,7 +91,7 @@ from build_narration import LINE_RE
 
 # 同目录模块：作为脚本运行时脚本目录即 sys.path[0]，无需注入
 import config
-from paths import PROJECT, WORKSPACE
+from paths import PROJECT, WORKSPACE, registered_episode
 
 # WCAG 对比度执法三件（令牌正则 / 比值算法 / 阈值）复用 qa_frames 既有实现
 # ——单一事实源，防本脚本另拷一套算法后两门漂移（qa_frames 顶层零重依赖，
@@ -296,6 +302,17 @@ def all_episodes(series_list: list[dict]) -> list[dict]:
     return [ep for s in series_list for ep in s["episodes"]]
 
 
+def _picked(ep: dict, only: dict | None) -> bool:
+    """这一集查不查：only 是 `--project` 点名的集条目，None = 全查。按 slug 比，
+    重复登记的两条都算同一集（规则 4 的重名才报得出来）。"""
+    return only is None or ep["slug"] == only["slug"]
+
+
+def _inside(f: Path, only: dict | None) -> bool:
+    """这个文件查不查：点了集就只看该集工程里的。"""
+    return only is None or WORKSPACE / only["path"] in f.parents
+
+
 def covered_files() -> list[Path]:
     out: list[Path] = []
     for base, globs in ((WORKSPACE, COVERED_GLOBS), (PROJECT, PROJECT_GLOBS)):
@@ -306,13 +323,17 @@ def covered_files() -> list[Path]:
     return sorted(set(out))
 
 
-def rule_spoken_interleave(series_list: list[dict], msgs: list[str]) -> None:
+def rule_spoken_interleave(
+    series_list: list[dict], msgs: list[str], only: dict | None = None
+) -> None:
     """规则 1：口播反串线（**跨系列全局**——见模块 docstring「多系列语义」）。
 
     zh 主稿查他集标题 + 顺序词；en 译稿只查英文顺序词——他集标题互查对 en
     暂不可执法（series.json 标题仅 zh，已知边界：英文标题上线时再扩）。"""
     eps = all_episodes(series_list)
     for ep in eps:
+        if not _picked(ep, only):
+            continue
         others = [e["title"] for e in eps if e["slug"] != ep["slug"]]
         narration = WORKSPACE / ep["path"] / "script" / "narration.md"
         if not narration.is_file():
@@ -357,7 +378,9 @@ def _spoken_literals(body: str) -> list[str]:
     return out
 
 
-def rule_spoken_component_literals(series_list: list[dict], msgs: list[str]) -> None:
+def rule_spoken_component_literals(
+    series_list: list[dict], msgs: list[str], only: dict | None = None
+) -> None:
     """规则 1 扩面：组件口播字面量容器（NARRATION/SUBS）——跨系列全局同权。
 
     片头口播不入 narration.md（独立音轨资产契约，见 references/SERIES-INTRO.md
@@ -371,6 +394,8 @@ def rule_spoken_component_literals(series_list: list[dict], msgs: list[str]) -> 
     all_titles = [e["title"] for e in eps]
     for g in SPOKEN_CONTAINER_GLOBS:
         for f in sorted(WORKSPACE.glob(g)):
+            if not _inside(f, only):
+                continue
             try:
                 text = f.read_text(encoding="utf-8")
             except UnicodeDecodeError:
@@ -478,7 +503,9 @@ def _hex_rgb(h: str) -> tuple[int, int, int]:
     return int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)
 
 
-def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
+def rule_manifest_integrity(
+    series_list: list[dict], msgs: list[str], only: dict | None = None
+) -> None:
     """规则 4：清单完整性——episode 连续性按系列内判定，slug 全局唯一。
 
     撞色只按系列内、且只认**精确同值**（不做色相邻近 WARN）：「色相与已用色
@@ -502,7 +529,9 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
     for series in series_list:
         eps = series["episodes"]
         nums = [e["episode"] for e in eps]
-        if nums != list(range(1, len(eps) + 1)):
+        if any(
+            n != i and _picked(e, only) for i, (e, n) in enumerate(zip(eps, nums), 1)
+        ):
             msgs.append(
                 f"FAIL 规则4：系列 {series['id']} 的 episode 序列 {nums} 不连续或有重复"
             )
@@ -510,12 +539,16 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
         by_hex: dict[str, list[str]] = {}
         for e in eps:
             # slug 是工程目录名，必须全局唯一（否则两系列指向同一工程）
-            if e["slug"] in seen_slugs:
+            if e["slug"] in seen_slugs and _picked(e, only):
                 msgs.append(
                     f"FAIL 规则4：slug {e['slug']} 在系列 {seen_slugs[e['slug']]} "
                     f"与 {series['id']} 重复"
                 )
             seen_slugs[e["slug"]] = series["id"]
+            for hexv in e.get("accents", []):
+                by_hex.setdefault(hexv, []).append(e["slug"])
+            if not _picked(e, only):
+                continue  # 没点到的集只登记 slug 与配色，供点到的那集比对
             root = WORKSPACE / e["path"]
             for need in ("README.md", "script/narration.md"):
                 if not (root / need).is_file():
@@ -527,8 +560,6 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
                     f"FAIL 规则4：{e['slug']} 的渲染引擎读不出（{err}），"
                     "跳过本集的主题与 accents 对比度检查"
                 )
-                for hexv in e.get("accents", []):
-                    by_hex.setdefault(hexv, []).append(e["slug"])
                 continue  # 主题检查是本循环的最后一段
             theme = theme_path(root)  # Remotion 集 theme.ts，HF 集 theme.css
             if theme.is_file():
@@ -536,7 +567,6 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
                 tokens = theme_colors(theme)
                 bg = tokens.get("bg")
                 for hexv in e.get("accents", []):
-                    by_hex.setdefault(hexv, []).append(e["slug"])
                     if hexv not in src:
                         msgs.append(
                             f"FAIL 规则4：{e['slug']} 的 accents 色值 {hexv} "
@@ -562,16 +592,14 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
                 msgs.append(
                     f"WARN 规则4：{e['slug']} 缺 {theme.name}（工程未初始化？）"
                 )
-                for hexv in e.get("accents", []):
-                    by_hex.setdefault(hexv, []).append(e["slug"])
         for hexv, slugs in by_hex.items():
-            if len(slugs) > 1:
+            if len(slugs) > 1 and (only is None or only["slug"] in slugs):
                 msgs.append(
-                    f"FAIL 规则4：系列内撞色 {hexv} 同时出现在 {slugs[0]} 与 {slugs[1]}"
+                    f"FAIL 规则4：系列内撞色 {hexv} 同时出现在 {' 与 '.join(slugs)}"
                 )
         #: 供下一集选色参考（references/08 的「已用色」登记表在此机器化）；
         #: 空系列不刷（无信息量的输出行只会稀释信噪比）。
-        if by_hex:
+        if by_hex and any(_picked(e, only) for e in eps):
             msgs.append(
                 f"INFO 规则4：{series['id']} 已用色：{' '.join(sorted(by_hex))}"
             )
@@ -586,8 +614,8 @@ def rule_manifest_integrity(series_list: list[dict], msgs: list[str]) -> None:
     # 分级触发把 FAIL 挪到 narration.md 落盘（= 口播定稿，规则 1 的判据已生效，
     # 反串线扫描唯独看不见这集才是真风险），而登记期以 WARN 提示不阻塞。
     episodes_dir = WORKSPACE / "episodes"
-    if not episodes_dir.is_dir():
-        return
+    if only is not None or not episodes_dir.is_dir():
+        return  # 点到的集必已登记，孤儿都是别的目录
 
     def _orphan_dirs(root: Path) -> list[Path]:
         """root 下的未登记集目录（I-081 一级系列子文件夹）：含 video/ 或
@@ -740,7 +768,9 @@ SCENE_REGISTRY_LINE_RE = re.compile(
 SCENE_REGISTRY_BODY_RE = re.compile(r"SCENE_COMPONENTS[^=]*=\s*(?P<body>\{[^{}]*\})")
 
 
-def rule_renderability(series_list: list[dict], msgs: list[str]) -> None:
+def rule_renderability(
+    series_list: list[dict], msgs: list[str], only: dict | None = None
+) -> None:
     """规则 6：storyboard 已定稿的集，注册表 ↔ 场景文件双向对齐。
 
     触发条件是 `script/storyboard.md` **存在**——storyboard 是场景拆解的 SSOT
@@ -759,7 +789,7 @@ def rule_renderability(series_list: list[dict], msgs: list[str]) -> None:
     """
     for ep in all_episodes(series_list):
         root = WORKSPACE / ep["path"]
-        if not (root / "script" / "storyboard.md").is_file():
+        if not _picked(ep, only) or not (root / "script" / "storyboard.md").is_file():
             continue
         src_dir = root / "video" / "src"
         scenes_dir = src_dir / "scenes"
@@ -868,7 +898,7 @@ def _line_spans(text: str, line_nums: set[int]) -> list[tuple[int, int]]:
 
 
 def _validate_source_credit(
-    series_list: list[dict], msgs: list[str]
+    series_list: list[dict], msgs: list[str], only: dict | None = None
 ) -> dict[str, tuple[frozenset[str], frozenset[str]]]:
     """署源豁免配置的形态与引用健康校验——白名单制的防静默空转门。
 
@@ -892,6 +922,8 @@ def _validate_source_credit(
     by_slug = {e["slug"]: e for e in all_episodes(series_list)}
     out: dict[str, tuple[frozenset[str], frozenset[str]]] = {}
     for slug, entry in SOURCE_CREDIT_RAW.items():
+        if only is not None and slug != only["slug"]:
+            continue
         if not isinstance(entry, dict):
             msgs.append(
                 f"FAIL 规则7：source_credit[{slug!r}] 须为表"
@@ -953,7 +985,9 @@ def _validate_source_credit(
     return out
 
 
-def rule_site_marker(series_list: list[dict], msgs: list[str]) -> None:
+def rule_site_marker(
+    series_list: list[dict], msgs: list[str], only: dict | None = None
+) -> None:
     """规则 7：去站点化——观众可见层不得出现课程站点标识（既定署源位除外）。
 
     受检面刻意只收**观众会看到的**三类文件（narration 口播+画面备注、
@@ -969,7 +1003,7 @@ def rule_site_marker(series_list: list[dict], msgs: list[str]) -> None:
     四处——登记句的口播行与其 beat 画面备注块（narration zh/en）、含登记句
     id 的 storyboard 行、具名场景文件全文。有界是承重设计：全文豁免会让
     「多写一句」静默滑过门，按位登记则每多一个署源位都要显式过一次配置评审。"""
-    credit = _validate_source_credit(series_list, msgs)
+    credit = _validate_source_credit(series_list, msgs, only)
     course_paths = set()
     #: 集目录归因表（I-081）：嵌套布局（episodes/<组>/<集目录>）下
     #: `parts[1]` 取到的是组名——署源豁免与 is_course 判定全部错位。归因改为
@@ -984,6 +1018,8 @@ def rule_site_marker(series_list: list[dict], msgs: list[str]) -> None:
             by_dir[tuple(e["path"].split("/"))] = (e["slug"], is_course_series)
     for g in AUDIENCE_GLOBS:
         for f in sorted(WORKSPACE.glob(g)):
+            if not _inside(f, only):
+                continue
             try:
                 text = f.read_text(encoding="utf-8")
             except UnicodeDecodeError:
@@ -1017,7 +1053,9 @@ def rule_site_marker(series_list: list[dict], msgs: list[str]) -> None:
                     )
 
 
-def rule_next_ep_card(series_list: list[dict], msgs: list[str]) -> None:
+def rule_next_ep_card(
+    series_list: list[dict], msgs: list[str], only: dict | None = None
+) -> None:
     """规则 8：下期卡与 series.json 同步——身份卡标题/下期卡标题硬编码即漂移。
 
     P6 身份卡的本集标题、下期卡的「下期 · 层名」与下集标题，都是
@@ -1037,6 +1075,8 @@ def rule_next_ep_card(series_list: list[dict], msgs: list[str]) -> None:
             continue
         eps = sorted(series["episodes"], key=lambda e: e["episode"])
         for i, e in enumerate(eps):
+            if not _picked(e, only):
+                continue
             p6 = WORKSPACE / e["path"] / "video/src/scenes"
             files = sorted(p6.glob("P6*.tsx")) if p6.is_dir() else []
             if not files:
@@ -1058,26 +1098,40 @@ def rule_next_ep_card(series_list: list[dict], msgs: list[str]) -> None:
 
 
 def main() -> None:
+    ap = argparse.ArgumentParser(description="系列一致性校验（缺省查整个工作区）")
+    ap.add_argument(
+        "--project",
+        type=Path,
+        metavar="工程根",
+        help="只查这一集（series.json 登记过的分集工程根）；别的集的毛病不报",
+    )
+    args = ap.parse_args()
+
     series_list = load_series()
-    files = covered_files()
+    only = registered_episode(args.project, series_list) if args.project else None
+    files = [f for f in covered_files() if _inside(f, only)]
     msgs: list[str] = []
-    rule_spoken_interleave(series_list, msgs)
-    rule_spoken_component_literals(series_list, msgs)
+    rule_spoken_interleave(series_list, msgs, only)
+    rule_spoken_component_literals(series_list, msgs, only)
     rule_title_order(series_list, files, msgs)
     rule_ordinal_binding(series_list, files, msgs)
-    rule_manifest_integrity(series_list, msgs)
+    rule_manifest_integrity(series_list, msgs, only)
     rule_dead_links(files, msgs)
-    rule_renderability(series_list, msgs)
-    rule_site_marker(series_list, msgs)
-    rule_next_ep_card(series_list, msgs)
+    rule_renderability(series_list, msgs, only)
+    rule_site_marker(series_list, msgs, only)
+    rule_next_ep_card(series_list, msgs, only)
 
     fails = [m for m in msgs if m.startswith("FAIL")]
     warns = [m for m in msgs if m.startswith("WARN")]
     for m in msgs:
         print(f"  {m}")
-    n_eps = len(all_episodes(series_list))
+    scope = (
+        f"只查 {only['slug']}"
+        if only
+        else f"{len(series_list)} 系列 / {len(all_episodes(series_list))} 集"
+    )
     print(
-        f">> 系列一致性 · {len(series_list)} 系列 / {n_eps} 集 · "
+        f">> 系列一致性 · {scope} · "
         f"受检 {len(files)} 文件 · FAIL {len(fails)} · WARN {len(warns)}"
     )
     sys.exit(1 if fails else 0)

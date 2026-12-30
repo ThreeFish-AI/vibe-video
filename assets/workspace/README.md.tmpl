@@ -29,6 +29,7 @@ W="$(pwd)"
 uv run --no-project scripts/pipeline.py --project episodes/<slug> status   # 阶段新鲜度
 uv run --no-project scripts/pipeline.py --project episodes/<slug> check   # ④⑥ 内容门
 uv run --no-project scripts/check_series.py                                    # 系列一致性
+uv run --no-project scripts/check_series.py --project episodes/<slug>          # 同上，只查这一集
 ```
 
 ## 不变量

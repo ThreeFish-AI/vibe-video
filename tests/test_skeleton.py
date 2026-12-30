@@ -479,6 +479,68 @@ def test_registered_drift_is_pinned_to_its_fingerprint(tmp_path):
     assert "vibe-video.toml" in line and "skeleton.toml" not in line, line
 
 
+def test_project_reports_only_that_episode(tmp_path):
+    """I-161：`--project` 只查一集。B 集漂移、另有一个未登记的目录，点 A 集放行且一个字
+    不提它们；点 B 集照样判红；不点照旧全查。"""
+    skill = mirror_skill(tmp_path)
+    ws = flat_ws(tmp_path)
+    for slug in (PROBE_A, PROBE_B, "orphan-video"):
+        assert scaffold_into(skill, ws, slug).returncode == 0
+    write_series(ws, [("pair", [PROBE_A, PROBE_B])])
+    verify = skill / "scripts" / "verify_skeleton.py"
+    victim = ws / "episodes" / PROBE_B / "video/src/types.ts"
+    victim.write_bytes(victim.read_bytes() + b"\n// drift\n")
+
+    r = run(verify, "--strict", "--project", str(ws / "episodes" / PROBE_A), cwd=ws)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert PROBE_B not in r.stdout and "orphan-video" not in r.stdout, r.stdout
+
+    r = run(verify, "--strict", "--project", str(victim.parents[2]), cwd=ws)
+    assert r.returncode == 1 and f"DRIFT video/src/types.ts · {PROBE_B}" in r.stdout
+    assert "未登记漂移 1 处" in r.stdout, r.stdout
+
+    r = run(verify, "--strict", cwd=ws)
+    assert r.returncode == 1 and PROBE_B in r.stdout and "orphan-video" in r.stdout
+
+
+def test_project_judges_against_the_template_not_the_majority(tmp_path):
+    """I-161：全系列一起落后于模板时，点其中一集也要判红：没有同侪可比，参照就是模板，
+    且同一处只报一遍。登记过的偏离照样放行，登记后又变的照样报 DRIFT-CHANGED。"""
+    import verify_skeleton as vs
+
+    rel = "video/src/types.ts"
+    skill = mirror_skill(tmp_path)
+    ws = flat_ws(tmp_path)
+    for slug in (PROBE_A, PROBE_B):
+        assert scaffold_into(skill, ws, slug).returncode == 0
+        victim = ws / "episodes" / slug / rel
+        victim.write_bytes(victim.read_bytes() + b"\n// same drift\n")
+    write_series(ws, [("pair", [PROBE_A, PROBE_B])])
+    args = ("--strict", "--project", str(ws / "episodes" / PROBE_A))
+    verify = skill / "scripts" / "verify_skeleton.py"
+    r = run(verify, *args, cwd=ws)
+    assert r.returncode == 1 and "未登记漂移 1 处" in r.stdout, r.stdout
+
+    victim = ws / "episodes" / PROBE_A / rel
+    register_drift(ws, PROBE_A, rel, vs.fingerprint(victim, rel, "frozen"))
+    r = run(verify, *args, cwd=ws)
+    assert r.returncode == 0, r.stdout
+    victim.write_bytes(victim.read_bytes() + b"\n// changed again\n")
+    r = run(verify, *args, cwd=ws)
+    assert r.returncode == 1 and "DRIFT-CHANGED" in r.stdout, r.stdout
+
+
+def test_project_not_registered_exits_loudly(tmp_path):
+    """I-161：路径打错或还没登记的集，点名已登记的集并退出，不当成「查过了，没漂移」。"""
+    skill = mirror_skill(tmp_path)
+    ws = flat_ws(tmp_path)
+    assert scaffold_into(skill, ws, PROBE_A).returncode == 0
+    write_series(ws, [("solo", [PROBE_A])])
+    verify = skill / "scripts" / "verify_skeleton.py"
+    r = run(verify, "--project", str(ws / "episodes/typo-video"), cwd=ws)
+    assert r.returncode != 0 and f"episodes/{PROBE_A}" in r.stderr, r.stdout + r.stderr
+
+
 def test_i2_honours_the_drift_registry(tmp_path):
     """I2 必须与 I1 共用逃逸口：单集系列的 I1 是空条件，若 I2 不查登记表，
     给单集系列登记一条合法偏离后 `--strict` 永远红、登记者无路可走。

@@ -18,6 +18,7 @@
 ```bash
 uv run --no-project $T/scripts/verify_skeleton.py          # 漂移报告
 uv run --no-project $T/scripts/verify_skeleton.py --strict  # 有未登记漂移即失败
+uv run --no-project $T/scripts/verify_skeleton.py --strict --project $P  # 只查这一集，别的集的漂移不报
 ```
 
 要点（详见 skeleton.toml 内注）：
