@@ -709,11 +709,18 @@ def _is_tracked(target: Path, tracked: set[str]) -> bool:
     """目标是否在跟踪集内；仓库外（上溯越出 PROJECT，如 `../../outside.md`）
     恒为未入库——那正是净 clone 必死的形态。子模块内文件在外层 ls-files 只
     登记 gitlink 目录、会读作未入库：本仓 episodes 不用子模块（verify_
-    skeleton 同前提），已知边界不另设豁免。"""
+    skeleton 同前提），已知边界不另设豁免。
+
+    git 只跟踪文件、不记目录：指向目录的链接看里面有没有入库文件，有就算入库
+    （净 clone 会带出这个目录）；空目录、全是未入库文件的目录仍是未入库。"""
     try:
-        return target.relative_to(PROJECT).as_posix() in tracked
+        rel = target.relative_to(PROJECT).as_posix()
     except ValueError:
         return False
+    if target.is_dir():
+        prefix = "" if rel == "." else f"{rel}/"
+        return any(p.startswith(prefix) for p in tracked)
+    return rel in tracked
 
 
 def rule_dead_links(files: list[Path], msgs: list[str]) -> None:

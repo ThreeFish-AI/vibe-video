@@ -382,6 +382,36 @@ def test_ignored_target_warns_in_git_workspace(tmp_path):
     assert "目标未入库" in out and "local-cache.log" in out
 
 
+@pytest.mark.parametrize("slash", ["", "/"], ids=["不带斜杠", "带斜杠"])
+def test_link_to_a_directory_with_tracked_files_is_quiet(tmp_path, slash):
+    """I-162：git 只跟踪文件、不记目录，拿目录去跟踪清单里找必然找不到，指向目录的
+    链接曾条条误报未入库。目录里有入库文件就算入库；仓库根也是目录。"""
+    ws = build_workspace(tmp_path, [S("t", EP1, EP2)], {"docs/a/b.md": "素材\n"})
+    _init_git_repo(ws)
+    (ep_root(ws, EP1) / "README.md").write_text(
+        f"# 甲集标题\n[场景](./video/src/scenes{slash})、[资料](../../docs{slash})、"
+        f"[仓库根](../..{slash})\n",
+        encoding="utf-8",
+    )
+    rc, out = run_series_check(ws)
+    assert rc == 0 and "目标未入库" not in out, out
+
+
+def test_link_to_a_directory_without_tracked_files_still_warns(tmp_path):
+    """I-162 的另一半：空目录、只装着未入库文件的目录、名字只是前缀相同的目录，净 clone
+    下来都没有，照样要报。"""
+    ws = build_workspace(tmp_path, [S("t", EP1, EP2)], {"docs-old/a.md": "素材\n"})
+    _init_git_repo(ws)
+    (ws / "empty").mkdir()
+    (ws / "docs").mkdir()  # 与入库的 docs-old/ 只是前缀相同
+    (ws / "docs/draft.md").write_text("个人草稿\n", encoding="utf-8")
+    (ep_root(ws, EP1) / "README.md").write_text(
+        "# 甲集标题\n[空目录](../../empty/)、[没入库](../../docs/)\n", encoding="utf-8"
+    )
+    rc, out = run_series_check(ws)
+    assert rc == 0 and out.count("目标未入库") == 2, out
+
+
 def test_no_untracked_warn_without_git_repo(tmp_path):
     """非 git 环境（独立工作区）：无跟踪态可判，只做磁盘存在性判定。"""
     ws = build_workspace(tmp_path, [S("t", EP1, EP2)], {"notes.md": "n\n"})
