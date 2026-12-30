@@ -1300,6 +1300,30 @@ def test_check_scenes_en_reports_untranslated_literals(project):
     assert "beatWindow" not in out
 
 
+def test_check_scenes_en_accepts_anchor_words_as_positional_args(project):
+    """锚词写成 `a.word(句 id, 中文, 英文)` 时英文在场就算翻过（I-159），三种引号都认；
+    英文没写、空着、还是汉字，或同一行另有漏译的照报。"""
+    setup_en(project)
+    translated = [
+        "const a1 = a.word('p0-01', '两个版本', 'two versions');",
+        'const a2 = a.word("p0-02", "收尾标记", "the agent\'s stop marker");',
+        "const a3 = a.word(`p1-01`, `两个版本`, `two versions`, 0.2);",
+        "const a4 = a.word(sid, '两个版本', 'two versions');",
+    ]
+    untranslated = [
+        "const b1 = a.word('p0-01', '两个版本');",
+        "const b2 = a.word('p0-01', '两个版本', '');",
+        "const b3 = a.word('p0-01', '两个版本', '还是中文');",
+        "const b4 = a.word('p0-01', '两个版本', 'two versions') + '漏译';",
+        "const b5 = pick('p0-01', '两个版本', 'two versions');",
+    ]
+    write_scene(project, "P0Card.tsx", "\n".join(translated + untranslated) + "\n")
+    rc, out = run_check(project, "--check-scenes", "--lang", "en")
+    assert rc == 0, out  # WARN-only 不改退出码
+    for n, line in enumerate(translated + untranslated, 1):
+        assert (f"P0Card.tsx:{n} " in out) == (line in untranslated), (line, out)
+
+
 def test_subtitle_width_skips_old_gen_subtitle(project):
     """旧代 Subtitle（无 `twoLine = !isZh` 守卫，zh 可折行）——门点名跳过不误报。"""
     f = project / "video" / "src" / "components" / "Subtitle.tsx"

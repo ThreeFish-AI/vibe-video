@@ -485,15 +485,20 @@ def check_subtitle_width(root: Path, items: list[dict], msgs: list[str]) -> None
 
 #: 已走 i18n 通道的片段（扫描前剥除，其余字面量照常判定）：带 en 属性的 <L …>
 #: 标签（`<L zh=… />` 缺 en 会回落中文，不剥）；同行含 en 键时 `zh: '…'` 的值
-#: （`t({zh: '…', en: '…'})` 字面对）。`<Label`/`<Loop` 等不以 `<L\s` 开头，不剥。
+#: （`t({zh: '…', en: '…'})` 字面对）；英文在场的锚词位置参数
+#: `a.word('p0-01', '两个版本', 'two versions')`（I-159；没写英文、英文位还是汉字的
+#: 不剥）。`<Label`/`<Loop` 等不以 `<L\s` 开头，不剥。
 I18N_TAG_RE = re.compile(r"<L\s(?=[^>]*\ben\s*=)[^>]*>")
 I18N_ZH_VALUE_RE = re.compile(r"""\bzh\s*:\s*(['"`])(?:\\.|(?!\1).)*\1""")
 I18N_EN_KEY_RE = re.compile(r"\ben\s*:")
+_STR = r"""(?:'(?:\\.|[^'\\])+'|"(?:\\.|[^"\\])+"|`(?:\\.|[^`\\])+`)"""
+I18N_WORD_RE = re.compile(rf"\.word\(\s*[^,()]+,\s*{_STR}\s*,\s*({_STR})")
 
 
 def strip_translated(line: str) -> str:
     """→ 剥除已翻译片段后的行（report_untranslated_scene_text 的判定面）。"""
     line = I18N_TAG_RE.sub("", line)
+    line = I18N_WORD_RE.sub(lambda m: m[0] if HAN_RE.search(m[1]) else "", line)
     return I18N_ZH_VALUE_RE.sub("", line) if I18N_EN_KEY_RE.search(line) else line
 
 
