@@ -385,12 +385,16 @@ def test_ignored_target_warns_in_git_workspace(tmp_path):
 @pytest.mark.parametrize("slash", ["", "/"], ids=["不带斜杠", "带斜杠"])
 def test_link_to_a_directory_with_tracked_files_is_quiet(tmp_path, slash):
     """I-162：git 只跟踪文件、不记目录，拿目录去跟踪清单里找必然找不到，指向目录的
-    链接曾条条误报未入库。目录里有入库文件就算入库；仓库根也是目录。"""
+    链接曾条条误报未入库。目录里有入库文件就算入库；仓库根也是目录；子模块目录在清单里
+    自己就占一条。"""
     ws = build_workspace(tmp_path, [S("t", EP1, EP2)], {"docs/a/b.md": "素材\n"})
     _init_git_repo(ws)
+    (ws / "vendor").mkdir()
+    gitlink = ("update-index", "--add", "--cacheinfo", f"160000,{'1' * 40},vendor")
+    subprocess.run(["git", *gitlink], cwd=ws, check=True)
     (ep_root(ws, EP1) / "README.md").write_text(
         f"# 甲集标题\n[场景](./video/src/scenes{slash})、[资料](../../docs{slash})、"
-        f"[仓库根](../..{slash})\n",
+        f"[仓库根](../..{slash})、[子模块](../../vendor{slash})\n",
         encoding="utf-8",
     )
     rc, out = run_series_check(ws)

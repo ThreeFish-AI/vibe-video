@@ -717,10 +717,10 @@ def _is_tracked(target: Path, tracked: set[str]) -> bool:
         rel = target.relative_to(PROJECT).as_posix()
     except ValueError:
         return False
-    if target.is_dir():
-        prefix = "" if rel == "." else f"{rel}/"
-        return any(p.startswith(prefix) for p in tracked)
-    return rel in tracked
+    if rel in tracked or not target.is_dir():
+        return rel in tracked
+    prefix = "" if rel == "." else f"{rel}/"
+    return any(p.startswith(prefix) for p in tracked)
 
 
 def rule_dead_links(files: list[Path], msgs: list[str]) -> None:
