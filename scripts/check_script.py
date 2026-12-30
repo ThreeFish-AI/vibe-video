@@ -73,6 +73,8 @@ occurrence **无任何标注**」升为 FAIL。字典级确定的语境（每行
 字母词自动面（Jev、top-p 这类英文专名）。beat 边界读 narration.json 的
 beatStart（build 派生，幕内空行 = 一个 beat）；旧版产物缺失该键时 beat 级
 点名跳过、幕级照跑。与 --lang en 互斥（英文稿整句拉丁字母，密度口径无意义）。
+密度在 ④ 查，那时分镜还没写：storyboard.md 缺失就改跑 --pre-tts 的门集（I-153）；
+同时带了 --check-scenes / --check-motion 的仍要求分镜在场。
 
 p0-01 开篇钩子句式 WARN（I-039，WARN 级）：首句不以 zh「这是/这不是」、
 en "This is" 起头即点名——句式是可机械判定的显性面，留存力/主干关联/引子精度
@@ -483,15 +485,20 @@ def check_subtitle_width(root: Path, items: list[dict], msgs: list[str]) -> None
 
 #: 已走 i18n 通道的片段（扫描前剥除，其余字面量照常判定）：带 en 属性的 <L …>
 #: 标签（`<L zh=… />` 缺 en 会回落中文，不剥）；同行含 en 键时 `zh: '…'` 的值
-#: （`t({zh: '…', en: '…'})` 字面对）。`<Label`/`<Loop` 等不以 `<L\s` 开头，不剥。
+#: （`t({zh: '…', en: '…'})` 字面对）；英文在场的锚词位置参数
+#: `a.word('p0-01', '两个版本', 'two versions')`（I-159；没写英文、英文位还是汉字的
+#: 不剥）。`<Label`/`<Loop` 等不以 `<L\s` 开头，不剥。
 I18N_TAG_RE = re.compile(r"<L\s(?=[^>]*\ben\s*=)[^>]*>")
 I18N_ZH_VALUE_RE = re.compile(r"""\bzh\s*:\s*(['"`])(?:\\.|(?!\1).)*\1""")
 I18N_EN_KEY_RE = re.compile(r"\ben\s*:")
+_STR = r"""(?:'(?:\\.|[^'\\])+'|"(?:\\.|[^"\\])+"|`(?:\\.|[^`\\])+`)"""
+I18N_WORD_RE = re.compile(rf"\.word\(\s*[^,()]+,\s*{_STR}\s*,\s*({_STR})")
 
 
 def strip_translated(line: str) -> str:
     """→ 剥除已翻译片段后的行（report_untranslated_scene_text 的判定面）。"""
     line = I18N_TAG_RE.sub("", line)
+    line = I18N_WORD_RE.sub(lambda m: m[0] if HAN_RE.search(m[1]) else "", line)
     return I18N_ZH_VALUE_RE.sub("", line) if I18N_EN_KEY_RE.search(line) else line
 
 
@@ -1139,7 +1146,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--term-density",
         action="store_true",
         help="附（WARN，I-015）：逐 beat 首现术语 ≤2、逐幕 ≤8 的密度预算；"
-        "中文术语经 --terms 声明，拉丁字母词自动计入",
+        "中文术语经 --terms 声明，拉丁字母词自动计入；分镜还没写时改跑 --pre-tts 的门集",
     )
     ap.add_argument(
         "--terms",
@@ -1365,7 +1372,10 @@ def main() -> None:
     board = root / "script" / "storyboard.md"
     # storyboard 只在主稿完整门被消费；en 门集与 --pre-tts 均不要求分镜存在
     if not args.pre_tts and lang == langs.PRIMARY and not board.is_file():
-        sys.exit(f"storyboard.md 不存在: {board}")
+        if not args.term_density or args.check_scenes or args.check_motion:
+            sys.exit(f"storyboard.md 不存在: {board}")
+        # 术语密度在 ④ 查，分镜到 ⑥ 才写：改跑前置门集，跳过的门由它点名
+        args.pre_tts = True
 
     # beats 只在 zh 完整门路径被赋值与消费（_emit_report 的镜数计数按
     # pre_tts/en 路径短路或绕开，此处预置空表仅为形参求值安全）。

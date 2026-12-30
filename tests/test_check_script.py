@@ -733,6 +733,40 @@ def test_term_density_pre_tts_mode_also_runs(project):
     assert any("p0-01" in ln and "3 个" in ln for ln in out.splitlines()), out
 
 
+def test_term_density_alone_runs_before_the_storyboard_exists(project):
+    """④ 的命令只带 --term-density（I-153）：分镜还没写也要跑完，跳过的门照样点名。"""
+    (project / "script" / "storyboard.md").unlink()
+    write_config(project, CFG_OK)
+    write_items(
+        project,
+        [
+            _item("p0-01", "甲乙丙一起讲。", beat=True),
+            _item("p0-02", "普通句。"),
+            _item("p1-01", "新幕。", beat=True),
+            _item("p1-02", "收尾。"),
+        ],
+    )
+    density = ("--term-density", "--terms", "甲,乙,丙")
+    rc, out = run_check(project, *density)
+    assert rc == 0, out
+    assert any("p0-01" in ln and "3 个" in ln for ln in out.splitlines()), out
+    assert "分镜未写，跳过覆盖性/淡入/场景互比" in out, out
+    # 与显式带 --pre-tts 同一套门、同一份输出，没有第二种口径
+    assert run_check(project, "--pre-tts", *density) == (rc, out)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [(), ("--term-density", "--check-scenes"), ("--term-density", "--check-motion")],
+)
+def test_gates_that_read_the_storyboard_still_demand_it(project, flags):
+    """完整内容门和分镜↔代码互比离不开分镜：缺了照旧报错，带上 --term-density 也不放行。"""
+    (project / "script" / "storyboard.md").unlink()
+    write_config(project, CFG_OK)
+    rc, out = run_check(project, *flags)
+    assert rc != 0 and "storyboard.md 不存在" in out, out
+
+
 # ---------------- --check-motion：动效列 @动词 ↔ 场景代码互比 ----------------
 
 
@@ -1264,6 +1298,30 @@ def test_check_scenes_en_reports_untranslated_literals(project):
         assert f"P0Card.tsx:{n} " not in out, (n, out)
     # en 模式下不再跑主稿的场景互比门（语言无关，主稿执法）
     assert "beatWindow" not in out
+
+
+def test_check_scenes_en_accepts_anchor_words_as_positional_args(project):
+    """锚词写成 `a.word(句 id, 中文, 英文)` 时英文在场就算翻过（I-159），三种引号都认；
+    英文没写、空着、还是汉字，或同一行另有漏译的照报。"""
+    setup_en(project)
+    translated = [
+        "const a1 = a.word('p0-01', '两个版本', 'two versions');",
+        'const a2 = a.word("p0-02", "收尾标记", "the agent\'s stop marker");',
+        "const a3 = a.word(`p1-01`, `两个版本`, `two versions`, 0.2);",
+        "const a4 = a.word(sid, '两个版本', 'two versions');",
+    ]
+    untranslated = [
+        "const b1 = a.word('p0-01', '两个版本');",
+        "const b2 = a.word('p0-01', '两个版本', '');",
+        "const b3 = a.word('p0-01', '两个版本', '还是中文');",
+        "const b4 = a.word('p0-01', '两个版本', 'two versions') + '漏译';",
+        "const b5 = pick('p0-01', '两个版本', 'two versions');",
+    ]
+    write_scene(project, "P0Card.tsx", "\n".join(translated + untranslated) + "\n")
+    rc, out = run_check(project, "--check-scenes", "--lang", "en")
+    assert rc == 0, out  # WARN-only 不改退出码
+    for n, line in enumerate(translated + untranslated, 1):
+        assert (f"P0Card.tsx:{n} " in out) == (line in untranslated), (line, out)
 
 
 def test_subtitle_width_skips_old_gen_subtitle(project):

@@ -40,7 +40,7 @@ const displayText = (t: string, lang: Lang) =>
  *  栈无 loadFont() promise 可等；⚠️ Remotion 5.0 起该开关默认翻 true，届时若仍未
  *  内嵌字体会开始抛错（重启触发器见 references/08 事实条（字体可复现性））。
  *  zh 恒单行（逐像素沿用既有渲染）；en 单行 fitText ≥ 30 用单行（盒几何仍走
- *  en 档），放不下则回落两行 + textWrap balance 均衡断行。 */
+ *  en 档），放不下则回落两行 + textWrapStyle balance 均衡断行。 */
 export const Subtitle: React.FC<{timed: TimedSentence[]}> = ({timed}) => {
   const frame = useCurrentFrame();
   const lang = useLang();
@@ -79,8 +79,9 @@ export const Subtitle: React.FC<{timed: TimedSentence[]}> = ({timed}) => {
           fontWeight: 500,
           lineHeight: isZh ? 1.35 : EN_LINE_HEIGHT,
           whiteSpace: twoLine ? 'normal' : 'nowrap',
-          // 两行均衡断行（csstype 3.2.3 已收录；undefined 时 React 不落 DOM 属性）
-          textWrap: twoLine ? 'balance' : undefined,
+          // 两行均衡断行。只能写长写 textWrapStyle：简写 textWrap 为 undefined 时 React 会清空
+          // 整个 text-wrap，上一行 nowrap 的「不换行」同属它管，会一起被清掉，单行句就折了行
+          textWrapStyle: twoLine ? 'balance' : undefined,
           opacity,
         }}
       >

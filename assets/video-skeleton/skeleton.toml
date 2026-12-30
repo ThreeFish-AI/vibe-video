@@ -144,4 +144,6 @@ seeded = [
   "video/src/chapters.json",
   "pipeline.toml",
   "README.md",
+  # 产物的忽略规则：集里要留某个 mp4 / mp3，在这里加例外即可
+  ".gitignore",
 ]

@@ -18,6 +18,7 @@
 ```bash
 uv run --no-project $T/scripts/verify_skeleton.py          # 漂移报告
 uv run --no-project $T/scripts/verify_skeleton.py --strict  # 有未登记漂移即失败
+uv run --no-project $T/scripts/verify_skeleton.py --strict --project $P  # 只查这一集，别的集的漂移不报
 ```
 
 要点（详见 skeleton.toml 内注）：
@@ -239,11 +240,11 @@ export const P2FiveObjects: React.FC<{scene: SceneRange}> = ({scene}) => {
 
 机制 SSOT 是 frozen [i18n.tsx](../assets/video-skeleton/video/src/i18n.tsx)（`LangProvider` 由 `Main.tsx` 挂载，`lang` 经 `remotion render --props '{"lang":"en"}'` 注入、缺省 zh）：
 
-- **内联双语对**（推荐——与文案同址，无键表间接层）：`import {L, useL, useLang} from '../i18n';` 后 `<L zh="上下文窗口" en="Context Window" />`；运行时取值用 `const t = useL(); t({zh: '…', en: '…'})`。**en 缺省回落 zh**（渐进 Localization 的刻意图省：未翻译的画面在英文版显示中文，`check_script --check-scenes --lang en` 会以 WARN 列出未翻译的含汉字字面量）。
+- **内联双语对**（推荐——与文案同址，无键表间接层）：`import {L, useL, useLang} from '../i18n';` 后 `<L zh="上下文窗口" en="Context Window" />`；运行时取值用 `const t = useL(); t({zh: '…', en: '…'})`。**en 缺省回落 zh**（渐进 Localization 的刻意图省：未翻译的画面在英文版显示中文，`check_script --check-scenes --lang en` 会以 WARN 列出未翻译的含汉字字面量；锚词写成位置参数 `a.word('p0-01', '两个版本', 'two versions')` 的，英文在场就算翻过）。
 - React context 穿透 `Sequence`/`SceneFade`；`@react-three/fiber` 的 `Canvas` 经 its-fine 自动桥接——`useLang()` 在 ThreeCanvas 内直接可用。
 - **章节条标题自动双语**：chapters.json 条目的 `i18n.en` 由 build 从 `narration.en.md` 幕标题派生（声明见 references/03「英文译稿」）；series.json 集条目可选 `i18n: {"en": …}` 会以 `titleI18n`/`nextI18n` 透传进 series-layers.json，P6 身份卡/下期卡按需消费。
 - **archify 录制件保持 zh**：英文版 = 英文配音 + 中文图示（录制件文字已焙进画面；`archify/en/` 重录机制属后续演进，先在 planning.md 声明该取舍）。
-- **英文字幕两行回落（frozen Subtitle.tsx）**：en 单行 fitText < 30px 时回落两行 30px（`textWrap: balance`）；盒几何 `marginBottom 35 + padding 24 + 2×30×1.3 = 137 ≤ 137.4`（zh 单行满字号包络）——**守恒设计**：字幕带侵入检测（qa `SUBTITLE_BOX_H_PX=132`）两语言共用同一判据，无需豁免。
+- **英文字幕两行回落（frozen Subtitle.tsx）**：en 单行 fitText < 30px 时回落两行 30px（`textWrapStyle: 'balance'`；不用简写 `textWrap`：它为空时会把同一元素的 `nowrap` 一起清掉，单行句跟着折行，I-158）；盒几何 `marginBottom 35 + padding 24 + 2×30×1.3 = 137 ≤ 137.4`（zh 单行满字号包络）——**守恒设计**：字幕带侵入检测（qa `SUBTITLE_BOX_H_PX=132`）两语言共用同一判据，无需豁免。
 - **字幕单行契约**：zh 路径必须 `whiteSpace: 'nowrap'`，不得用 CSS 自动换行解决过长文案；当单句超出或逼近单行内容门上限（全角当量 ≤50，I-024，`check_script` 执法）时，先在 narration/storyboard 层按语义边界拆成连续字幕窗口，再由窗口间淡入淡出完成前后切换。不得靠继续缩小字号、压缩字距或让文字溢出画布换取单行。`fitText` 只负责渲染层适配，不能替代内容长度门。en 仍遵守上一条 frozen 两行回落规则。
 
 ## 顶部章节进度条（frozen chrome · ChapterProgress）

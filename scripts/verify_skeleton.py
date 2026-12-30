@@ -27,9 +27,13 @@ drift 与 generation 重叠时 drift 优先：特有偏离比代际滞后更需�
 本档**只报告不阻塞**（退出码恒 0，除非 --strict）：转阻塞前须先把既有漂移登记
 或收敛，否则第一次运行就红，而一个「一上线就红」的门只会被立刻关掉。
 
+`--project` 只查一集：没有同侪可比，参照直接取该集引擎的模板（等于只留 I2），登记与
+分代豁免照旧生效；别的集的漂移、孤儿目录与各代汇总都不打。
+
 用法：
   uv run --no-project $T/scripts/verify_skeleton.py            # 报告
   uv run --no-project $T/scripts/verify_skeleton.py --strict    # 有未登记漂移即退出码 1
+  uv run --no-project $T/scripts/verify_skeleton.py --strict --project $P   # 只查这一集
 """
 
 from __future__ import annotations
@@ -291,6 +295,12 @@ def _refuse_skill_side_registry(skel: dict, toml_path: Path) -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description="骨架漂移门（默认只报告）")
     ap.add_argument("--strict", action="store_true", help="有未登记漂移即退出码 1")
+    ap.add_argument(
+        "--project",
+        type=Path,
+        metavar="工程根",
+        help="只查这一集（series.json 登记过的分集工程根）；别的集的漂移不报",
+    )
     args = ap.parse_args()
 
     skels = engine_skeletons()
@@ -330,6 +340,12 @@ def main() -> int:
             f"  ⚠️  baselineOf 系列 {baseline_series!r} 不在本工作区 series.json："
             "模板时新性暂无担保（新工作区首个系列落成后自愈）"
         )
+
+    only = paths.registered_episode(args.project, series_list) if args.project else None
+    if only:
+        series_list = [
+            {**s, "episodes": [only]} for s in series_list if only in s["episodes"]
+        ]
 
     gated_of = {
         eng: [(rel, cls) for cls in GATED_CLASSES for rel in sk["classes"].get(cls, [])]
@@ -390,7 +406,8 @@ def main() -> int:
             for e in series["episodes"]
         }
         tag = " [模板基线]" if series["id"] == baseline_series else ""
-        print(f"  系列 {series['id']}（{len(all_eps)} 集）{tag}")
+        size = f"只查 {only['slug']}" if only else f"{len(all_eps)} 集"
+        print(f"  系列 {series['id']}（{size}）{tag}")
         groups = [
             (eng, [s for s in all_eps if engine_of.get(s) == eng])
             for eng in skels
@@ -440,7 +457,8 @@ def main() -> int:
 
                 # 参照系：优先取模板指纹，其次取系列内多数——否则「与某人不一致」
                 # 会把符合模板的多数集反过来报成偏离方（判据必须有方向）。
-                if tmpl_fp and tmpl_fp in seen:
+                # 只查一集时没有「多数」可取，参照恒为模板。
+                if tmpl_fp and (only or tmpl_fp in seen):
                     ref = tmpl_fp
                 else:
                     ref = max(seen, key=lambda k: (len(seen[k]), k))
@@ -489,7 +507,8 @@ def main() -> int:
                     if not exempt(registered, s, rel, fps[s])
                     and not generation_hit(generations, s, rel, fps[s])
                 ]
-                if cls != "overridable" and tmpl_fp and tmpl_fp not in seen and unreg:
+                stale = cls != "overridable" and tmpl_fp and tmpl_fp not in seen
+                if stale and unreg and not only:  # 只查一集时 I1 已拿模板比过
                     unregistered += 1
                     scope = "基线系列" if is_baseline else "系列"
                     print(
@@ -514,7 +533,7 @@ def main() -> int:
     #: 名字判重（I-090）：组目录与已登记 slug 同名时不按名字豁免下钻。
     orphans: list[str] = []
     episodes_root = paths.WORKSPACE / "episodes"
-    if episodes_root.is_dir():
+    if episodes_root.is_dir() and not only:
         for p in sorted(episodes_root.iterdir()):
             if not p.is_dir():
                 continue
@@ -554,7 +573,7 @@ def main() -> int:
     # 每代一行汇总：旧代集在 I1 参照系选择与 I2 判定中均为静默（合法态不报警），
     # 但「还有几集停在上一代」是重渲排期要读的信号，须可见（roster 总数含不在
     # 本工作区的集；状态只统计 series.json 可见集）。
-    if generations:
+    if generations and not only:
         print()
         for g in generations:
             states_of = {
@@ -574,9 +593,10 @@ def main() -> int:
     #: 登记随工作区走，全部列出；指向 series.json 未知集的条目是陈旧豁免（集已
     #: 改名/下线），点名而不计入未登记（exempt() 以 slug 为键，未知 slug 天然不命中）。
     known_slugs = {e["slug"] for s in series_list for e in s["episodes"]}
-    if registered:
+    listed = {k: v for k, v in registered.items() if not only or k[0] in known_slugs}
+    if listed:
         print("\n  已登记的合法偏离（逃逸口必须存在，但必须被记录）：")
-        for (slug, rel), (why, pin) in sorted(registered.items()):
+        for (slug, rel), (why, pin) in sorted(listed.items()):
             stale = "" if slug in known_slugs else "  ⚠️ 不在 series.json：陈旧登记"
             print(f"    · {slug} / {rel}  [指纹 {pin}]{stale}\n        {why}")
 

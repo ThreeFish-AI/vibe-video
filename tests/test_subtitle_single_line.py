@@ -8,12 +8,18 @@
   4. en 非泛化：「两行回落」是 en 专属回落术语，06/08 跨层同词（zh 单行约束不得外溢）；
   5. 负例锚：06 不得回退到旧版一句话字幕规范（无长句切换语义，I-047 负例先例）；
   6. 渲染层几何不变量（zh nowrap / 54 底距 / en 两行盒几何）已由
-     test_skeleton.test_subtitle_en_two_line_geometry_is_pinned 钉住，本文件不重复执法。
+     test_skeleton.test_subtitle_en_two_line_geometry_is_pinned 钉住，本文件不重复执法；
+  7. 渲染层换行属性：均衡断行只写长写 textWrapStyle，不写简写 textWrap（I-158）。
 """
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 from helpers import read_ref  # noqa: E402
+
+SKELETON_SRC = Path(__file__).resolve().parents[1] / "assets/video-skeleton/video/src"
 
 #: 各文档的契约指纹串（doc → 必须命中的 needle 元组）。串取「本句独有指纹」：
 #: 独有到规格漂移即红，又不钉死标点级细节（取舍准则同 test_voice_tiers 锚串先例）。
@@ -57,4 +63,22 @@ def test_storyboard_old_vague_subtitle_spec_gone():
     assert old_spec not in read_ref("06-storyboard.md"), (
         "06 回退到旧版一句话字幕规范——正是 I-049 表因"
         "「只声明结果形态，没有规定长句如何前后切换」"
+    )
+
+
+def test_balance_does_not_wipe_the_nowrap_of_single_line_subtitles():
+    """骨架源码不写 `textWrap` 简写（I-158）：值为 undefined 时 React 会清空整个 text-wrap，
+    `whiteSpace: 'nowrap'` 的「不换行」同属 text-wrap，会一起被清掉，放得下的单行字幕照样折行。"""
+    files = sorted(SKELETON_SRC.rglob("*.tsx"))
+    assert files, "没扫到骨架源码，本测试会平凡通过"
+    shorthand = [
+        f"{f.relative_to(SKELETON_SRC)}:{n}"
+        for f in files
+        for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1)
+        if re.search(r"\btextWrap\s*:", line)
+    ]
+    assert not shorthand, f"写了简写 textWrap，改用 textWrapStyle：{shorthand}"
+    subtitle = (SKELETON_SRC / "components/Subtitle.tsx").read_text(encoding="utf-8")
+    assert "textWrapStyle: twoLine ? 'balance' : undefined" in subtitle, (
+        "两行回落丢了均衡断行"
     )
