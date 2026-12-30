@@ -99,7 +99,7 @@ def declared_langs(cfg: dict) -> list[str]:
 #: 缺省跑**全部声明语言**的子命令（便宜、只读或派生物）。
 _ALL_LANGS_DEFAULT = frozenset({"build", "check", "captions", "status"})
 #: 缺省只跑**主语言**的子命令（tts/render 是小时级不可逆命令；deliver 写外部
-#: 归档）——另有声明语言没跑时，main 在完成行后点名，不静默跑半套。
+#: 归档）——另有声明语言没跑时，main 在完成行后点名，绝不静默跑半套。
 _PRIMARY_DEFAULT = frozenset({"tts", "render", "deliver", "all"})
 
 
@@ -1180,7 +1180,7 @@ def qa_scale(root: Path, cfg: dict, video: str | Path | None) -> float | None:
 def cmd_all(root: Path, cfg: dict, langs: list[str] | None = None) -> int:
     """build → check → tts → captions → render --draft → qa 抽帧（含自动体检）。
 
-    语言语义：all 属昂贵命令，缺省只跑主语言，别的语言要显式 --lang；
+    语言语义：all 属昂贵命令，缺省只跑主语言，别的语言须显式 --lang；
     显式多值时逐语言跑完整链（每语言一条独立产物链，语言完成行由各步分打）。"""
     lang_list = langs or declared_langs(cfg)
     # I-040 入口预检（fail-fast UX，执法 SSOT 在 tts.py 主闸）：all 是草声链专用——
@@ -1375,7 +1375,7 @@ def main() -> None:
         "--lang",
         metavar="zh|en|zh,en|all",
         help="语言版本：逗号分隔 / all=全部声明语言。缺省——build/check/captions/"
-        "status 跑全部声明语言；tts/render/deliver/all 仅主语言（别的语言要显式"
+        "status 跑全部声明语言；tts/render/deliver/all 仅主语言（别的语言须显式"
         "指定）；qa 恒单语言（未给时按视频文件名 .<lang>.mp4 推断）",
     )
     sub.add_parser(
