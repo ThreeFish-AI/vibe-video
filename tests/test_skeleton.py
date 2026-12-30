@@ -445,6 +445,22 @@ def test_lockfile_honours_override_floors():
         assert not bad, f"{pkg} 锁在 {bad}，地板是 >={lo} <{hi}"
 
 
+@pytest.mark.parametrize("skeleton", ["video-skeleton", "hyperframes-skeleton"])
+def test_lockfile_was_resolved_from_the_current_pins(skeleton):
+    """改了 package.json 的版本就要重锁（I-156）：锁文件的 importers 段记着解析时的版本写法，
+    逐个依赖跟模板对照，只改一头就红。
+    """
+    video = SKILL_ROOT / "assets" / skeleton / "video"
+    pkg = json.loads((video / "package.json.tmpl").read_text(encoding="utf-8"))
+    declared = {**pkg["dependencies"], **pkg.get("devDependencies", {})}
+    lock = (video / "pnpm-lock.yaml").read_text(encoding="utf-8")
+    importers = lock.split("\nimporters:\n")[1].split("\npackages:\n")[0]
+    entry = re.compile(
+        r"^      '?([^'\s:]+)'?:\n        specifier: (\S+)$", re.MULTILINE
+    )
+    assert dict(entry.findall(importers)) == declared, "版本改了没重锁"
+
+
 def test_registered_drift_is_pinned_to_its_fingerprint(tmp_path):
     """**正控（豁免失效）**：登记表以 (episode, path) 为键，若不钉指纹，该文件此后
     对任何改动都永久免检——而 Main.tsx 恰是每集都要动的文件。指纹相符才放行，
