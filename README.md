@@ -1,4 +1,6 @@
-# vibe-video
+# vibe-video（已迁入 ThreeFish-AI/maxwell）
+
+> 本仓已归档（只读）。Skill 已搬到 [ThreeFish-AI/maxwell](https://github.com/ThreeFish-AI/maxwell) 的 [`skills/arsenal/vibe-video/`](https://github.com/ThreeFish-AI/maxwell/tree/main/skills/arsenal/vibe-video)，以后在那边维护，提交历史也带过去了；新 Issue/PR 请到 [maxwell](https://github.com/ThreeFish-AI/maxwell/issues)。怎么装看[新地址的 README](https://github.com/ThreeFish-AI/maxwell/blob/main/skills/arsenal/vibe-video/README.md)；下面是归档前的说明，照里面的命令装到的是旧版。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-informational.svg)](LICENSE) [![Platform: macOS](https://img.shields.io/badge/platform-macOS-333333.svg)](#三安装)
 
